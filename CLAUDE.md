@@ -1,0 +1,33 @@
+# MindStage: notes for Claude Code
+
+AI classroom: a teacher's notes become a live lesson (Gemini), students follow over WebSockets, doubts are answered by RAG over the notes (pgvector).
+
+## Stack
+- `backend/`: Python 3.12, FastAPI, WebSockets, Pydantic v2, SQLAlchemy 2, Alembic, Postgres + pgvector, google-genai.
+- `frontend/`: Next.js 16 (App Router), React 19, TypeScript, Tailwind CSS v4.
+- Deploy: backend Docker on Render (`render.yaml`), DB on Neon, frontend on Vercel. CI: `.github/workflows/ci.yml`.
+
+## Key files
+- `backend/app/main.py` routes · `ai.py` Gemini lesson + embeddings · `rag.py` vector search · `live.py` WebSocket rooms · `schemas.py` lesson validation · `notes.py` PDF/DOCX/text parsing.
+- `backend/alembic/` migrations · `backend/tests/` pytest (needs a real Postgres with pgvector).
+- `frontend/app/{teach,class,join}` pages · `frontend/lib/api.ts` REST client · `frontend/lib/useLive.ts` WebSocket hook · `frontend/components/` scene and visual renderers.
+
+## Commands
+```bash
+docker run -d --name pg -e POSTGRES_PASSWORD=postgres -e POSTGRES_DB=mindstage_test -p 5432:5432 pgvector/pgvector:pg16
+cd backend && pip install -r requirements-dev.txt
+alembic upgrade head
+uvicorn app.main:app --reload        # http://localhost:8000/docs
+pytest -q                            # tests force demo mode, no Gemini calls
+cd frontend && npm ci && npm run build
+NEXT_PUBLIC_API_URL=http://localhost:8000 npm run dev
+```
+
+## Rules
+- Make minimal, focused diffs. Don't reformat or refactor code you weren't asked to touch.
+- Don't add dependencies without asking. Pin exact versions in `requirements.txt`.
+- Never read or print `.env` files or keys. Without `GEMINI_API_KEY` the app runs in demo mode; keep that working.
+- Schema changes need an Alembic migration.
+- Lesson JSON must still pass `schemas.py` validation; don't loosen it to make a test pass.
+- Run `pytest -q` (backend) or `npm run build` (frontend) before saying a change works.
+- Next.js 16 differs from older versions: check `frontend/node_modules/next/dist/docs/` before using an unfamiliar API.
