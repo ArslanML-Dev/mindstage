@@ -13,4 +13,4 @@ services:
       - key: GEMINI_API_KEY
         sync: false # paste it in the Render dashboard
       - key: CORS_ORIGINS
-        value: "https://mindstage-ai.vercel.app" # only the live site may call the API from a browser
+        value: "*"
