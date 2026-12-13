@@ -85,8 +85,8 @@ export default function StudentView({ params }: { params: Promise<{ code: string
               <div className="mt-2 grid gap-2 sm:grid-cols-2">
                 {q.options.map((o, oi) => {
                   const chosen = p?.choice === oi;
-                  const tone = !p ? "border-line hover:border-gold"
-                    : oi === q.answer_index ? "border-gold bg-gold/10"
+                  const tone = !p ? "border-line hover:border-sky"
+                    : oi === q.answer_index ? "border-sky bg-sky/10"
                     : chosen ? "border-red-400 bg-red-400/10" : "border-line opacity-60";
                   return (
                     <button key={oi} onClick={() => answer(qi, oi)} disabled={!!p}
@@ -107,8 +107,8 @@ export default function StudentView({ params }: { params: Promise<{ code: string
           <div className="mt-3 flex gap-2">
             <input value={question} onChange={(e) => setQuestion(e.target.value)} minLength={3} required
               placeholder="e.g. Why does the rate stop increasing?"
-              className="flex-1 rounded-lg border border-line bg-ink px-3 py-2 outline-none focus:border-gold" />
-            <button disabled={asking} className="rounded-full bg-gold px-4 font-semibold text-ink disabled:opacity-60">
+              className="flex-1 rounded-lg border border-line bg-ink px-3 py-2 outline-none focus:border-sky" />
+            <button disabled={asking} className="rounded-full bg-sky px-4 font-semibold text-ink disabled:opacity-60">
               {asking ? "…" : "Ask"}
             </button>
           </div>

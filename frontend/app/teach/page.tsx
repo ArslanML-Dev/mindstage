@@ -30,8 +30,8 @@ export default function NewClass() {
     <form onSubmit={create} className="mx-auto mt-10 max-w-md space-y-4 rounded-2xl border border-line bg-panel p-8">
       <h1 className="font-display text-3xl">Start a class</h1>
       <input value={title} onChange={(e) => setTitle(e.target.value)} placeholder="e.g. Biology 9A — Photosynthesis"
-        className="w-full rounded-lg border border-line bg-ink px-4 py-3 outline-none focus:border-gold" />
-      <button disabled={busy} className="w-full rounded-full bg-gold py-3 font-semibold text-ink disabled:opacity-60">
+        className="w-full rounded-lg border border-line bg-ink px-4 py-3 outline-none focus:border-sky" />
+      <button disabled={busy} className="w-full rounded-full bg-sky py-3 font-semibold text-ink disabled:opacity-60">
         {busy ? "Creating…" : "Create class"}
       </button>
       {error && <p className="text-sm text-red-400">{error}</p>}
