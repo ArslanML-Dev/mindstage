@@ -11,6 +11,7 @@ from fastapi.testclient import TestClient  # noqa: E402
 from sqlalchemy import text  # noqa: E402
 
 from app.db import engine  # noqa: E402
+from app import ratelimit  # noqa: E402
 from app.main import app  # noqa: E402
 
 NOTES = ("Photosynthesis is how green plants make food. Chlorophyll in chloroplasts captures sunlight. "
@@ -29,6 +30,7 @@ def migrated():
 def clean():
     with engine.begin() as conn:
         conn.execute(text("TRUNCATE classrooms RESTART IDENTITY CASCADE"))
+    ratelimit.reset()
 
 
 @pytest.fixture

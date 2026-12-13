@@ -8,11 +8,11 @@ from fastapi.middleware.cors import CORSMiddleware
 from sqlalchemy import case, func, select
 from sqlalchemy.orm import Session
 
-from . import ai, rag
+from . import ai, rag, ratelimit
 from .config import get_settings
 from .db import Answer, Classroom, Doubt, Lesson, SessionLocal, get_db
 from .live import hub
-from .notes import NotesError, extract_text
+from .notes import MAX_BYTES, NotesError, extract_text
 from .schemas import (AskIn, AskOut, ClassroomCreate, ClassroomCreated, ClassroomInfo, LessonOut, Source)
 from .schemas import Lesson as LessonSchema
 
@@ -47,6 +47,7 @@ def health():
 
 @app.post("/api/classrooms", response_model=ClassroomCreated, status_code=201)
 def create_classroom(body: ClassroomCreate, db: Session = Depends(get_db)):
+    ratelimit.check("create_classroom")
     while True:
         code = new_code()
         if not db.scalar(select(Classroom.id).where(Classroom.code == code)):
@@ -69,10 +70,12 @@ def create_lesson(code: str, notes: str = Form(""), file: UploadFile | None = Fi
                   x_teacher_token: str | None = Header(None), db: Session = Depends(get_db)):
     room = get_classroom(code, db)
     require_teacher(room, x_teacher_token)
+    ratelimit.check("lesson", room.code)
     text = notes.strip()
     try:
         if file is not None and file.filename:
-            text = (text + "\n\n" + extract_text(file.filename, file.file.read())).strip()
+            data = file.file.read(MAX_BYTES + 1)  # never read more than the limit into memory
+            text = (text + "\n\n" + extract_text(file.filename, data)).strip()
         if len(text) < 40:
             raise HTTPException(422, "Add at least a few sentences of notes (or upload a file).")
         lesson, engine = ai.generate_lesson(text)
@@ -99,6 +102,8 @@ def get_lesson(code: str, db: Session = Depends(get_db)):
 
 @app.post("/api/classrooms/{code}/ask", response_model=AskOut)
 async def ask(code: str, body: AskIn):
+    ratelimit.check("ask", code.upper())
+
     def work():
         with SessionLocal() as db:
             room = get_classroom(code, db)
@@ -157,6 +162,8 @@ async def live(ws: WebSocket, code: str, role: str = "student", name: str = "Stu
             msg = await ws.receive_json()
             if role == "teacher" and msg.get("type") == "goto":
                 index = int(msg.get("index", 0))
+                if not 0 <= index < 50:  # a lesson has at most a handful of scenes
+                    continue
                 with SessionLocal() as db:
                     db.get(Classroom, room_id).current_scene = index
                     db.commit()

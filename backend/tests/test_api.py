@@ -1,3 +1,4 @@
+from app import ratelimit
 from tests.conftest import NOTES
 
 
@@ -45,3 +46,27 @@ def test_photo_upload_needs_ai_key(client, classroom):
 
 def test_unknown_class_404(client):
     assert client.get("/api/classrooms/ZZZZZZ").status_code == 404
+
+
+def test_ask_is_rate_limited_per_class(client, classroom):
+    code = classroom["code"]
+    limit = ratelimit.LIMITS["ask"][0]
+    for _ in range(limit):
+        assert client.post(f"/api/classrooms/{code}/ask", json={"student": "A", "question": "What is it?"}).status_code == 200
+    r = client.post(f"/api/classrooms/{code}/ask", json={"student": "A", "question": "What is it?"})
+    assert r.status_code == 429
+
+
+def test_classroom_creation_is_rate_limited(client):
+    limit = ratelimit.LIMITS["create_classroom"][0]
+    for _ in range(limit):
+        assert client.post("/api/classrooms", json={"title": "x"}).status_code == 201
+    assert client.post("/api/classrooms", json={"title": "x"}).status_code == 429
+
+
+def test_oversized_upload_is_rejected(client, classroom):
+    big = b"a" * (10 * 1024 * 1024 + 10)
+    r = client.post(f"/api/classrooms/{classroom['code']}/lesson",
+                    files={"file": ("notes.txt", big, "text/plain")},
+                    headers={"x-teacher-token": classroom["teacher_token"]})
+    assert r.status_code == 422 and "too big" in r.json()["detail"]
