@@ -63,7 +63,7 @@ export default function TeacherConsole({ params }: { params: Promise<{ code: str
       <div className="flex flex-wrap items-center justify-between gap-4">
         <div>
           <p className="text-sm text-mist">Students join at <b className="text-white">/join</b> with code</p>
-          <p className="font-display text-5xl tracking-[0.3em] text-gold">{code}</p>
+          <p className="font-display text-5xl tracking-[0.3em] text-sky">{code}</p>
         </div>
         <div className="text-right text-sm text-mist">
           <p>{connected ? "● Live" : "○ Connecting…"} · {students.length} student{students.length === 1 ? "" : "s"}</p>
@@ -77,13 +77,13 @@ export default function TeacherConsole({ params }: { params: Promise<{ code: str
           <h1 className="font-display text-3xl">Turn your notes into a lesson</h1>
           <textarea value={notes} onChange={(e) => setNotes(e.target.value)} rows={8}
             placeholder="Paste your notes here…"
-            className="w-full rounded-lg border border-line bg-ink p-4 outline-none focus:border-gold" />
+            className="w-full rounded-lg border border-line bg-ink p-4 outline-none focus:border-sky" />
           <label className="block text-sm text-mist">
             …or upload a PDF, Word file, text file or a photo of your notes
             <input type="file" accept=".pdf,.docx,.txt,.md,.jpg,.jpeg,.png,.webp"
               onChange={(e) => setFile(e.target.files?.[0] ?? null)} className="mt-2 block text-sm" />
           </label>
-          <button disabled={busy} className="rounded-full bg-gold px-6 py-3 font-semibold text-ink disabled:opacity-60">
+          <button disabled={busy} className="rounded-full bg-sky px-6 py-3 font-semibold text-ink disabled:opacity-60">
             {busy ? "Directing your lesson… (~30 s)" : "Generate lesson"}
           </button>
           {error && <p className="text-sm text-red-400">{error}</p>}
@@ -97,12 +97,12 @@ export default function TeacherConsole({ params }: { params: Promise<{ code: str
             <div className="flex gap-2">
               {lesson.scenes.map((_, i) => (
                 <button key={i} onClick={() => goto(i)} aria-label={`Scene ${i + 1}`}
-                  className={`h-3 w-3 rounded-full ${i === scene ? "bg-gold" : "bg-line"}`} />
+                  className={`h-3 w-3 rounded-full ${i === scene ? "bg-sky" : "bg-line"}`} />
               ))}
             </div>
             <button onClick={() => goto(Math.min(lesson.scenes.length - 1, scene + 1))}
               disabled={scene === lesson.scenes.length - 1}
-              className="rounded-full bg-gold px-5 py-2 font-semibold text-ink disabled:opacity-40">Next →</button>
+              className="rounded-full bg-sky px-5 py-2 font-semibold text-ink disabled:opacity-40">Next →</button>
           </div>
 
           <section className="grid gap-6 lg:grid-cols-2">
@@ -116,9 +116,9 @@ export default function TeacherConsole({ params }: { params: Promise<{ code: str
                     <p className="text-sm">{q.question}</p>
                     {q.options.map((o, oi) => (
                       <div key={oi} className="mt-1 flex items-center gap-2 text-xs">
-                        <span className={`w-36 truncate ${oi === q.answer_index ? "text-gold" : "text-mist"}`}>{o}</span>
+                        <span className={`w-36 truncate ${oi === q.answer_index ? "text-sky" : "text-mist"}`}>{o}</span>
                         <div className="h-2 flex-1 rounded bg-line">
-                          <div className={`h-2 rounded ${oi === q.answer_index ? "bg-gold" : "bg-mist"}`}
+                          <div className={`h-2 rounded ${oi === q.answer_index ? "bg-sky" : "bg-mist"}`}
                             style={{ width: `${(counts[oi] / total) * 100}%` }} />
                         </div>
                         <span className="w-5 text-right">{counts[oi]}</span>

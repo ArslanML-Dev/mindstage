@@ -45,7 +45,7 @@ function Flowchart({ v }: { v: Extract<V, { type: "flowchart" }> }) {
     <svg viewBox={`0 0 ${W} ${H}`} className="w-full">
       <defs>
         <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto">
-          <path d="M0,0 L10,5 L0,10 z" fill="#f2b544" />
+          <path d="M0,0 L10,5 L0,10 z" fill="#4cc2ff" />
         </marker>
       </defs>
       {v.edges.map((e, i) => {
@@ -58,17 +58,17 @@ function Flowchart({ v }: { v: Extract<V, { type: "flowchart" }> }) {
           : `M${x1},${y1} C${(x1 + x2) / 2},${y1} ${(x1 + x2) / 2},${y2} ${x2 - 2},${y2}`;
         return (
           <g key={i}>
-            <path d={d} fill="none" stroke="#f2b544" strokeWidth="1.6" markerEnd="url(#arrow)" opacity="0.85" />
+            <path d={d} fill="none" stroke="#4cc2ff" strokeWidth="1.6" markerEnd="url(#arrow)" opacity="0.85" />
             {e.label && (
-              <text x={(x1 + x2) / 2} y={(y1 + y2) / 2 - 6} fill="#a7b0c0" fontSize="12" textAnchor="middle">{e.label}</text>
+              <text x={(x1 + x2) / 2} y={(y1 + y2) / 2 - 6} fill="#c3cede" fontSize="12" textAnchor="middle">{e.label}</text>
             )}
           </g>
         );
       })}
       {v.nodes.map((n) => (
         <g key={n.id}>
-          <rect x={pos[n.id].x} y={pos[n.id].y} width={boxW} height={boxH} rx="10" fill="#141821" stroke="#3a4252" />
-          <text x={pos[n.id].x + boxW / 2} y={pos[n.id].y + boxH / 2 + 5} fill="#eef1f6" fontSize="14" textAnchor="middle">
+          <rect x={pos[n.id].x} y={pos[n.id].y} width={boxW} height={boxH} rx="10" fill="#0f1d33" stroke="#2b4466" />
+          <text x={pos[n.id].x + boxW / 2} y={pos[n.id].y + boxH / 2 + 5} fill="#f4f8fd" fontSize="14" textAnchor="middle">
             {n.label}
           </text>
         </g>
@@ -85,22 +85,22 @@ function Chart({ v }: { v: Extract<V, { type: "chart" }> }) {
     <figure>
       {v.title && <figcaption className="mb-2 text-sm text-mist">{v.title}</figcaption>}
       <svg viewBox={`0 0 ${W} ${H}`} className="w-full">
-        <line x1={pad} y1={H - pad} x2={W - pad} y2={H - pad} stroke="#3a4252" />
+        <line x1={pad} y1={H - pad} x2={W - pad} y2={H - pad} stroke="#2b4466" />
         {v.chart_type === "line" ? (
-          <polyline fill="none" stroke="#f2b544" strokeWidth="3"
+          <polyline fill="none" stroke="#4cc2ff" strokeWidth="3"
             points={v.values.map((val, i) => `${pad + step * i + step / 2},${y(val)}`).join(" ")} />
         ) : (
           v.values.map((val, i) => (
             <rect key={i} x={pad + step * i + step * 0.2} y={y(val)} width={step * 0.6} height={H - pad - y(val)}
-              rx="6" fill="#f2b544" opacity="0.9" />
+              rx="6" fill="#4cc2ff" opacity="0.9" />
           ))
         )}
         {v.values.map((val, i) => (
           <g key={i}>
-            <text x={pad + step * i + step / 2} y={y(val) - 8} fill="#eef1f6" fontSize="13" textAnchor="middle">
+            <text x={pad + step * i + step / 2} y={y(val) - 8} fill="#f4f8fd" fontSize="13" textAnchor="middle">
               {val}{v.unit}
             </text>
-            <text x={pad + step * i + step / 2} y={H - pad + 20} fill="#a7b0c0" fontSize="12" textAnchor="middle">
+            <text x={pad + step * i + step / 2} y={H - pad + 20} fill="#c3cede" fontSize="12" textAnchor="middle">
               {v.labels[i]}
             </text>
           </g>
@@ -119,12 +119,12 @@ function Slider({ v }: { v: Extract<V, { type: "slider" }> }) {
       <label className="block text-sm text-mist">
         {v.label}: <span className="text-white">{x}{v.unit}</span>
         <input type="range" min={v.min} max={v.max} step={(v.max - v.min) / 100} value={x}
-          onChange={(e) => setX(Number(e.target.value))} className="mt-2 w-full accent-[#f2b544]" />
+          onChange={(e) => setX(Number(e.target.value))} className="mt-2 w-full accent-[#4cc2ff]" />
       </label>
       <div>
         <div className="mb-1 text-sm text-mist">{v.result_label}</div>
         <div className="h-6 overflow-hidden rounded-full bg-line">
-          <div className="h-full bg-gold transition-all" style={{ width: `${share * 100}%` }} />
+          <div className="h-full bg-sky transition-all" style={{ width: `${share * 100}%` }} />
         </div>
         <div className="mt-2 font-display text-3xl">
           {result === null ? "—" : result.toFixed(1)}{v.result_unit}
