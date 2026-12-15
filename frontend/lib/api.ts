@@ -14,12 +14,49 @@ export type Scene = { title: string; story: string; analogy: string; visual: Vis
 export type Lesson = { topic: string; scenes: Scene[]; summary_notes: string[] };
 export type LessonOut = { code: string; engine: string; lesson: Lesson; chunks_indexed: number };
 export type AskOut = { answer: string; sources: { position: number; text: string; score: number }[] };
+export type ExplainStyle = "simpler" | "example" | "exam";
+export type ExplainOut = { style: ExplainStyle; text: string; engine: string };
+export type Insights = {
+  headline: string;
+  went_well: string[];
+  struggled: { concept: string; evidence: string; fix: string }[];
+  doubt_themes: { theme: string; count: number }[];
+  next_class: string[];
+};
+export type InsightsOut = { engine: string; accuracy: number | null; answers: number; students: number; insights: Insights };
+export type Report = {
+  students: { name: string; answered: number; correct: number }[];
+  doubts: { student: string; question: string; answer: string }[];
+  questions: { scene: number; question: number; counts: number[] }[];
+  lost: Record<string, number>;
+};
 
-export async function api<T>(path: string, init?: RequestInit): Promise<T> {
-  const res = await fetch(`${API_URL}${path}`, init);
-  const body = await res.json().catch(() => ({}));
-  if (!res.ok) throw new Error(typeof body.detail === "string" ? body.detail : `Request failed (${res.status})`);
-  return body as T;
+const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
+
+/**
+ * Fetch JSON from the API. The free Render backend sleeps when idle and takes up to a minute to wake,
+ * so network failures on GETs are retried with backoff instead of surfacing as a crash.
+ */
+export async function api<T>(path: string, init?: RequestInit & { timeoutMs?: number; retries?: number }): Promise<T> {
+  const method = (init?.method || "GET").toUpperCase();
+  const retries = init?.retries ?? (method === "GET" ? 4 : 0);
+  for (let attempt = 0; ; attempt++) {
+    const ctrl = new AbortController();
+    const timer = setTimeout(() => ctrl.abort(), init?.timeoutMs ?? 90_000);
+    let res: Response;
+    try {
+      res = await fetch(`${API_URL}${path}`, { ...init, signal: ctrl.signal });
+    } catch {
+      clearTimeout(timer);
+      if (attempt < retries) { await sleep(1500 * 2 ** attempt); continue; }
+      throw new Error("Can't reach the MindStage server. It may be waking up; try again in a few seconds.");
+    }
+    clearTimeout(timer);
+    if ((res.status === 502 || res.status === 503) && attempt < retries) { await sleep(1500 * 2 ** attempt); continue; }
+    const body = await res.json().catch(() => ({}));
+    if (!res.ok) throw new Error(typeof body.detail === "string" ? body.detail : `Request failed (${res.status})`);
+    return body as T;
+  }
 }
 
 export const tokenKey = (code: string) => `mindstage-teacher-${code}`;

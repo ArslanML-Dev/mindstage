@@ -58,15 +58,16 @@ function Flowchart({ v }: { v: Extract<V, { type: "flowchart" }> }) {
           : `M${x1},${y1} C${(x1 + x2) / 2},${y1} ${(x1 + x2) / 2},${y2} ${x2 - 2},${y2}`;
         return (
           <g key={i}>
-            <path d={d} fill="none" stroke="#4cc2ff" strokeWidth="1.6" markerEnd="url(#arrow)" opacity="0.85" />
+            <path d={d} fill="none" stroke="#4cc2ff" strokeWidth="1.6" markerEnd="url(#arrow)" opacity="0.85"
+              className="draw" style={{ "--i": i } as React.CSSProperties} />
             {e.label && (
               <text x={(x1 + x2) / 2} y={(y1 + y2) / 2 - 6} fill="#c3cede" fontSize="12" textAnchor="middle">{e.label}</text>
             )}
           </g>
         );
       })}
-      {v.nodes.map((n) => (
-        <g key={n.id}>
+      {v.nodes.map((n, i) => (
+        <g key={n.id} className="fade-up" style={{ "--i": i } as React.CSSProperties}>
           <rect x={pos[n.id].x} y={pos[n.id].y} width={boxW} height={boxH} rx="10" fill="#0f1d33" stroke="#2b4466" />
           <text x={pos[n.id].x + boxW / 2} y={pos[n.id].y + boxH / 2 + 5} fill="#f4f8fd" fontSize="14" textAnchor="middle">
             {n.label}
@@ -87,16 +88,18 @@ function Chart({ v }: { v: Extract<V, { type: "chart" }> }) {
       <svg viewBox={`0 0 ${W} ${H}`} className="w-full">
         <line x1={pad} y1={H - pad} x2={W - pad} y2={H - pad} stroke="#2b4466" />
         {v.chart_type === "line" ? (
-          <polyline fill="none" stroke="#4cc2ff" strokeWidth="3"
+          <polyline fill="none" stroke="#4cc2ff" strokeWidth="3" className="draw" strokeLinejoin="round"
             points={v.values.map((val, i) => `${pad + step * i + step / 2},${y(val)}`).join(" ")} />
         ) : (
           v.values.map((val, i) => (
             <rect key={i} x={pad + step * i + step * 0.2} y={y(val)} width={step * 0.6} height={H - pad - y(val)}
-              rx="6" fill="#4cc2ff" opacity="0.9" />
+              rx="6" fill="#4cc2ff" opacity="0.9" className="grow-y" style={{ "--i": i } as React.CSSProperties}>
+              <title>{`${v.labels[i]}: ${val}${v.unit}`}</title>
+            </rect>
           ))
         )}
         {v.values.map((val, i) => (
-          <g key={i}>
+          <g key={i} className="fade-up" style={{ "--i": i + 3 } as React.CSSProperties}>
             <text x={pad + step * i + step / 2} y={y(val) - 8} fill="#f4f8fd" fontSize="13" textAnchor="middle">
               {val}{v.unit}
             </text>
@@ -117,16 +120,17 @@ function Slider({ v }: { v: Extract<V, { type: "slider" }> }) {
   return (
     <div className="space-y-5">
       <label className="block text-sm text-mist">
-        {v.label}: <span className="text-white">{x}{v.unit}</span>
+        {v.label}: <span className="font-semibold text-white tabular-nums">{Number(x.toFixed(2))}{v.unit}</span>
+        <span className="ml-2 text-xs text-sky">← drag me</span>
         <input type="range" min={v.min} max={v.max} step={(v.max - v.min) / 100} value={x}
           onChange={(e) => setX(Number(e.target.value))} className="mt-2 w-full accent-[#4cc2ff]" />
       </label>
       <div>
         <div className="mb-1 text-sm text-mist">{v.result_label}</div>
         <div className="h-6 overflow-hidden rounded-full bg-line">
-          <div className="h-full bg-sky transition-all" style={{ width: `${share * 100}%` }} />
+          <div className="h-full rounded-full bg-gradient-to-r from-sky/70 to-sky transition-[width] duration-200" style={{ width: `${share * 100}%` }} />
         </div>
-        <div className="mt-2 font-display text-3xl">
+        <div className="mt-2 font-display text-3xl tabular-nums">
           {result === null ? "—" : result.toFixed(1)}{v.result_unit}
         </div>
       </div>
@@ -141,8 +145,9 @@ export default function Visual({ v }: { v: V }) {
   return (
     <ul className="grid gap-3 sm:grid-cols-2">
       {v.facts.map((f, i) => (
-        <li key={i} className="flex items-center gap-3 rounded-xl border border-line bg-panel p-4">
-          <span className="text-2xl">{f.emoji}</span>
+        <li key={i} className="fade-up card-hover flex items-center gap-3 rounded-xl border border-line bg-panel p-4"
+          style={{ "--i": i } as React.CSSProperties}>
+          <span className="text-2xl" aria-hidden>{f.emoji}</span>
           <span>{f.text}</span>
         </li>
       ))}

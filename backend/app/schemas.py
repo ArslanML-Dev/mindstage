@@ -162,3 +162,47 @@ class Source(BaseModel):
 class AskOut(BaseModel):
     answer: str
     sources: list[Source]
+
+
+# ---------- GenAI: explain-another-way and after-class insights ----------
+
+ExplainStyle = Literal["simpler", "example", "exam"]
+
+
+class ExplainIn(BaseModel):
+    scene: Annotated[int, Field(ge=0, le=5)]
+    style: ExplainStyle = "simpler"
+
+
+class ExplainOut(BaseModel):
+    style: ExplainStyle
+    text: str
+    engine: str
+
+
+class Struggle(BaseModel):
+    concept: Annotated[str, Field(min_length=1, max_length=80)]
+    evidence: Annotated[str, Field(max_length=200)] = ""
+    fix: Annotated[str, Field(max_length=220)] = ""
+
+
+class DoubtTheme(BaseModel):
+    theme: Annotated[str, Field(min_length=1, max_length=80)]
+    count: Annotated[int, Field(ge=0)] = 1
+
+
+class Insights(BaseModel):
+    """The AI's after-class read of quiz answers, doubts and 'I'm lost' signals. Validated like the lesson."""
+    headline: Annotated[str, Field(min_length=1, max_length=200)]
+    went_well: Annotated[list[Annotated[str, Field(max_length=200)]], Field(max_length=5)] = []
+    struggled: Annotated[list[Struggle], Field(max_length=5)] = []
+    doubt_themes: Annotated[list[DoubtTheme], Field(max_length=5)] = []
+    next_class: Annotated[list[Annotated[str, Field(max_length=220)]], Field(min_length=1, max_length=5)]
+
+
+class InsightsOut(BaseModel):
+    engine: str
+    accuracy: float | None  # share of checkpoint answers that were correct, 0..1
+    answers: int
+    students: int
+    insights: Insights

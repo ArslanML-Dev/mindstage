@@ -6,17 +6,68 @@
   --color-line: #213a5c;
   --color-sky: #4cc2ff;
   --color-mist: #c3cede;
+  --color-good: #4ade80;
+  --color-warn: #fbbf24;
   --font-display: var(--font-grotesk), "Segoe UI", system-ui, sans-serif;
   --font-sans: var(--font-inter), "Segoe UI", system-ui, sans-serif;
 }
 
 html, body { background: var(--color-ink); color: #f4f8fd; }
+body {
+  background-image:
+    radial-gradient(60rem 30rem at 85% -10%, rgb(76 194 255 / 0.10), transparent 60%),
+    radial-gradient(40rem 24rem at -10% 30%, rgb(76 194 255 / 0.05), transparent 60%);
+  background-attachment: fixed;
+}
 ::selection { background: var(--color-sky); color: var(--color-ink); }
 :focus-visible { outline: 2px solid var(--color-sky); outline-offset: 2px; }
-.scene-in { animation: scene-in 0.6s ease both; }
-@keyframes scene-in { from { opacity: 0; transform: translateY(12px); } to { opacity: 1; transform: none; } }
-@media (prefers-reduced-motion: reduce) { .scene-in { animation: none; } }
 
 @layer base {
   h1, h2, h3 { font-family: var(--font-display); font-weight: 700; letter-spacing: -0.02em; }
+  button:not(:disabled) { cursor: pointer; }
+}
+
+/* ---------- motion ---------- */
+.scene-in { animation: scene-in 0.6s cubic-bezier(.2,.7,.2,1) both; }
+@keyframes scene-in { from { opacity: 0; transform: translateY(14px); } to { opacity: 1; transform: none; } }
+
+.fade-up { animation: fade-up 0.55s cubic-bezier(.2,.7,.2,1) both; animation-delay: calc(var(--i, 0) * 70ms); }
+@keyframes fade-up { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: none; } }
+
+.pop { animation: pop 0.35s cubic-bezier(.3,1.6,.5,1) both; }
+@keyframes pop { 0% { transform: scale(0.96); } 60% { transform: scale(1.03); } 100% { transform: scale(1); } }
+
+.shake { animation: shake 0.4s ease both; }
+@keyframes shake { 20%, 60% { transform: translateX(-5px); } 40%, 80% { transform: translateX(5px); } }
+
+.grow-y { transform-box: fill-box; transform-origin: bottom; animation: grow-y 0.7s cubic-bezier(.2,.7,.2,1) both;
+  animation-delay: calc(var(--i, 0) * 80ms); }
+@keyframes grow-y { from { transform: scaleY(0); } to { transform: scaleY(1); } }
+
+.draw { stroke-dasharray: 600; stroke-dashoffset: 600; animation: draw 0.9s ease forwards;
+  animation-delay: calc(300ms + var(--i, 0) * 90ms); }
+@keyframes draw { to { stroke-dashoffset: 0; } }
+
+.live-dot { position: relative; margin: 0 4px; }
+.live-dot::after { content: ""; position: absolute; inset: -4px; border-radius: 9999px; border: 2px solid currentColor;
+  animation: ping 1.6s ease-out infinite; }
+@keyframes ping { from { opacity: 0.7; transform: scale(0.6); } to { opacity: 0; transform: scale(1.6); } }
+
+.shimmer { background: linear-gradient(90deg, #13243f 0%, #1c3355 50%, #13243f 100%); background-size: 200% 100%;
+  animation: shimmer 1.3s linear infinite; border-radius: 0.5rem; }
+@keyframes shimmer { from { background-position: 200% 0; } to { background-position: -200% 0; } }
+
+.float { animation: float 6s ease-in-out infinite; }
+@keyframes float { 50% { transform: translateY(-8px); } }
+
+.press { transition: transform 120ms ease, background-color 150ms ease, border-color 150ms ease, opacity 150ms ease; }
+.press:active:not(:disabled) { transform: scale(0.97); }
+
+.card-hover { transition: transform 200ms ease, border-color 200ms ease, box-shadow 200ms ease; }
+.card-hover:hover { transform: translateY(-3px); border-color: var(--color-sky);
+  box-shadow: 0 12px 30px -12px rgb(76 194 255 / 0.35); }
+
+@media (prefers-reduced-motion: reduce) {
+  .scene-in, .fade-up, .pop, .shake, .grow-y, .float, .shimmer, .live-dot::after { animation: none !important; }
+  .draw { animation: none; stroke-dashoffset: 0; }
 }
