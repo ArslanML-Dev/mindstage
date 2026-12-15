@@ -10,6 +10,8 @@ LIMITS = {
     "create_classroom": (30, 60),  # whole server
     "lesson": (6, 60),             # per class; each call is a Gemini generation
     "ask": (40, 60),               # per class; each call is an embedding + a Gemini answer
+    "explain": (40, 60),           # per class; each call is an embedding + a Gemini re-explanation
+    "insights": (6, 60),           # per class; each call is one Gemini report
 }
 
 _hits: dict[str, deque] = defaultdict(deque)

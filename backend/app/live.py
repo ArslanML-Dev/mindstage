@@ -15,6 +15,20 @@ class LiveHub:
     def __init__(self):
         self.rooms: dict[str, Room] = defaultdict(Room)
         self.lock = asyncio.Lock()
+        # "I'm lost" signals per class -> scene -> student names. Kept after everyone leaves, for the insights report.
+        self.lost: dict[str, dict[int, set[str]]] = defaultdict(lambda: defaultdict(set))
+
+    def mark_lost(self, code: str, scene: int, name: str, lost: bool) -> int:
+        """Record or clear one student's 'I'm lost' for a scene; returns how many are lost there now."""
+        names = self.lost[code][scene]
+        (names.add if lost else names.discard)(name)
+        return len(names)
+
+    def lost_counts(self, code: str) -> dict[int, int]:
+        return {scene: len(n) for scene, n in self.lost.get(code, {}).items() if n}
+
+    def reset_lost(self, code: str):
+        self.lost.pop(code, None)
 
     async def join(self, code: str, ws: WebSocket, role: str, name: str = ""):
         async with self.lock:
