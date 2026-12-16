@@ -23,9 +23,10 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
             <Link href="/" className="group flex items-baseline gap-1 font-display text-2xl tracking-tight" aria-label="MindStage home">
               <span className="italic">Mind</span><span className="text-spot transition-[letter-spacing] group-hover:tracking-wide">Stage</span>
             </Link>
-            <div className="flex items-center gap-6 text-[15px] font-medium text-mist">
+            <div className="flex items-center gap-4 text-[15px] font-medium text-mist sm:gap-6">
               <ServerStatus />
-              <Link href="/teach" className="transition-colors hover:text-paper">Teach</Link>
+              <Link href="/board" className="transition-colors hover:text-paper">Smartboard</Link>
+              <Link href="/teach" className="hidden transition-colors hover:text-paper sm:inline">Live class</Link>
               <Link href="/join" className="transition-colors hover:text-paper">Join a class</Link>
             </div>
           </nav>

@@ -37,6 +37,37 @@ body::before { content: ""; position: fixed; inset: 0; pointer-events: none; z-i
 }
 
 /* ---------- theatre pieces ---------- */
+/* gold-leaf type: a warm gradient with a slow sheen passing over it, for the few words that should glow */
+.gilded { background: linear-gradient(100deg, #f6eddc 0%, #f2b544 30%, #fff3d1 45%, #f2b544 60%, #c9862a 100%);
+  background-size: 220% 100%; -webkit-background-clip: text; background-clip: text; color: transparent;
+  animation: sheen 7s ease-in-out infinite; filter: drop-shadow(0 6px 28px rgb(242 181 68 / 0.25)); }
+.gilded em { font-style: italic; }
+@keyframes sheen { 0%, 100% { background-position: 100% 0; } 50% { background-position: 0% 0; } }
+/* a gold hairline that slowly travels round a box */
+.spot-ring { background: conic-gradient(from var(--ring, 0deg), #3b2328 0 70%, #f2b544 85%, #3b2328 100%);
+  animation: ring 6s linear infinite; }
+@property --ring { syntax: "<angle>"; inherits: false; initial-value: 0deg; }
+@keyframes ring { to { --ring: 360deg; } }
+
+.reveal { opacity: 0; transform: translateY(40px) scale(0.98); transition: opacity 0.9s cubic-bezier(.2,.7,.2,1), transform 0.9s cubic-bezier(.2,.7,.2,1); }
+.reveal.revealed { opacity: 1; transform: none; }
+@media (prefers-reduced-motion: reduce) { .reveal { opacity: 1; transform: none; transition: none; } }
+
+/* ---------- smartboard ---------- */
+.board:fullscreen { left: 0; transform: none; width: 100vw; max-width: none; border-radius: 0; border: 0; }
+.board-beams { background:
+  conic-gradient(from 160deg at 20% -10%, transparent 0 8deg, rgb(242 181 68 / 0.07) 12deg, transparent 22deg),
+  conic-gradient(from 180deg at 80% -10%, transparent 0 6deg, rgb(242 181 68 / 0.06) 11deg, transparent 20deg),
+  radial-gradient(60rem 30rem at 50% -10%, rgb(242 181 68 / 0.12), transparent 65%); }
+.board-light { background: radial-gradient(circle 170px at var(--x, 50%) var(--y, 40%), transparent 0 60%, rgb(17 10 11 / 0.72) 100%); }
+.board-visual { box-shadow: 0 30px 80px -40px rgb(242 181 68 / 0.45); }
+.chalkboard { background: radial-gradient(120% 80% at 30% 0%, #23301f, #182116 70%); border: 10px solid #4a2f1d;
+  box-shadow: inset 0 0 40px rgb(0 0 0 / 0.5); color: #ecebe3; }
+.chalk { font-family: var(--font-display); font-variation-settings: "SOFT" 100, "WONK" 1; }
+.chalk-new { animation: chalk 1.6s steps(28, end) both; }
+@keyframes chalk { from { clip-path: inset(0 100% 0 0); } to { clip-path: inset(0 0 0 0); } }
+.listening { animation: listen 1.2s ease-in-out infinite; }
+@keyframes listen { 50% { box-shadow: 0 0 0 8px rgb(242 181 68 / 0.18); } }
 .eyebrow { font-family: var(--font-mono); font-size: 0.72rem; letter-spacing: 0.22em; text-transform: uppercase;
   color: var(--color-spot); }
 .marquee-bulbs { height: 6px; background-image: radial-gradient(circle, var(--color-spot) 1.6px, transparent 2.2px);
@@ -100,7 +131,8 @@ body::before { content: ""; position: fixed; inset: 0; pointer-events: none; z-i
   box-shadow: 0 12px 30px -12px rgb(242 181 68 / 0.3); }
 
 @media (prefers-reduced-motion: reduce) {
-  .scene-in, .fade-up, .pop, .shake, .grow-y, .float, .shimmer, .live-dot::after, .marquee-bulbs { animation: none !important; }
+  .scene-in, .fade-up, .pop, .shake, .grow-y, .float, .shimmer, .live-dot::after, .marquee-bulbs,
+  .cycle-spin, .slide-l, .slide-r, .timeline-fill, .gilded, .spot-ring, .chalk-new, .listening { animation: none !important; }
   .curtain-l, .curtain-r { display: none; }
   .draw { animation: none; stroke-dashoffset: 0; }
 }
@@ -114,4 +146,14 @@ body::before { content: ""; position: fixed; inset: 0; pointer-events: none; z-i
 }
 
 @keyframes fill-bar { from { width: 0%; } to { width: 100%; } }
+.cycle-spin { transform-origin: 210px 210px; animation: cycle-spin 24s linear infinite; }
+@keyframes cycle-spin { to { transform: rotate(360deg); } }
+.slide-l { animation: slide-l 0.7s cubic-bezier(.2,.7,.2,1) both; }
+.slide-r { animation: slide-r 0.7s cubic-bezier(.2,.7,.2,1) both; }
+@keyframes slide-l { from { opacity: 0; transform: translateX(-28px); } }
+@keyframes slide-r { from { opacity: 0; transform: translateX(28px); } }
+.timeline-fill { height: 100%; animation: tl-y 1.4s cubic-bezier(.2,.7,.2,1) both; }
+@media (min-width: 768px) { .timeline-fill { width: 100%; height: 2px; animation-name: tl-x; } }
+@keyframes tl-y { from { height: 0; } }
+@keyframes tl-x { from { width: 0; } }
 @keyframes wave { from { transform: scaleY(0.35); } to { transform: scaleY(1); } }

@@ -26,11 +26,17 @@ def chunk_text(text: str, size: int = CHUNK_WORDS, overlap: int = OVERLAP_WORDS)
     return chunks
 
 
-def index_notes(db: Session, classroom_id: int, text: str) -> int:
+def embed_notes(text: str) -> tuple[list[str], list[list[float]]]:
+    """Chunk and embed notes without touching the database, so it can run alongside lesson generation."""
     chunks = chunk_text(text)
+    return chunks, (ai.embed(chunks, task="RETRIEVAL_DOCUMENT") if chunks else [])
+
+
+def index_notes(db: Session, classroom_id: int, text: str,
+                embedded: tuple[list[str], list[list[float]]] | None = None) -> int:
+    chunks, vectors = embedded if embedded is not None else embed_notes(text)
     db.execute(delete(NoteChunk).where(NoteChunk.classroom_id == classroom_id))
     if chunks:
-        vectors = ai.embed(chunks, task="RETRIEVAL_DOCUMENT")
         db.add_all(NoteChunk(classroom_id=classroom_id, position=i, text=c, embedding=v)
                    for i, (c, v) in enumerate(zip(chunks, vectors)))
     db.commit()

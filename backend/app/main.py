@@ -2,6 +2,7 @@
 import json
 import secrets
 import string
+from concurrent.futures import ThreadPoolExecutor
 
 from anyio import from_thread
 
@@ -22,7 +23,10 @@ from .ratelimit import TokenBucket
 from .schemas import (AskIn, AskOut, ClassroomCreate, ClassroomCreated, ClassroomInfo, ExplainIn, ExplainOut,
                       InsightsOut, LessonOut, NarrationIn, NarrationOut, Source, CueIn, CueOut, ChallengeOut)
 from .schemas import Lesson as LessonSchema
-from .security import HardeningMiddleware, clean_name, client_ip, hash_token, request_ip, token_matches
+from .security import (HardeningMiddleware, clean_name, client_ip, hash_token, redact_server_logs, request_ip,
+                       token_matches)
+
+redact_server_logs()
 
 MAX_WS_MESSAGE = 2048  # bytes; real live messages are under 100
 
@@ -91,8 +95,37 @@ def classroom_info(code: str, db: Session = Depends(get_db)):
                          has_lesson=room.lesson is not None)
 
 
+def lesson_text(lesson: LessonSchema) -> str:
+    """The lesson as plain notes, so a class taught from a bare topic still has something for doubts to search."""
+    parts = list(lesson.summary_notes)
+    for sc in lesson.scenes:
+        parts += [f"{sc.title}. {sc.story}", sc.analogy]
+    return "\n\n".join(p for p in parts if p)
+
+
+def build_lesson(db: Session, text: str, from_topic: bool = False):
+    """Generate the lesson and embed the notes at the same time (two independent Gemini calls), and reuse a
+    lesson already made from identical notes, so a repeat run or a second class with the same notes is instant.
+    From a bare topic the notes are the lesson itself, so they are embedded after it is written."""
+    key = cache.make_key("lesson", ai.ENGINE_VERSION, from_topic, text)
+    with ThreadPoolExecutor(max_workers=2) as pool:
+        embedding = None if from_topic else pool.submit(rag.embed_notes, text)
+        hit = cache.get(db, key)
+        if hit:
+            lesson, engine = LessonSchema.model_validate(hit["lesson"]), hit["engine"]
+        else:
+            lesson, engine = ai.generate_lesson(text, from_topic)
+            if engine != "demo":
+                cache.put(db, key, {"lesson": lesson.model_dump(by_alias=True), "engine": engine})
+        if from_topic:
+            notes = lesson_text(lesson)
+            return lesson, engine, notes, rag.embed_notes(notes)
+        return lesson, engine, text, embedding.result()
+
+
 @app.post("/api/classrooms/{code}/lesson", response_model=LessonOut)
-def create_lesson(code: str, notes: str = Form(""), file: UploadFile | None = File(None),
+def create_lesson(code: str, notes: str = Form(""), topic: str = Form("", max_length=120),
+                  file: UploadFile | None = File(None),
                   x_teacher_token: str | None = Header(None), db: Session = Depends(get_db)):
     room = get_classroom(code, db)
     require_teacher(room, x_teacher_token)
@@ -102,10 +135,13 @@ def create_lesson(code: str, notes: str = Form(""), file: UploadFile | None = Fi
         if file is not None and file.filename:
             data = file.file.read(MAX_BYTES + 1)  # never read more than the limit into memory
             text = (text + "\n\n" + extract_text(file.filename, data)).strip()
-        if len(text) < 40:
-            raise HTTPException(422, "Add at least a few sentences of notes (or upload a file).")
-        lesson, engine = ai.generate_lesson(text)
-        chunks = rag.index_notes(db, room.id, text)
+        from_topic = len(text) < 40 and len(topic.strip()) >= 3
+        if from_topic:
+            text = topic.strip()
+        elif len(text) < 40:
+            raise HTTPException(422, "Add a topic, a few sentences of notes, or upload a file.")
+        lesson, engine, indexed, embedded = build_lesson(db, text, from_topic)
+        chunks = rag.index_notes(db, room.id, indexed, embedded)
     except (NotesError, ai.AIError) as e:
         raise HTTPException(422, str(e)) from e
     if room.lesson:

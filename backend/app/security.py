@@ -70,3 +70,21 @@ class HardeningMiddleware:
             await send(message)
 
         await self.app(scope, receive, send_with_headers)
+
+
+class RedactTokens:
+    """Logging filter: the teacher's WebSocket key travels in the URL, so blank it out of server logs."""
+    _TOKEN = re.compile(r"(token=)[^&\s\"]+")
+
+    def filter(self, record) -> bool:
+        msg = record.getMessage()
+        if "token=" in msg:
+            record.msg, record.args = self._TOKEN.sub(r"\1[redacted]", msg), ()
+        return True
+
+
+def redact_server_logs() -> None:
+    """Attach RedactTokens to uvicorn's loggers (the WebSocket 'accepted' line and the access log)."""
+    import logging
+    for name in ("uvicorn.error", "uvicorn.access"):
+        logging.getLogger(name).addFilter(RedactTokens())

@@ -1,0 +1,17 @@
+# Render's free plan puts the API to sleep after 15 idle minutes, and waking it takes 30-60 s: that is the
+# "hang" people saw on the first click. This pings it every 10 minutes during Indian school hours
+# (07:30-22:30 IST), which keeps it awake when classes happen while staying inside the free 750 instance-hours
+# a month shared with the other services in the workspace. Outside those hours the site still works; the
+# first visitor just waits for the wake-up, and the app shows that it is waking.
+name: keep-warm
+on:
+  schedule:
+    - cron: "*/10 2-16 * * *"
+  workflow_dispatch:
+permissions: {}
+jobs:
+  ping:
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - run: curl -fsS --retry 3 --retry-delay 20 --max-time 90 https://mindstage-api.onrender.com/api/health
