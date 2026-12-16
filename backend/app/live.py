@@ -1,8 +1,22 @@
-"""Live classroom sync over WebSockets: one room per class code, teacher + students."""
+"""Live classroom sync over WebSockets: one room per class code, teacher + students.
+
+What lives where (so the API stays stateless apart from open sockets):
+- Postgres: the current scene, answers, doubts and "I'm lost" signals. A restart or a second
+  instance loses nothing.
+- This process: only the open sockets of the people connected to it. To run several instances,
+  route each class code to one instance (sticky by code) or fan messages out over Redis pub/sub;
+  see docs/SYSTEM_DESIGN.md.
+"""
 import asyncio
 from collections import defaultdict
 
 from fastapi import WebSocket
+from sqlalchemy import delete, func, select
+from sqlalchemy.dialects.postgresql import insert
+
+from .db import LostSignal, SessionLocal
+
+MAX_PER_ROOM = 300  # sockets in one class on one instance; more is a flood, not a class
 
 
 class Room:
@@ -15,20 +29,35 @@ class LiveHub:
     def __init__(self):
         self.rooms: dict[str, Room] = defaultdict(Room)
         self.lock = asyncio.Lock()
-        # "I'm lost" signals per class -> scene -> student names. Kept after everyone leaves, for the insights report.
-        self.lost: dict[str, dict[int, set[str]]] = defaultdict(lambda: defaultdict(set))
 
-    def mark_lost(self, code: str, scene: int, name: str, lost: bool) -> int:
+    def is_full(self, code: str) -> bool:
+        room = self.rooms.get(code)
+        return bool(room) and len(room.teachers) + len(room.students) >= MAX_PER_ROOM
+
+    @staticmethod
+    def mark_lost(classroom_id: int, scene: int, name: str, lost: bool) -> int:
         """Record or clear one student's 'I'm lost' for a scene; returns how many are lost there now."""
-        names = self.lost[code][scene]
-        (names.add if lost else names.discard)(name)
-        return len(names)
+        with SessionLocal() as db:
+            if lost:
+                db.execute(insert(LostSignal).values(classroom_id=classroom_id, scene=scene, student=name)
+                           .on_conflict_do_nothing(constraint="uq_lost_signal"))
+            else:
+                db.execute(delete(LostSignal).where(LostSignal.classroom_id == classroom_id,
+                                                    LostSignal.scene == scene, LostSignal.student == name))
+            db.commit()
+            return db.scalar(select(func.count()).where(LostSignal.classroom_id == classroom_id,
+                                                        LostSignal.scene == scene)) or 0
 
-    def lost_counts(self, code: str) -> dict[int, int]:
-        return {scene: len(n) for scene, n in self.lost.get(code, {}).items() if n}
+    @staticmethod
+    def lost_counts(db, classroom_id: int) -> dict[int, int]:
+        """How many students are lost on each scene (scenes with nobody lost are left out)."""
+        rows = db.execute(select(LostSignal.scene, func.count()).where(LostSignal.classroom_id == classroom_id)
+                          .group_by(LostSignal.scene)).all()
+        return {scene: n for scene, n in rows if n}
 
-    def reset_lost(self, code: str):
-        self.lost.pop(code, None)
+    @staticmethod
+    def reset_lost(db, classroom_id: int):
+        db.execute(delete(LostSignal).where(LostSignal.classroom_id == classroom_id))
 
     async def join(self, code: str, ws: WebSocket, role: str, name: str = ""):
         async with self.lock:

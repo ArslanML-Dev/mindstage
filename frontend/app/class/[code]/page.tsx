@@ -1,4 +1,5 @@
 "use client";
+import Link from "next/link";
 import { use, useCallback, useEffect, useRef, useState } from "react";
 import ExplainBox from "@/components/ExplainBox";
 import { Spinner } from "@/components/GenerateProgress";
@@ -59,7 +60,8 @@ export default function StudentView({ params }: { params: Promise<{ code: string
       loadLesson().then(() => flash("Your teacher started a new lesson")).catch(() => {});
     }
     if (m.type === "answer_result")
-      setPicked((p) => ({ ...p, [`${m.scene}-${m.question}`]: { ...p[`${m.scene}-${m.question}`], correct: m.correct } }));
+      // The server keeps only the first answer, so show that one (it may differ after a page reload).
+      setPicked((p) => ({ ...p, [`${m.scene}-${m.question}`]: { choice: m.choice, correct: m.correct } }));
   };
   const { connected, send } = useLive(code, `role=student&name=${encodeURIComponent(name ?? "")}`, onMessage, !!name);
 
@@ -142,7 +144,18 @@ export default function StudentView({ params }: { params: Promise<{ code: string
 
       <SceneView scene={current} index={idx} total={lesson.scenes.length} />
 
-      <div className="flex justify-end">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div className="flex flex-wrap gap-2 text-sm">
+          <Link href={`/class/${code}/story`} className="press rounded-full border border-line px-4 py-2 text-mist hover:border-sky hover:text-white">
+            ▶ Replay as a story
+          </Link>
+          <Link href={`/class/${code}/revise`} className="press rounded-full border border-line px-4 py-2 text-mist hover:border-sky hover:text-white">
+            🧠 Revise this lesson
+          </Link>
+          <Link href={`/class/${code}/handout`} className="press rounded-full border border-line px-4 py-2 text-mist hover:border-sky hover:text-white">
+            🖨 Handout
+          </Link>
+        </div>
         <button onClick={toggleLost} aria-pressed={!!lost[idx]}
           className={`press rounded-full border px-4 py-2 text-sm ${lost[idx] ? "border-warn bg-warn/15 text-white" : "border-line text-mist hover:border-warn hover:text-white"}`}>
           {lost[idx] ? "😕 Marked as lost · tap to undo" : "😕 I'm lost on this scene"}

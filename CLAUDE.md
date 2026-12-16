@@ -8,9 +8,9 @@ AI classroom: a teacher's notes become a live lesson (Gemini), students follow o
 - Deploy: backend Docker on Render (`render.yaml`), DB on Neon, frontend on Vercel. CI: `.github/workflows/ci.yml`.
 
 ## Key files
-- `backend/app/main.py` routes · `ai.py` Gemini lesson + embeddings · `rag.py` vector search · `live.py` WebSocket rooms · `schemas.py` lesson validation · `notes.py` PDF/DOCX/text parsing.
+- `backend/app/main.py` routes · `ai.py` Gemini lesson + embeddings · `rag.py` vector search · `live.py` WebSocket rooms · `schemas.py` lesson validation · `notes.py` PDF/DOCX/text parsing · `cache.py` shared AI cache · `security.py` token hashing, headers, body cap · `ratelimit.py` limits + socket token bucket.
 - `backend/alembic/` migrations · `backend/tests/` pytest (needs a real Postgres with pgvector).
-- `frontend/app/{teach,class,join}` pages · `frontend/lib/api.ts` REST client · `frontend/lib/useLive.ts` WebSocket hook · `frontend/components/` scene and visual renderers.
+- `frontend/app/{teach,class,join}` pages; `class/[code]/{story,revise,handout}` self-paced pages · `frontend/lib/api.ts` REST client · `frontend/lib/useLive.ts` WebSocket hook · `frontend/components/` scene and visual renderers.
 
 ## Commands
 ```bash
@@ -28,6 +28,7 @@ NEXT_PUBLIC_API_URL=http://localhost:8000 npm run dev
 - Don't add dependencies without asking. Pin exact versions in `requirements.txt`.
 - Never read or print `.env` files or keys. Without `GEMINI_API_KEY` the app runs in demo mode; keep that working.
 - Schema changes need an Alembic migration.
+- Keep live state in Postgres, not process memory (see `docs/SYSTEM_DESIGN.md`). Per-IP limits must allow a whole school on one IP.
 - Lesson JSON must still pass `schemas.py` validation; don't loosen it to make a test pass.
 - Run `pytest -q` (backend) or `npm run build` (frontend) before saying a change works.
 - Next.js 16 differs from older versions: check `frontend/node_modules/next/dist/docs/` before using an unfamiliar API.

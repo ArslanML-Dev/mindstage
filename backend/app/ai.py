@@ -255,6 +255,41 @@ def explain(style: str, title: str, story: str, analogy: str, excerpts: list[str
     return (resp.text or "").strip(), model
 
 
+LANG_NAMES = {"hi": "Hindi (Devanagari script, simple everyday words a school student uses)"}
+
+TRANSLATE_PROMPT = """Translate each narration below into {lang} for a classroom story narrator.
+Keep technical terms (like chlorophyll, voltage, SQL) in English inside the sentence when Indian teachers would.
+Return ONLY a JSON array of {n} strings, in the same order. No markdown.
+
+{items}"""
+
+
+def narration_text(title: str, story: str, analogy: str) -> str:
+    """What the story-mode narrator reads aloud for one scene."""
+    return f"{title}. {story}" + (f" Think of it like this: {analogy}" if analogy else "")
+
+
+def translate(texts: list[str], lang: str) -> tuple[list[str], str]:
+    """Translate scene narrations in one Gemini call. Needs the key; there is no honest demo translation."""
+    s = get_settings()
+    if not s.ai_enabled:
+        raise AIError("Hindi narration needs GEMINI_API_KEY on the server. English narration still works.")
+    from google.genai import types
+    client = _client()
+    items = "\n".join(f"{i + 1}. {t}" for i, t in enumerate(texts))
+    prompt = TRANSLATE_PROMPT.format(lang=LANG_NAMES[lang], n=len(texts), items=items)
+    resp, model = _call(_candidates(s.gemini_model, TEXT_FALLBACKS), lambda m: client.models.generate_content(
+        model=m, contents=prompt,
+        config=types.GenerateContentConfig(response_mime_type="application/json", temperature=0.2)))
+    try:
+        out = json.loads(_strip_fences(resp.text))
+    except (ValueError, TypeError) as e:
+        raise AIError("The AI returned an unreadable translation. Try again.") from e
+    if not isinstance(out, list) or len(out) != len(texts) or not all(isinstance(t, str) and t for t in out):
+        raise AIError("The AI returned an incomplete translation. Try again.")
+    return [t[:1500] for t in out], model
+
+
 def _demo_insights(questions: list[dict], lost: dict[int, int], doubts: list[str]) -> Insights:
     """Rule-based stand-in for the AI report, so demo mode still shows the feature honestly."""
     answered = [q for q in questions if sum(q["counts"])]

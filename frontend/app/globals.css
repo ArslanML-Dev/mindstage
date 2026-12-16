@@ -71,3 +71,11 @@ body {
   .scene-in, .fade-up, .pop, .shake, .grow-y, .float, .shimmer, .live-dot::after { animation: none !important; }
   .draw { animation: none; stroke-dashoffset: 0; }
 }
+
+/* ---------- print: the handout prints as plain black on white ---------- */
+@media print {
+  html, body { background: #fff !important; color: #000 !important; }
+  header, footer { display: none !important; }
+  .handout, .handout * { color: #000 !important; border-color: #999 !important; }
+  .break-inside-avoid { break-inside: avoid; }
+}

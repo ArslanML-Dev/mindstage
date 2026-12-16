@@ -17,7 +17,8 @@ def test_teacher_moves_scene_and_sees_live_answers(client, classroom):
         assert student.receive_json() == {"type": "scene", "index": 2}
 
         student.send_json({"type": "answer", "scene": 2, "question": 0, "choice": 1})
-        assert student.receive_json() == {"type": "answer_result", "scene": 2, "question": 0, "correct": True}
+        assert student.receive_json() == {"type": "answer_result", "scene": 2, "question": 0, "choice": 1,
+                                         "correct": True}
         stats = teacher.receive_json()
         assert stats["type"] == "stats" and stats["counts"] == [0, 1, 0, 0]
 

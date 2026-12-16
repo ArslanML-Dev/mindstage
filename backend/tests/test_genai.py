@@ -75,9 +75,16 @@ def test_lost_signal_reaches_teacher_and_bad_messages_keep_socket_open(client, c
         student.send_text("not json")
         student.send_json({"type": "answer", "scene": "x"})
         student.send_json({"type": "answer", "scene": -1, "question": 0, "choice": 0})
+        # Each 'lost' is followed by an answer round-trip, so the student's message is processed before the
+        # teacher reads (the test client runs each socket on its own event loop).
         student.send_json({"type": "lost", "scene": 1})
+        student.send_json({"type": "answer", "scene": 0, "question": 0, "choice": 0})
+        student.receive_json()
         assert teacher.receive_json() == {"type": "lost", "scene": 1, "count": 1}
+        assert teacher.receive_json()["type"] == "stats"
         student.send_json({"type": "lost", "scene": 1, "on": False})
+        student.send_json({"type": "answer", "scene": 0, "question": 1, "choice": 0})
+        student.receive_json()
         assert teacher.receive_json() == {"type": "lost", "scene": 1, "count": 0}
 
 

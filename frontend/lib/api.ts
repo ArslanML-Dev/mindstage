@@ -60,3 +60,4 @@ export async function api<T>(path: string, init?: RequestInit & { timeoutMs?: nu
 }
 
 export const tokenKey = (code: string) => `mindstage-teacher-${code}`;
+export type NarrationOut = { lang: "en" | "hi"; engine: string; scenes: string[] };

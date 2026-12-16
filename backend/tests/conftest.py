@@ -29,7 +29,7 @@ def migrated():
 @pytest.fixture(autouse=True)
 def clean():
     with engine.begin() as conn:
-        conn.execute(text("TRUNCATE classrooms RESTART IDENTITY CASCADE"))
+        conn.execute(text("TRUNCATE classrooms, ai_cache RESTART IDENTITY CASCADE"))
     ratelimit.reset()
 
 

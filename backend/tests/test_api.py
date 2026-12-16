@@ -57,11 +57,23 @@ def test_ask_is_rate_limited_per_class(client, classroom):
     assert r.status_code == 429
 
 
-def test_classroom_creation_is_rate_limited(client):
-    limit = ratelimit.LIMITS["create_classroom"][0]
+def test_classroom_creation_is_rate_limited_per_ip(client):
+    limit = ratelimit.LIMITS["create_classroom_ip"][0]
     for _ in range(limit):
         assert client.post("/api/classrooms", json={"title": "x"}).status_code == 201
     assert client.post("/api/classrooms", json={"title": "x"}).status_code == 429
+    # A different client still gets through: one bot can't lock everyone out.
+    assert client.post("/api/classrooms", json={"title": "x"},
+                       headers={"x-forwarded-for": "203.0.113.9"}).status_code == 201
+
+
+def test_classroom_creation_has_a_global_cap(client):
+    limit = ratelimit.LIMITS["create_classroom"][0]
+    for i in range(limit):
+        ip = {"x-forwarded-for": f"10.0.{i // 250}.{i % 250}"}
+        assert client.post("/api/classrooms", json={"title": "x"}, headers=ip).status_code == 201
+    assert client.post("/api/classrooms", json={"title": "x"},
+                       headers={"x-forwarded-for": "192.0.2.1"}).status_code == 429
 
 
 def test_oversized_upload_is_rejected(client, classroom):

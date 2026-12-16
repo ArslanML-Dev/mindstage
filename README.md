@@ -73,6 +73,26 @@ flowchart LR
 
 **Doubts are answered from the notes, not from the model's memory.** Notes are cut into 120-word chunks with a 30-word overlap and embedded at 768 dimensions. A question pulls the 4 closest chunks by cosine distance (HNSW index), and the answer comes back with those passages attached, so a student can check it ([`rag.py`](backend/app/rag.py)).
 
+**The class doesn't end when the bell rings.** Every lesson has three self-paced pages a student can open later:
+
+- **Story mode** (`/class/CODE/story`) plays the scenes by itself with a narrator, at the student's own speed. The voice is the browser's own speech engine, so it costs nothing. Hindi narration is one Gemini translation per lesson, cached for the whole class.
+- **Revise** (`/class/CODE/revise`) turns the checkpoint questions into flashcards on a Leitner schedule: a right answer waits 1, 3, 7, then 16 days; a wrong one comes back two cards later. Options are shuffled so you learn the answer, not its position. I picked these two ideas because practice testing and spaced practice are the two study methods rated "high utility" in [Dunlosky et al. (2013)](https://www.psychologicalscience.org/journals/pspi/1529100612453266/), and a [meta-analysis of 272 effect sizes](https://education.wsu.edu/documents/2018/01/rethinking-use-tests.pdf/) found practice tests beat re-studying (Adesope et al., 2017).
+- **Handout** (`/class/CODE/handout`) prints the story, key points, a quiz and an answer key on plain paper, for students without a phone in class.
+
+Teachers get **My classes** on `/teach`: every class this browser created, with no account and no password. The teacher key never leaves the device.
+
+**Built to survive a real school, not just my laptop.** The things that break first when a whole class shows up, and what I did about each ([full write-up](docs/SYSTEM_DESIGN.md)):
+
+| Problem | What MindStage does |
+|---|---|
+| 40 students tap "explain simpler" on the same scene | One Gemini call. Answers are cached in Postgres by lesson, scene and style, shared by every server instance. Repeated doubts are cached too. |
+| The free server restarts mid-class | Nothing is lost: current scene, answers, doubts and "I'm lost" signals all live in Postgres. Sockets reconnect with backoff. |
+| 60 students reload the lesson at once | The lesson has an ETag, so a reload is a 304 with no body. |
+| A student (or a script) answers the same question 50 times | Only the first answer counts, enforced by a unique constraint, so live charts can't be stuffed. |
+| A bot creates thousands of classes | Per-IP and global limits, plus a honeypot field that people never see. |
+| Someone floods the live socket | 2 KB message cap, a token bucket per connection (5 messages/s), and a hard cut-off for clients that keep flooding. Max 300 sockets per class. |
+| The database leaks | Teacher tokens are stored as SHA-256 hashes, so a leaked table doesn't hand out teacher access. |
+
 **It runs anywhere without a key.** No `GEMINI_API_KEY` means demo mode: a built-in lesson and hash embeddings. That's how CI runs the whole test suite against a real Postgres with pgvector, and how the GIF above was recorded.
 
 ## Where to find things
@@ -84,12 +104,16 @@ flowchart LR
 | The lesson schema and its rules | [`backend/app/schemas.py`](backend/app/schemas.py) |
 | RAG: chunking, indexing, vector search | [`backend/app/rag.py`](backend/app/rag.py) |
 | Live rooms: join, leave, broadcast | [`backend/app/live.py`](backend/app/live.py) |
-| Rate limits on the AI endpoints | [`backend/app/ratelimit.py`](backend/app/ratelimit.py) |
+| Rate limits and the per-socket token bucket | [`backend/app/ratelimit.py`](backend/app/ratelimit.py) |
+| Shared AI cache in Postgres | [`backend/app/cache.py`](backend/app/cache.py) |
+| Token hashing, name cleaning, body cap, security headers | [`backend/app/security.py`](backend/app/security.py) |
 | PDF / DOCX / text parsing | [`backend/app/notes.py`](backend/app/notes.py) |
 | Tables and migrations | [`backend/app/db.py`](backend/app/db.py), [`backend/alembic/versions/`](backend/alembic/versions) |
-| Tests (API, schema rules, WebSocket flow) | [`backend/tests/`](backend/tests) |
+| Tests (API, schema rules, WebSocket flow, caching and security) | [`backend/tests/`](backend/tests) |
 | Teacher console / student view | [`frontend/app/teach/[code]/page.tsx`](frontend/app/teach/[code]/page.tsx), [`frontend/app/class/[code]/page.tsx`](frontend/app/class/[code]/page.tsx) |
 | The WebSocket hook both screens use | [`frontend/lib/useLive.ts`](frontend/lib/useLive.ts) |
+| Story mode, revision, handout | [`frontend/app/class/[code]/story`](frontend/app/class/[code]/story/page.tsx), [`revise`](frontend/app/class/[code]/revise/page.tsx), [`handout`](frontend/app/class/[code]/handout/page.tsx) |
+| Leitner schedule / My classes | [`frontend/lib/revise.ts`](frontend/lib/revise.ts), [`frontend/lib/classes.ts`](frontend/lib/classes.ts) |
 | How flowcharts, charts, sliders and key facts are drawn | [`frontend/components/Visual.tsx`](frontend/components/Visual.tsx) |
 
 ```
@@ -98,9 +122,10 @@ backend/
   alembic/      migrations
   tests/        pytest against a real Postgres + pgvector
 frontend/
-  app/          /  ·  /teach  ·  /teach/[code]  ·  /join  ·  /class/[code]
+  app/          /  ·  /teach  ·  /teach/[code]  ·  /join  ·  /class/[code] (+ /story, /revise, /handout)
   components/   scene and visual renderers
   lib/          REST client and WebSocket hook
+docs/           SYSTEM_DESIGN.md: scaling, caching, security
 render.yaml     backend deploy
 .github/        CI: pytest, Docker build, Next.js build
 ```
@@ -131,7 +156,7 @@ Open `/teach` in one window and `/join` in another (or on your phone) to watch t
 
 A meta-analysis of **225 studies** of undergraduate STEM teaching found students in traditional lectures were **1.5 times more likely to fail** than students in active-learning courses (**34% vs 22%**). ([Freeman et al., *PNAS*, 2014](https://doi.org/10.1073/pnas.1319030111)) MindStage tries to give an ordinary class some of that, without asking the teacher to redesign anything.
 
-**Next:** voice narration, teacher accounts, lesson history.
+**Next:** measure how often RAG answers stay grounded in the notes, and a teacher view of revision progress (opt-in).
 
 ---
 

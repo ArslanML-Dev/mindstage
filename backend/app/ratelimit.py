@@ -1,25 +1,34 @@
-"""Small in-memory rate limiter, so nobody can burn the Gemini quota or flood the database."""
+"""Small in-memory sliding-window rate limiter, so nobody can burn the Gemini quota or flood the database.
+
+Limits are per instance. With more than one instance, each enforces its own window, which still caps
+abuse at (instances x limit); swap the deque store for Redis INCR+EXPIRE to make it global.
+"""
 import time
 from collections import defaultdict, deque
 from threading import Lock
 
 from fastapi import HTTPException
 
-# (max requests, window in seconds). Ask is per class, so one class can't starve another.
+# (max requests, window in seconds). Class actions are limited per class code, not per IP, because
+# students on school Wi-Fi share one public IP.
 LIMITS = {
-    "create_classroom": (30, 60),  # whole server
-    "lesson": (6, 60),             # per class; each call is a Gemini generation
-    "ask": (40, 60),               # per class; each call is an embedding + a Gemini answer
-    "explain": (40, 60),           # per class; each call is an embedding + a Gemini re-explanation
-    "insights": (6, 60),           # per class; each call is one Gemini report
+    "create_classroom": (120, 60),    # whole server
+    "create_classroom_ip": (10, 60),  # per client IP, so one bot can't take the whole budget
+    "lesson": (6, 60),                # per class; each call is a Gemini generation
+    "ask": (40, 60),                  # per class; each call is an embedding + a Gemini answer
+    "explain": (40, 60),              # per class
+    "insights": (6, 60),              # per class; each call is one Gemini report
+    "narration": (6, 60),             # per class; one Gemini translation of the lesson
+    # Per IP, but generous: a whole school can share one NAT address, so 60 students join from one IP.
+    "ws_connect_ip": (240, 60),       # live connections opened per client IP
 }
 
 _hits: dict[str, deque] = defaultdict(deque)
 _lock = Lock()
 
 
-def check(action: str, key: str = "") -> None:
-    """Raise 429 if `action` for `key` was used more than its limit in the last window."""
+def allow(action: str, key: str = "") -> bool:
+    """Record one hit and return False if `action` for `key` is over its limit in the last window."""
     limit, window = LIMITS[action]
     now = time.monotonic()
     with _lock:
@@ -27,11 +36,38 @@ def check(action: str, key: str = "") -> None:
         while hits and now - hits[0] > window:
             hits.popleft()
         if len(hits) >= limit:
-            raise HTTPException(429, "Too many requests right now. Wait a minute and try again.")
+            return False
         hits.append(now)
+        if len(_hits) > 50_000:  # keep memory bounded under a flood of distinct keys
+            for k in [k for k, v in _hits.items() if not v][:10_000]:
+                _hits.pop(k, None)
+        return True
+
+
+def check(action: str, key: str = "") -> None:
+    """Raise 429 if `action` for `key` was used more than its limit in the last window."""
+    if not allow(action, key):
+        raise HTTPException(429, "Too many requests right now. Wait a minute and try again.")
 
 
 def reset() -> None:
     """Forget all counts (used by tests)."""
     with _lock:
         _hits.clear()
+
+
+class TokenBucket:
+    """Per-WebSocket message budget: `rate` messages per second with bursts up to `burst`."""
+
+    def __init__(self, rate: float = 5.0, burst: int = 20):
+        self.rate, self.burst = rate, burst
+        self.tokens, self.last = float(burst), time.monotonic()
+
+    def take(self) -> bool:
+        now = time.monotonic()
+        self.tokens = min(self.burst, self.tokens + (now - self.last) * self.rate)
+        self.last = now
+        if self.tokens >= 1:
+            self.tokens -= 1
+            return True
+        return False
