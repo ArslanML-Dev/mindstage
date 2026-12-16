@@ -126,6 +126,7 @@ class Lesson(BaseModel):
 
 class ClassroomCreate(BaseModel):
     title: Annotated[str, Field(min_length=1, max_length=120)] = "My class"
+    website: Annotated[str, Field(max_length=200)] = ""  # honeypot: hidden in the form, bots fill it
 
 
 class ClassroomCreated(BaseModel):
@@ -206,3 +207,15 @@ class InsightsOut(BaseModel):
     answers: int
     students: int
     insights: Insights
+
+
+# ---------- Story mode narration ----------
+
+class NarrationIn(BaseModel):
+    lang: Literal["en", "hi"] = "en"
+
+
+class NarrationOut(BaseModel):
+    lang: Literal["en", "hi"]
+    engine: str
+    scenes: Annotated[list[Annotated[str, Field(max_length=1500)]], Field(min_length=1, max_length=6)]
