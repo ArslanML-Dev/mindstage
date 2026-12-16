@@ -2,6 +2,7 @@
 import Link from "next/link";
 import { use, useCallback, useEffect, useRef, useState } from "react";
 import CopyButton from "@/components/CopyButton";
+import CueCard from "@/components/CueCard";
 import GenerateProgress from "@/components/GenerateProgress";
 import InsightsPanel from "@/components/InsightsPanel";
 import SceneView from "@/components/SceneView";
@@ -31,6 +32,9 @@ export default function TeacherConsole({ params }: { params: Promise<{ code: str
   const [confirmReplace, setConfirmReplace] = useState(false);
   const stage = useRef<HTMLDivElement>(null);
   const [joinUrl, setJoinUrl] = useState("");
+  const [autopilot, setAutopilot] = useState(false);
+  const [pace, setPace] = useState(45); // seconds per scene on autopilot
+  const [left, setLeft] = useState(0);
 
   useEffect(() => {
     const t = localStorage.getItem(tokenKey(code));
@@ -80,6 +84,22 @@ export default function TeacherConsole({ params }: { params: Promise<{ code: str
     return () => window.removeEventListener("keydown", onKey);
   }, [lesson, scene, goto]);
 
+  // Stage manager: on autopilot, move on every `pace` seconds, but hold the scene while a real share of the
+  // room is lost (2+ students and at least a quarter of them).
+  const lostNow = lost[scene] ?? 0;
+  const holdNow = autopilot && lostNow >= Math.max(2, Math.ceil(students.length * 0.25));
+  const gotoRef = useRef(goto);
+  useEffect(() => { gotoRef.current = goto; });
+  useEffect(() => {
+    if (!autopilot || !total) return;
+    if (scene >= total - 1) { setAutopilot(false); return; }
+    if (holdNow) return;
+    setLeft(pace);
+    const tick = setInterval(() => setLeft((l) => Math.max(0, l - 1)), 1000);
+    const move = setTimeout(() => gotoRef.current(scene + 1), pace * 1000);
+    return () => { clearInterval(tick); clearTimeout(move); };
+  }, [autopilot, scene, total, pace, holdNow]);
+
   function toggleFullscreen() {
     if (document.fullscreenElement) document.exitFullscreen().catch(() => {});
     else stage.current?.requestFullscreen().catch(() => {});
@@ -116,7 +136,7 @@ export default function TeacherConsole({ params }: { params: Promise<{ code: str
         <p className="font-display text-2xl">This browser didn&apos;t create class {code}.</p>
         <p className="mt-3 text-mist">Open it from the device you started it on, or start a new class.</p>
         <div className="mt-6 flex justify-center gap-3">
-          <Link href="/teach" className="press rounded-full bg-sky px-5 py-2.5 font-semibold text-ink">Start a new class</Link>
+          <Link href="/teach" className="press rounded-full bg-spot px-5 py-2.5 font-semibold text-ink">Start a new class</Link>
           <Link href={`/join?code=${code}`} className="press rounded-full border border-line px-5 py-2.5">Join as a student</Link>
         </div>
       </div>
@@ -129,14 +149,17 @@ export default function TeacherConsole({ params }: { params: Promise<{ code: str
     <div className="space-y-8">
       <div className="flex flex-wrap items-end justify-between gap-6">
         <div>
-          <p className="text-sm text-mist">Students join at <b className="text-white">/join</b> with code</p>
-          <div className="flex items-center gap-3">
-            <p className="font-display text-5xl tracking-[0.3em] text-sky">{code}</p>
+          <p className="text-sm text-mist">Students join at <b className="text-paper">/join</b> with this ticket</p>
+          <div className="mt-2 flex items-center gap-3">
+            <div className="ticket px-7 py-3">
+              <p className="font-mono text-[10px] tracking-[0.3em] text-curtain">ADMIT ONE CLASS</p>
+              <p className="font-mono text-4xl font-medium tracking-[0.25em] sm:text-5xl">{code}</p>
+            </div>
             <div className="flex flex-col gap-1.5">
               <CopyButton text={code} label="Copy code" />
               {joinUrl && <CopyButton text={joinUrl} label="Copy join link" />}
               <Link href={`/class/${code}/handout`} target="_blank"
-                className="press rounded-full border border-line px-3 py-1.5 text-center text-xs font-semibold text-mist hover:border-sky hover:text-white">
+                className="press rounded-full border border-line px-3 py-1.5 text-center text-xs font-semibold text-mist hover:border-spot hover:text-paper">
                 🖨 Handout
               </Link>
             </div>
@@ -150,7 +173,7 @@ export default function TeacherConsole({ params }: { params: Promise<{ code: str
           </p>
           <ul className="flex max-w-md flex-wrap justify-end gap-1.5">
             {students.slice(0, 18).map((s, i) => (
-              <li key={`${s}-${i}`} className="pop rounded-full bg-line px-2.5 py-0.5 text-xs text-white">{s}</li>
+              <li key={`${s}-${i}`} className="pop rounded-full bg-line px-2.5 py-0.5 text-xs text-paper">{s}</li>
             ))}
             {students.length > 18 && <li className="text-xs">+{students.length - 18} more</li>}
           </ul>
@@ -162,30 +185,30 @@ export default function TeacherConsole({ params }: { params: Promise<{ code: str
           <div className="flex flex-wrap items-center justify-between gap-3">
             <h1 className="font-display text-3xl">Turn your notes into a lesson</h1>
             <button type="button" onClick={() => setNotes(SAMPLE_NOTES)} disabled={busy}
-              className="press rounded-full border border-line px-4 py-2 text-sm text-mist hover:border-sky hover:text-white">
+              className="press rounded-full border border-line px-4 py-2 text-sm text-mist hover:border-spot hover:text-paper">
               ✨ Use sample notes
             </button>
           </div>
           <div className="relative">
             <textarea value={notes} onChange={(e) => setNotes(e.target.value)} rows={9} disabled={busy}
               placeholder="Paste your notes here…" aria-label="Your notes"
-              className="w-full rounded-lg border border-line bg-ink p-4 outline-none transition-colors focus:border-sky disabled:opacity-60" />
+              className="w-full rounded-lg border border-line bg-ink p-4 outline-none transition-colors focus:border-spot disabled:opacity-60" />
             <span className="absolute bottom-3 right-4 text-xs text-mist tabular-nums">{notes.length.toLocaleString()} chars</span>
           </div>
           <label
             onDragOver={(e) => { e.preventDefault(); setDragging(true); }}
             onDragLeave={() => setDragging(false)}
             onDrop={(e) => { e.preventDefault(); setDragging(false); const f = e.dataTransfer.files?.[0]; if (f) setFile(f); }}
-            className={`flex cursor-pointer flex-col items-center justify-center gap-1 rounded-xl border-2 border-dashed p-6 text-center transition-colors ${dragging ? "border-sky bg-sky/10" : "border-line hover:border-sky/60"}`}>
+            className={`flex cursor-pointer flex-col items-center justify-center gap-1 rounded-xl border-2 border-dashed p-6 text-center transition-colors ${dragging ? "border-spot bg-spot/10" : "border-line hover:border-spot/60"}`}>
             <span className="text-2xl" aria-hidden>📄</span>
-            <span className="text-sm">{file ? <b className="text-white">{file.name}</b> : <>Drop a file here or <u>browse</u></>}</span>
+            <span className="text-sm">{file ? <b className="text-paper">{file.name}</b> : <>Drop a file here or <u>browse</u></>}</span>
             <span className="text-xs text-mist">PDF, Word, text, or a photo of handwritten notes · up to 10 MB</span>
             <input type="file" accept={ACCEPT} className="sr-only" onChange={(e) => setFile(e.target.files?.[0] ?? null)} />
           </label>
           {file && <button type="button" onClick={() => setFile(null)} className="text-xs text-mist underline">Remove file</button>}
           {busy ? <GenerateProgress /> : (
             <button disabled={notes.trim().length < 40 && !file}
-              className="press rounded-full bg-sky px-6 py-3 font-semibold text-ink hover:bg-white disabled:opacity-50">
+              className="press rounded-full bg-spot px-6 py-3 font-semibold text-ink hover:bg-paper disabled:opacity-50">
               Generate lesson
             </button>
           )}
@@ -197,22 +220,36 @@ export default function TeacherConsole({ params }: { params: Promise<{ code: str
             <SceneView scene={lesson.scenes[scene]} index={scene} total={total} />
             <div className="flex flex-wrap items-center justify-between gap-3">
               <button onClick={() => goto(scene - 1)} disabled={scene === 0}
-                className="press rounded-full border border-line px-5 py-2 hover:border-sky disabled:opacity-40">← Previous</button>
+                className="press rounded-full border border-line px-5 py-2 hover:border-spot disabled:opacity-40">← Previous</button>
               <div className="flex items-center gap-2">
                 {lesson.scenes.map((s, i) => (
                   <button key={i} onClick={() => goto(i)} aria-label={`Scene ${i + 1}: ${s.title}`} title={s.title}
-                    className={`h-3 rounded-full transition-all ${i === scene ? "w-8 bg-sky" : "w-3 bg-line hover:bg-mist"}`} />
+                    className={`h-3 rounded-full transition-all ${i === scene ? "w-8 bg-spot" : "w-3 bg-line hover:bg-mist"}`} />
                 ))}
               </div>
               <div className="flex items-center gap-2">
                 <button onClick={toggleFullscreen} title="Full screen (F)"
-                  className="press rounded-full border border-line px-4 py-2 text-sm text-mist hover:border-sky hover:text-white">⛶ Present</button>
+                  className="press rounded-full border border-line px-4 py-2 text-sm text-mist hover:border-spot hover:text-paper">⛶ Present</button>
                 <button onClick={() => goto(scene + 1)} disabled={scene === total - 1}
-                  className="press rounded-full bg-sky px-5 py-2 font-semibold text-ink hover:bg-white disabled:opacity-40">Next →</button>
+                  className="press rounded-full bg-spot px-5 py-2 font-semibold text-ink hover:bg-paper disabled:opacity-40">Next →</button>
               </div>
             </div>
-            <p className="text-center text-xs text-mist">Tip: use ← → or space to move scenes, F for full screen. Students follow instantly.</p>
+            <div className="flex flex-wrap items-center justify-center gap-3 text-xs text-mist">
+              <button onClick={() => setAutopilot(!autopilot)} aria-pressed={autopilot}
+                className={`press rounded-full border px-3 py-1.5 font-mono ${autopilot ? "border-spot bg-spot/15 text-spot" : "border-line hover:border-spot"}`}>
+                {autopilot ? (holdNow ? "⏸ HOLDING · ROOM IS LOST" : `▶ AUTOPILOT · NEXT IN ${left}s`) : "▶ AUTOPILOT"}
+              </button>
+              <label className="flex items-center gap-1.5">
+                every
+                <select value={pace} onChange={(e) => setPace(Number(e.target.value))} className="rounded border border-line bg-ink px-1.5 py-1">
+                  {[20, 45, 60, 90, 120].map((p) => <option key={p} value={p}>{p}s</option>)}
+                </select>
+              </label>
+              <span>· ← → or space to move, F for full screen. Autopilot waits whenever a quarter of the room taps “I&apos;m lost”.</span>
+            </div>
           </div>
+
+          <CueCard code={code} token={token} scene={scene} />
 
           {lostHere > 0 && (
             <div key={lostHere} className="pop flex items-center gap-3 rounded-xl border border-warn/50 bg-warn/10 px-4 py-3 text-sm">
@@ -238,9 +275,9 @@ export default function TeacherConsole({ params }: { params: Promise<{ code: str
                     </div>
                     {q.options.map((o, oi) => (
                       <div key={oi} className="mt-1.5 flex items-center gap-2 text-xs">
-                        <span className={`w-36 truncate ${oi === q.answer_index ? "text-sky" : "text-mist"}`}>{"ABCD"[oi]}. {o}</span>
+                        <span className={`w-36 truncate ${oi === q.answer_index ? "text-spot" : "text-mist"}`}>{"ABCD"[oi]}. {o}</span>
                         <div className="h-2 flex-1 overflow-hidden rounded bg-line">
-                          <div className={`h-2 rounded transition-[width] duration-500 ${oi === q.answer_index ? "bg-sky" : "bg-mist"}`}
+                          <div className={`h-2 rounded transition-[width] duration-500 ${oi === q.answer_index ? "bg-spot" : "bg-mist"}`}
                             style={{ width: `${sum ? (counts[oi] / sum) * 100 : 0}%` }} />
                         </div>
                         <span className="w-5 text-right tabular-nums">{counts[oi]}</span>
@@ -273,7 +310,7 @@ export default function TeacherConsole({ params }: { params: Promise<{ code: str
               <button onClick={() => setConfirmReplace(false)} className="text-mist underline">Cancel</button>
             </div>
           ) : (
-            <button onClick={() => setConfirmReplace(true)} className="text-sm text-mist underline hover:text-white">Replace with new notes</button>
+            <button onClick={() => setConfirmReplace(true)} className="text-sm text-mist underline hover:text-paper">Replace with new notes</button>
           )}
         </>
       )}

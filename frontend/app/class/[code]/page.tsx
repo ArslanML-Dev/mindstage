@@ -104,8 +104,8 @@ export default function StudentView({ params }: { params: Promise<{ code: string
         className="scene-in mx-auto mt-10 max-w-md space-y-4 rounded-2xl border border-line bg-panel p-8">
         <h1 className="font-display text-3xl">Joining class {code}</h1>
         <input value={draftName} onChange={(e) => setDraftName(e.target.value)} placeholder="Your name" maxLength={40} required autoFocus
-          aria-label="Your name" className="w-full rounded-lg border border-line bg-ink px-4 py-3 outline-none focus:border-sky" />
-        <button className="press w-full rounded-full bg-sky py-3 font-semibold text-ink hover:bg-white">Join</button>
+          aria-label="Your name" className="w-full rounded-lg border border-line bg-ink px-4 py-3 outline-none focus:border-spot" />
+        <button className="press w-full rounded-full bg-spot py-3 font-semibold text-ink hover:bg-paper">Join</button>
       </form>
     );
   }
@@ -115,7 +115,7 @@ export default function StudentView({ params }: { params: Promise<{ code: string
     return (
       <div className="scene-in mt-20 text-center">
         <div className="mx-auto mb-8 flex w-fit gap-2" aria-hidden>
-          {[0, 1, 2].map((i) => <span key={i} className="h-3 w-3 animate-bounce rounded-full bg-sky" style={{ animationDelay: `${i * 150}ms` }} />)}
+          {[0, 1, 2].map((i) => <span key={i} className="h-3 w-3 animate-bounce rounded-full bg-spot" style={{ animationDelay: `${i * 150}ms` }} />)}
         </div>
         <p className="font-display text-3xl">Waiting for your teacher to start the lesson…</p>
         <p className="mt-3 text-mist">Class {code} · {connected ? "connected, you'll see it the moment it starts" : "connecting"}</p>
@@ -136,7 +136,7 @@ export default function StudentView({ params }: { params: Promise<{ code: string
         </p>
         <div className="flex items-center gap-2">
           <span className="rounded-full border border-line px-3 py-1">👋 {name}</span>
-          <span key={score} className="pop rounded-full border border-sky/50 bg-sky/10 px-3 py-1 font-semibold text-white tabular-nums">
+          <span key={score} className="pop rounded-full border border-spot/50 bg-spot/10 px-3 py-1 font-semibold text-paper tabular-nums">
             ⭐ {score}/{results.length}
           </span>
         </div>
@@ -146,18 +146,18 @@ export default function StudentView({ params }: { params: Promise<{ code: string
 
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="flex flex-wrap gap-2 text-sm">
-          <Link href={`/class/${code}/story`} className="press rounded-full border border-line px-4 py-2 text-mist hover:border-sky hover:text-white">
+          <Link href={`/class/${code}/story`} className="press rounded-full border border-line px-4 py-2 text-mist hover:border-spot hover:text-paper">
             ▶ Replay as a story
           </Link>
-          <Link href={`/class/${code}/revise`} className="press rounded-full border border-line px-4 py-2 text-mist hover:border-sky hover:text-white">
+          <Link href={`/class/${code}/revise`} className="press rounded-full border border-line px-4 py-2 text-mist hover:border-spot hover:text-paper">
             🧠 Revise this lesson
           </Link>
-          <Link href={`/class/${code}/handout`} className="press rounded-full border border-line px-4 py-2 text-mist hover:border-sky hover:text-white">
+          <Link href={`/class/${code}/handout`} className="press rounded-full border border-line px-4 py-2 text-mist hover:border-spot hover:text-paper">
             🖨 Handout
           </Link>
         </div>
         <button onClick={toggleLost} aria-pressed={!!lost[idx]}
-          className={`press rounded-full border px-4 py-2 text-sm ${lost[idx] ? "border-warn bg-warn/15 text-white" : "border-line text-mist hover:border-warn hover:text-white"}`}>
+          className={`press rounded-full border px-4 py-2 text-sm ${lost[idx] ? "border-warn bg-warn/15 text-paper" : "border-line text-mist hover:border-warn hover:text-paper"}`}>
           {lost[idx] ? "😕 Marked as lost · tap to undo" : "😕 I'm lost on this scene"}
         </button>
       </div>
@@ -173,8 +173,8 @@ export default function StudentView({ params }: { params: Promise<{ code: string
                 {q.options.map((o, oi) => {
                   const chosen = p?.choice === oi;
                   const revealed = p?.correct !== undefined;
-                  const tone = !p ? "border-line hover:border-sky hover:bg-sky/5"
-                    : !revealed ? (chosen ? "border-sky" : "border-line opacity-60")
+                  const tone = !p ? "border-line hover:border-spot hover:bg-spot/5"
+                    : !revealed ? (chosen ? "border-spot" : "border-line opacity-60")
                     : oi === q.answer_index ? "border-good bg-good/10"
                     : chosen ? "border-red-400 bg-red-400/10" : "border-line opacity-50";
                   const anim = revealed && chosen ? (p.correct ? "pop" : "shake") : "";
@@ -209,9 +209,9 @@ export default function StudentView({ params }: { params: Promise<{ code: string
           <div className="mt-3 flex gap-2">
             <input value={question} onChange={(e) => setQuestion(e.target.value)} minLength={3} maxLength={500} required
               placeholder="e.g. Why does the rate stop increasing?" aria-label="Your doubt"
-              className="flex-1 rounded-lg border border-line bg-ink px-3 py-2 outline-none transition-colors focus:border-sky" />
+              className="flex-1 rounded-lg border border-line bg-ink px-3 py-2 outline-none transition-colors focus:border-spot" />
             <button disabled={asking || question.trim().length < 3}
-              className="press flex min-w-16 items-center justify-center rounded-full bg-sky px-4 font-semibold text-ink hover:bg-white disabled:opacity-50">
+              className="press flex min-w-16 items-center justify-center rounded-full bg-spot px-4 font-semibold text-ink hover:bg-paper disabled:opacity-50">
               {asking ? <Spinner className="border-ink border-t-transparent" /> : "Ask"}
             </button>
           </div>
@@ -223,7 +223,7 @@ export default function StudentView({ params }: { params: Promise<{ code: string
                 <p className="font-semibold">Q: {a.question}</p>
                 <p className="leading-relaxed">{a.reply.answer}</p>
                 <details className="text-mist">
-                  <summary className="cursor-pointer select-none hover:text-white">Sources from the notes ({a.reply.sources.length})</summary>
+                  <summary className="cursor-pointer select-none hover:text-paper">Sources from the notes ({a.reply.sources.length})</summary>
                   <ol className="mt-2 list-decimal space-y-2 pl-5">
                     {a.reply.sources.map((s) => <li key={s.position}>{s.text}…</li>)}
                   </ol>
@@ -234,16 +234,16 @@ export default function StudentView({ params }: { params: Promise<{ code: string
         </form>
         <div className="rounded-2xl border border-line bg-panel p-5">
           <h3 className="font-semibold">Your notes for this lesson</h3>
-          <ul className="mt-3 space-y-2 text-sm text-[#d6dbe4]">
+          <ul className="mt-3 space-y-2 text-sm text-[#e6d8c3]">
             {lesson.summary_notes.map((n, i) => (
-              <li key={i} className="fade-up flex gap-2" style={{ "--i": i } as React.CSSProperties}><span className="text-sky">▸</span>{n}</li>
+              <li key={i} className="fade-up flex gap-2" style={{ "--i": i } as React.CSSProperties}><span className="text-spot">▸</span>{n}</li>
             ))}
           </ul>
         </div>
       </section>
 
       {toast && (
-        <div role="status" className="fade-up fixed bottom-6 left-1/2 z-40 -translate-x-1/2 rounded-full border border-sky/50 bg-panel px-5 py-2.5 text-sm shadow-2xl">
+        <div role="status" className="fade-up fixed bottom-6 left-1/2 z-40 -translate-x-1/2 rounded-full border border-spot/50 bg-panel px-5 py-2.5 text-sm shadow-2xl">
           {toast}
         </div>
       )}

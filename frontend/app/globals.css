@@ -1,31 +1,63 @@
 @import "tailwindcss";
 
 @theme {
-  --color-ink: #07111f;
-  --color-panel: #0f1d33;
-  --color-line: #213a5c;
-  --color-sky: #4cc2ff;
-  --color-mist: #c3cede;
-  --color-good: #4ade80;
-  --color-warn: #fbbf24;
-  --font-display: var(--font-grotesk), "Segoe UI", system-ui, sans-serif;
-  --font-sans: var(--font-inter), "Segoe UI", system-ui, sans-serif;
+  /* A theatre, not a dashboard: dark house, velvet, a warm spotlight and playbill paper. */
+  --color-ink: #110a0b;      /* the dark house */
+  --color-panel: #1d1114;    /* velvet seats */
+  --color-line: #3b2328;     /* stage boards */
+  --color-spot: #f2b544;     /* the spotlight: the one accent */
+  --color-curtain: #a3192f;  /* curtain red, used sparingly */
+  --color-paper: #f6eddc;    /* playbill paper */
+  --color-mist: #c9b8a8;     /* house lights at half */
+  --color-good: #8fd694;
+  --color-warn: #f08a4b;
+  --font-display: var(--font-fraunces), Georgia, serif;
+  --font-sans: var(--font-instrument), "Segoe UI", system-ui, sans-serif;
+  --font-mono: var(--font-plex-mono), ui-monospace, monospace;
 }
 
-html, body { background: var(--color-ink); color: #f4f8fd; }
+html, body { background: var(--color-ink); color: var(--color-paper); }
 body {
   background-image:
-    radial-gradient(60rem 30rem at 85% -10%, rgb(76 194 255 / 0.10), transparent 60%),
-    radial-gradient(40rem 24rem at -10% 30%, rgb(76 194 255 / 0.05), transparent 60%);
+    radial-gradient(50rem 26rem at 50% -8%, rgb(242 181 68 / 0.13), transparent 62%),
+    radial-gradient(30rem 40rem at -5% 40%, rgb(163 25 47 / 0.10), transparent 60%),
+    radial-gradient(30rem 40rem at 105% 60%, rgb(163 25 47 / 0.08), transparent 60%);
   background-attachment: fixed;
 }
-::selection { background: var(--color-sky); color: var(--color-ink); }
-:focus-visible { outline: 2px solid var(--color-sky); outline-offset: 2px; }
+/* film grain, so flat dark areas feel like a room, not a screen */
+body::before { content: ""; position: fixed; inset: 0; pointer-events: none; z-index: 60; opacity: 0.05;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence baseFrequency='0.9' numOctaves='2'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E"); }
+::selection { background: var(--color-spot); color: var(--color-ink); }
+:focus-visible { outline: 2px solid var(--color-spot); outline-offset: 2px; }
 
 @layer base {
-  h1, h2, h3 { font-family: var(--font-display); font-weight: 700; letter-spacing: -0.02em; }
+  h1, h2, h3 { font-family: var(--font-display); font-weight: 600; letter-spacing: -0.015em;
+    font-variation-settings: "SOFT" 50, "WONK" 1; }
   button:not(:disabled) { cursor: pointer; }
 }
+
+/* ---------- theatre pieces ---------- */
+.eyebrow { font-family: var(--font-mono); font-size: 0.72rem; letter-spacing: 0.22em; text-transform: uppercase;
+  color: var(--color-spot); }
+.marquee-bulbs { height: 6px; background-image: radial-gradient(circle, var(--color-spot) 1.6px, transparent 2.2px);
+  background-size: 18px 6px; animation: bulbs 2.4s steps(2) infinite; opacity: 0.75; }
+@keyframes bulbs { 50% { opacity: 0.35; } }
+.ticket { position: relative; background: var(--color-paper); color: var(--color-ink); border-radius: 10px;
+  -webkit-mask: radial-gradient(circle 9px at 0 50%, #0000 98%, #000) left / 51% 100% no-repeat,
+                radial-gradient(circle 9px at 100% 50%, #0000 98%, #000) right / 51% 100% no-repeat; }
+.playbill { background: var(--color-paper); color: #24161a; }
+.playbill h2, .playbill h3 { color: #24161a; }
+.spotlight { background: radial-gradient(closest-side, rgb(242 181 68 / 0.22), transparent); }
+
+/* curtains that part when a stage mounts */
+.curtain-l, .curtain-r { position: absolute; top: 0; bottom: 0; width: 52%; z-index: 5; pointer-events: none;
+  background: repeating-linear-gradient(90deg, #6e0f1f 0 14px, #a3192f 14px 30px, #7d1324 30px 40px);
+  box-shadow: inset 0 -30px 40px rgb(0 0 0 / 0.5); animation-duration: 1.6s; animation-fill-mode: both;
+  animation-timing-function: cubic-bezier(.7,0,.2,1); animation-delay: 0.35s; }
+.curtain-l { left: 0; animation-name: part-l; }
+.curtain-r { right: 0; animation-name: part-r; }
+@keyframes part-l { to { transform: translateX(-92%) scaleX(0.35); transform-origin: left; } }
+@keyframes part-r { to { transform: translateX(92%) scaleX(0.35); transform-origin: right; } }
 
 /* ---------- motion ---------- */
 .scene-in { animation: scene-in 0.6s cubic-bezier(.2,.7,.2,1) both; }
@@ -53,7 +85,7 @@ body {
   animation: ping 1.6s ease-out infinite; }
 @keyframes ping { from { opacity: 0.7; transform: scale(0.6); } to { opacity: 0; transform: scale(1.6); } }
 
-.shimmer { background: linear-gradient(90deg, #13243f 0%, #1c3355 50%, #13243f 100%); background-size: 200% 100%;
+.shimmer { background: linear-gradient(90deg, #1d1114 0%, #2c191d 50%, #1d1114 100%); background-size: 200% 100%;
   animation: shimmer 1.3s linear infinite; border-radius: 0.5rem; }
 @keyframes shimmer { from { background-position: 200% 0; } to { background-position: -200% 0; } }
 
@@ -64,11 +96,12 @@ body {
 .press:active:not(:disabled) { transform: scale(0.97); }
 
 .card-hover { transition: transform 200ms ease, border-color 200ms ease, box-shadow 200ms ease; }
-.card-hover:hover { transform: translateY(-3px); border-color: var(--color-sky);
-  box-shadow: 0 12px 30px -12px rgb(76 194 255 / 0.35); }
+.card-hover:hover { transform: translateY(-3px); border-color: var(--color-spot);
+  box-shadow: 0 12px 30px -12px rgb(242 181 68 / 0.3); }
 
 @media (prefers-reduced-motion: reduce) {
-  .scene-in, .fade-up, .pop, .shake, .grow-y, .float, .shimmer, .live-dot::after { animation: none !important; }
+  .scene-in, .fade-up, .pop, .shake, .grow-y, .float, .shimmer, .live-dot::after, .marquee-bulbs { animation: none !important; }
+  .curtain-l, .curtain-r { display: none; }
   .draw { animation: none; stroke-dashoffset: 0; }
 }
 
@@ -79,3 +112,6 @@ body {
   .handout, .handout * { color: #000 !important; border-color: #999 !important; }
   .break-inside-avoid { break-inside: avoid; }
 }
+
+@keyframes fill-bar { from { width: 0%; } to { width: 100%; } }
+@keyframes wave { from { transform: scaleY(0.35); } to { transform: scaleY(1); } }

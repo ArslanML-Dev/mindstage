@@ -219,3 +219,27 @@ class NarrationOut(BaseModel):
     lang: Literal["en", "hi"]
     engine: str
     scenes: Annotated[list[Annotated[str, Field(max_length=1500)]], Field(min_length=1, max_length=6)]
+
+
+# ---------- Teacher cue cards and the revision challenge round ----------
+
+class Cue(BaseModel):
+    """The prompter's card for one scene: what to say, what to ask the room, what to watch for."""
+    say: Annotated[list[Annotated[str, Field(min_length=1, max_length=150)]], Field(min_length=1, max_length=3)]
+    ask: Annotated[str, Field(min_length=1, max_length=180)]
+    watch_for: Annotated[str, Field(min_length=1, max_length=180)]
+
+
+class CueIn(BaseModel):
+    scene: Annotated[int, Field(ge=0, le=5)]
+
+
+class CueOut(BaseModel):
+    scene: int
+    engine: str
+    cue: Cue
+
+
+class ChallengeOut(BaseModel):
+    engine: str
+    questions: Annotated[list[MCQ], Field(min_length=3, max_length=5)]

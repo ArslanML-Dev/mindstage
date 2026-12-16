@@ -76,7 +76,7 @@ export default function StoryMode({ params }: { params: Promise<{ code: string }
     if (await loadLines(l)) setLang(l);
   }
 
-  if (error) return <p className="mt-20 text-center text-mist">{error} <Link href={`/class/${code}`} className="text-sky underline">Back to class</Link></p>;
+  if (error) return <p className="mt-20 text-center text-mist">{error} <Link href={`/class/${code}`} className="text-spot underline">Back to class</Link></p>;
   if (!data) return <p className="mt-20 text-center text-mist">Loading the story…</p>;
   const current = data.lesson.scenes[scene];
 
@@ -84,7 +84,7 @@ export default function StoryMode({ params }: { params: Promise<{ code: string }
     <div className="space-y-6">
       <div className="flex flex-wrap items-center justify-between gap-3 text-sm text-mist">
         <p>📖 Story mode · {data.lesson.topic}</p>
-        <Link href={`/class/${code}`} className="hover:text-white">← Back to the live class</Link>
+        <Link href={`/class/${code}`} className="hover:text-paper">← Back to the live class</Link>
       </div>
 
       <SceneView scene={current} index={scene} total={total} />
@@ -93,7 +93,7 @@ export default function StoryMode({ params }: { params: Promise<{ code: string }
         <button onClick={() => setScene(Math.max(0, scene - 1))} disabled={scene === 0} aria-label="Previous scene"
           className="press rounded-full border border-line px-4 py-2 disabled:opacity-40">←</button>
         <button onClick={() => setPlaying(!playing)} disabled={!lines[lang].length}
-          className="press min-w-32 rounded-full bg-sky px-5 py-2 font-semibold text-ink hover:bg-white disabled:opacity-50">
+          className="press min-w-32 rounded-full bg-spot px-5 py-2 font-semibold text-ink hover:bg-paper disabled:opacity-50">
           {playing ? "❚❚ Pause" : scene + 1 === total && !playing && scene > 0 ? "↺ Play again" : "▶ Play story"}
         </button>
         <button onClick={() => setScene(Math.min(total - 1, scene + 1))} disabled={scene + 1 >= total} aria-label="Next scene"
@@ -103,7 +103,7 @@ export default function StoryMode({ params }: { params: Promise<{ code: string }
           <div role="group" aria-label="Narration language" className="flex overflow-hidden rounded-full border border-line">
             {(["en", "hi"] as Lang[]).map((l) => (
               <button key={l} onClick={() => switchLang(l)} aria-pressed={lang === l}
-                className={`px-3 py-1.5 ${lang === l ? "bg-sky text-ink" : "text-mist hover:text-white"}`}>
+                className={`px-3 py-1.5 ${lang === l ? "bg-spot text-ink" : "text-mist hover:text-paper"}`}>
                 {l === "en" ? "English" : "हिंदी"}
               </button>
             ))}

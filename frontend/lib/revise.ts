@@ -1,4 +1,4 @@
-import type { Lesson } from "./api";
+import type { Lesson, MCQ } from "./api";
 
 /**
  * Spaced revision with Leitner boxes. A card moves up a box when answered right and back to box 0 when
@@ -7,7 +7,8 @@ import type { Lesson } from "./api";
 export const BOX_DAYS = [0, 1, 3, 7, 16];
 const DAY = 24 * 60 * 60 * 1000;
 
-export type Card = { id: string; scene: number; q: number };
+/** A flashcard: one of the lesson's own questions, or (with `mcq`) an AI challenge-round question. */
+export type Card = { id: string; scene: number; q: number; mcq?: MCQ };
 export type CardState = { box: number; due: number; seen: number; right: number };
 export type Deck = Record<string, CardState>;
 
