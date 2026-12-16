@@ -94,7 +94,7 @@ def test_cue_card_is_teacher_only_and_cached(client, classroom):
     assert a.status_code == 200 and a.json() == b.json()
     cue = a.json()["cue"]
     assert cue["say"] and cue["ask"] and cue["watch_for"] and a.json()["engine"] == "demo"
-    assert client.post(f"/api/classrooms/{code}/cue", json={"scene": 5},
+    assert client.post(f"/api/classrooms/{code}/cue", json={"scene": 9},
                        headers={"x-teacher-token": token}).status_code == 422
 
 
@@ -102,3 +102,31 @@ def test_challenge_round_says_it_needs_the_key_in_demo_mode(client, classroom):
     code, _ = _lesson(client, classroom)
     r = client.post(f"/api/classrooms/{code}/challenge")
     assert r.status_code == 422 and "GEMINI_API_KEY" in r.json()["detail"]
+
+
+def test_lesson_from_same_notes_is_reused(client, monkeypatch):
+    from app import ai
+    calls = []
+    demo = ai.generate_lesson
+
+    def fake(text, from_topic=False):
+        calls.append(text)
+        lesson, _ = demo(text, from_topic)
+        return lesson, "gemini-test"
+
+    monkeypatch.setattr(ai, "generate_lesson", fake)
+    for _ in range(2):
+        room = client.post("/api/classrooms", json={"title": "Bio"}).json()
+        r = client.post(f"/api/classrooms/{room['code']}/lesson", data={"notes": NOTES},
+                        headers={"x-teacher-token": room["teacher_token"]})
+        assert r.status_code == 200 and r.json()["engine"] == "gemini-test" and r.json()["chunks_indexed"] > 0
+    assert len(calls) == 1  # the second class got the cached lesson, but its own notes index
+
+
+def test_teacher_token_is_redacted_from_logs():
+    import logging
+    from app.security import RedactTokens
+    rec = logging.LogRecord("uvicorn.error", logging.INFO, "", 0, '%s - "WebSocket %s" [accepted]',
+                            ("1.2.3.4", "/ws/ABC123?role=teacher&token=s3cret"), None)
+    RedactTokens().filter(rec)
+    assert "s3cret" not in rec.getMessage() and "token=[redacted]" in rec.getMessage()

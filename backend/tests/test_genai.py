@@ -21,7 +21,7 @@ def test_explain_scene_in_three_styles(client, classroom):
 
 def test_explain_rejects_bad_scene_and_style(client, classroom):
     code, _ = _lesson(client, classroom)
-    assert client.post(f"/api/classrooms/{code}/explain", json={"scene": 5, "style": "simpler"}).status_code == 422
+    assert client.post(f"/api/classrooms/{code}/explain", json={"scene": 9, "style": "simpler"}).status_code == 422
     assert client.post(f"/api/classrooms/{code}/explain", json={"scene": 0, "style": "poem"}).status_code == 422
 
 

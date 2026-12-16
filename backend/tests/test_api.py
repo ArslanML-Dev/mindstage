@@ -82,3 +82,12 @@ def test_oversized_upload_is_rejected(client, classroom):
                     files={"file": ("notes.txt", big, "text/plain")},
                     headers={"x-teacher-token": classroom["teacher_token"]})
     assert r.status_code == 422 and "too big" in r.json()["detail"]
+
+
+def test_lesson_from_a_bare_topic(client, classroom):
+    r = client.post(f"/api/classrooms/{classroom['code']}/lesson", data={"topic": "Photosynthesis"},
+                    headers={"x-teacher-token": classroom["teacher_token"]})
+    assert r.status_code == 200 and r.json()["chunks_indexed"] >= 1  # the lesson itself becomes the class notes
+    r = client.post(f"/api/classrooms/{classroom['code']}/lesson", data={"topic": "x"},
+                    headers={"x-teacher-token": classroom["teacher_token"]})
+    assert r.status_code == 422

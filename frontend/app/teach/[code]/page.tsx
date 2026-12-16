@@ -2,6 +2,7 @@
 import Link from "next/link";
 import { use, useCallback, useEffect, useRef, useState } from "react";
 import CopyButton from "@/components/CopyButton";
+import QRCode from "@/components/QRCode";
 import CueCard from "@/components/CueCard";
 import GenerateProgress from "@/components/GenerateProgress";
 import InsightsPanel from "@/components/InsightsPanel";
@@ -39,7 +40,7 @@ export default function TeacherConsole({ params }: { params: Promise<{ code: str
   useEffect(() => {
     const t = localStorage.getItem(tokenKey(code));
     setToken(t);
-    setJoinUrl(`${window.location.origin}/join?code=${code}`);
+    setJoinUrl(`${window.location.origin}/class/${code}`);
     api<{ has_lesson: boolean }>(`/api/classrooms/${code}`)
       .then((info) => (info.has_lesson ? api<LessonOut>(`/api/classrooms/${code}/lesson`).then(setData) : undefined))
       .catch(() => {}).finally(() => setLoading(false));
@@ -149,8 +150,13 @@ export default function TeacherConsole({ params }: { params: Promise<{ code: str
     <div className="space-y-8">
       <div className="flex flex-wrap items-end justify-between gap-6">
         <div>
-          <p className="text-sm text-mist">Students join at <b className="text-paper">/join</b> with this ticket</p>
-          <div className="mt-2 flex items-center gap-3">
+          <p className="text-sm text-mist">Students scan the code, or type the ticket at <b className="text-paper">/join</b></p>
+          <div className="mt-2 flex flex-wrap items-center gap-3">
+            {joinUrl && (
+              <div className="rounded-xl bg-paper p-1.5">
+                <QRCode text={joinUrl} size={112} label={`QR code: scan to join class ${code}`} />
+              </div>
+            )}
             <div className="ticket px-7 py-3">
               <p className="font-mono text-[10px] tracking-[0.3em] text-curtain">ADMIT ONE CLASS</p>
               <p className="font-mono text-4xl font-medium tracking-[0.25em] sm:text-5xl">{code}</p>
@@ -158,6 +164,12 @@ export default function TeacherConsole({ params }: { params: Promise<{ code: str
             <div className="flex flex-col gap-1.5">
               <CopyButton text={code} label="Copy code" />
               {joinUrl && <CopyButton text={joinUrl} label="Copy join link" />}
+              {data && (
+                <Link href={`/board/${code}`}
+                  className="press rounded-full bg-spot px-3 py-1.5 text-center text-xs font-semibold text-ink hover:bg-paper">
+                  ▶ Present on smartboard
+                </Link>
+              )}
               <Link href={`/class/${code}/handout`} target="_blank"
                 className="press rounded-full border border-line px-3 py-1.5 text-center text-xs font-semibold text-mist hover:border-spot hover:text-paper">
                 🖨 Handout

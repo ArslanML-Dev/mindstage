@@ -10,8 +10,8 @@ from app.schemas import Lesson, is_safe_formula
 
 def test_demo_lesson_is_valid():
     lesson = Lesson.model_validate(DEMO_LESSON)
-    assert len(lesson.scenes) == 4
-    assert {s.visual.type for s in lesson.scenes} == {"flowchart", "keyfacts", "slider", "chart"}
+    assert len(lesson.scenes) == 6
+    assert {s.visual.type for s in lesson.scenes} == {"flowchart", "keyfacts", "slider", "chart", "cycle", "compare"}
 
 
 def test_parse_lesson_accepts_code_fenced_json():
@@ -36,7 +36,7 @@ def test_unsafe_formula_rejects_lesson():
 
 def test_chart_needs_matching_labels_and_values():
     bad = copy.deepcopy(DEMO_LESSON)
-    bad["scenes"][3]["visual"]["values"] = [1, 2, 3]
+    bad["scenes"][5]["visual"]["values"] = [1, 2, 3]
     with pytest.raises(ValidationError):
         Lesson.model_validate(bad)
 
@@ -85,3 +85,17 @@ def test_overloaded_model_falls_back():
         return "ok"
 
     assert ai._call(["busy", "calm"], busy) == ("ok", "calm")
+
+
+def test_new_theory_visuals_validate():
+    from app.schemas import Scene
+    mcq = {"question": "q", "options": ["a", "b", "c", "d"], "answer_index": 0}
+    for visual in ({"type": "cycle", "steps": [{"label": "a"}, {"label": "b"}, {"label": "c"}]},
+                   {"type": "compare", "left": {"title": "A", "points": ["x", "y"]},
+                    "right": {"title": "B", "points": ["x", "y"]}},
+                   {"type": "timeline", "events": [{"when": "1", "label": "a"}, {"when": "2", "label": "b"},
+                                                   {"when": "3", "label": "c"}]}):
+        Scene.model_validate({"title": "t", "story": "s", "visual": visual, "mcqs": [mcq]})
+    with pytest.raises(ValidationError):
+        Scene.model_validate({"title": "t", "story": "s", "mcqs": [mcq],
+                              "visual": {"type": "cycle", "steps": [{"label": "only one"}]}})

@@ -10,7 +10,7 @@ AI classroom: a teacher's notes become a live lesson (Gemini), students follow o
 ## Key files
 - `backend/app/main.py` routes · `ai.py` Gemini lesson + embeddings · `rag.py` vector search · `live.py` WebSocket rooms · `schemas.py` lesson validation · `notes.py` PDF/DOCX/text parsing · `cache.py` shared AI cache · `security.py` token hashing, headers, body cap · `ratelimit.py` limits + socket token bucket.
 - `backend/alembic/` migrations · `backend/tests/` pytest (needs a real Postgres with pgvector).
-- `frontend/app/{teach,class,join}` pages; `class/[code]/{story,revise,handout}` self-paced pages · `frontend/lib/api.ts` REST client · `frontend/lib/useLive.ts` WebSocket hook · `frontend/components/` scene and visual renderers.
+- `frontend/app/board` smartboard mode (main mode: topic in, full-screen lesson); `frontend/app/{teach,class,join}` online live class; `class/[code]/{story,revise,handout}` self-paced pages · `frontend/lib/api.ts` REST client · `frontend/lib/useLive.ts` WebSocket hook · `frontend/lib/qr.ts` QR encoder · `frontend/components/` scene and visual renderers.
 
 ## Commands
 ```bash

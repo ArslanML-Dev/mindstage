@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="docs/assets/banner.png" alt="MindStage: every class is a performance">
+  <img src="docs/assets/title-hero.svg" alt="MindStage: every class is a performance" width="1000">
 </p>
 
 <h3 align="center">
@@ -19,7 +19,7 @@
 
 > ## *“One teacher talks, a board fills up, and we spend the class copying instead of understanding.”*
 >
-> I sat through that as a student. **MindStage is the class I wanted instead.** The teacher brings their notes, Gemini stages them as a short visual lesson, and every student follows it live on their own phone. When the teacher moves on, every phone moves with them. When the room gets lost, the teacher sees it while there is still time to fix it.
+> I sat through that as a student. **MindStage is the class I wanted instead.** The teacher names a topic or brings their notes, and Gemini stages it on the classroom smartboard as a short visual lesson: the notes write themselves on a chalkboard at the side, and every idea becomes a picture the room can watch, a cycle, a comparison, a timeline or a slider you can drag. No phones needed. For online classes, students can scan a code and follow on their own screens.
 
 <br>
 
@@ -30,30 +30,43 @@
 
 <br>
 
-# 🎭 &nbsp;The programme
+<h1 align="center"><img src="docs/assets/title-programme.svg" alt="The programme: tonight’s cast" width="900"></h1>
 
-<p align="center"><img src="docs/assets/home.jpg" alt="MindStage homepage: Every class is a performance" width="900"></p>
+<p align="center"><img src="docs/assets/scroll.jpg" alt="The homepage scroll scene: a topic is typed, notes are chalked up, a cycle is drawn, then the camera pulls back to a classroom smartboard" width="900">
+<br><sub>The homepage tells the story as you scroll: name a topic, the notes write themselves, the idea is drawn, and the camera pulls back to the classroom.</sub></p>
 
-### Every class has a cast of eight. Five of them are AI.
+### Every class has a cast of eight. Six of them are AI.
 
 | | Part | Played by | What they do |
 |:-:|---|---|---|
-| 🎬 | **The Director** | Gemini | Turns raw notes into 4–5 scenes with analogies, visuals and checkpoint quizzes. Output that breaks the schema goes back for another take. |
+| ✍️ | **The Playwright** | Gemini | Give it just a topic and it writes syllabus-level notes and a lesson from them. It's told never to invent numbers, so unsure facts become key points, not charts. |
+| 🎬 | **The Director** | Gemini | Turns notes into 4–6 scenes and picks the right picture for each idea: cycle, comparison, timeline, flowchart, chart, slider or key facts. Output that breaks the schema goes back for another take. |
 | 📷 | **The Scribe** | Gemini vision | Reads photos of handwritten notes and scanned PDFs, so a notebook page can be taught and searched. |
+| 🔮 | **The Oracle** | Voice + RAG over the notes | Anyone in the room can ask the board out loud. It answers only from today's notes and shows the passages it used. |
 | 🗒 | **The Prompter** | Gemini | Gives the teacher a cue card for every scene: what to say, what to ask the room, which mistake to watch for. |
-| 💬 | **The Understudy** | RAG over the notes | Answers doubts only from the teacher's notes, shows the passages it used, and re-explains a scene simpler, with an example, or exam-style. |
-| 🎛 | **The Stage Manager** | Autopilot | Moves the class on by itself, and **holds the scene** while a quarter of the room taps “I'm lost”. |
-| 📊 | **The Critic** | Gemini | After the show, reads quiz answers, doubts and lost taps, and writes what landed and what to re-teach. |
-| 🔊 | **The Narrator** | The browser's own voice | Replays the lesson as a story, in English or Hindi, for anyone who missed it. |
+| 🔊 | **The Narrator** | The browser's own voice | Reads any scene aloud on the board, and replays the lesson as a story in English or Hindi. |
+| 🎛 | **The Stage Manager** | Autopilot | In an online class, moves on by itself and **holds the scene** while a quarter of the room taps “I'm lost”. |
 | 🧠 | **The Coach** | Spaced revision + Gemini | Turns the quiz into flashcards that return after 1, 3, 7 and 16 days, plus a harder AI challenge round. |
 
 <br>
 
-# 🎟 &nbsp;Act I · The performance
+<h1 align="center"><img src="docs/assets/title-act1.svg" alt="Act I: on the smartboard" width="900"></h1>
+
+<p align="center"><img src="docs/assets/smartboard.jpg" alt="Smartboard mode at 1920 by 1080: a scene title in gold, the story in large type, a cycle diagram that lights each step in turn, and board notes written on a chalkboard at the side" width="900"></p>
+
+**Most classes don't allow phones, so the main mode is the board.** The teacher types a topic at `/board` (or pastes notes, or uploads a PDF or a photo) and presses **Raise the curtain**. The lesson opens full screen, sized for the back row:
+
+- **← →** or a presentation clicker moves the scenes. **F** is full screen.
+- **Board notes** build up on a chalkboard at the side, one point at a time as the lesson moves, and print as a handout.
+- **🔊 Narrate** reads the scene aloud. **🔦 Spotlight** turns the cursor into a stage light, to point at one part of a diagram.
+- **🎤 Ask the board**: say a question out loud (Chrome and Edge listen; any browser can type it) and the answer comes from the notes, with its sources.
+- **Online join** shows a QR code, in case some students are following from home.
+
+<h1 align="center"><img src="docs/assets/title-act2.svg" alt="Act II: the live class" width="900"></h1>
 
 <p align="center"><img src="docs/assets/teacher.jpg" alt="Teacher console: the class code as a ticket, the scene, autopilot, and the prompter's cue card" width="900"></p>
 
-The class code is a ticket. The teacher presses **Next** (or turns on **autopilot**) and every phone changes scene at the same moment. Answers rise as live bars, doubts arrive with their answers already written from the notes, and the **prompter** card under the stage tells the teacher what to say next.
+For online classes and labs where devices are allowed. Students **scan the QR code** (or type the six-letter ticket) and enter only their name. The teacher presses **Next** (or turns on **autopilot**) and every phone changes scene at the same moment. Answers rise as live bars, doubts arrive with their answers already written from the notes, and the **prompter** card under the stage tells the teacher what to say next.
 
 ```mermaid
 sequenceDiagram
@@ -83,7 +96,7 @@ sequenceDiagram
 
 <br>
 
-# 🌙 &nbsp;Act II · After the bell
+<h1 align="center"><img src="docs/assets/title-act3.svg" alt="Act III: after the bell" width="900"></h1>
 
 <p align="center"><img src="docs/assets/phones.jpg" alt="On a phone: the live class, story mode, and spaced revision with a challenge round" width="900"></p>
 
@@ -97,11 +110,11 @@ Why these two ideas: practice testing and spaced practice are the two study meth
 
 <br>
 
-# 🛠 &nbsp;Backstage
+<h1 align="center"><img src="docs/assets/title-backstage.svg" alt="Backstage: how it holds up" width="900"></h1>
 
 ### The model's lines are never trusted as-is
 
-Gemini is asked for JSON, and every lesson passes a strict Pydantic schema before anyone sees it: 2 to 6 scenes, every MCQ with exactly 4 options and one answer, chart labels and values of equal length, flowchart edges that point at nodes that exist. Cue cards and challenge questions go through the same kind of check.
+Gemini is asked for JSON, and every lesson passes a strict Pydantic schema before anyone sees it: 2 to 6 scenes, 3 to 6 steps in a cycle, every MCQ with exactly 4 options and one answer, chart labels and values of equal length, flowchart edges that point at nodes that exist. Cue cards and challenge questions go through the same kind of check.
 
 ```mermaid
 flowchart LR
@@ -127,19 +140,22 @@ What breaks first when a whole class shows up, and what I did about each ([full 
 
 | Problem | What MindStage does |
 |---|---|
+| The free server sleeps after 15 idle minutes, so the first click waited 30-60 s | A scheduled ping keeps it awake through Indian school hours (07:30-22:30 IST), inside the free 750 hours a month. Every page also wakes it the moment it opens, and says so honestly if it is still waking. |
+| Generating a lesson is the one slow call | The notes are embedded while Gemini writes the lesson, in parallel. A lesson made from the same notes (or topic) before is reused from the cache instantly. |
 | 40 students tap "explain simpler" on the same scene | One Gemini call. Answers are cached in Postgres by lesson, scene and style, shared by every server instance. Repeated doubts are cached too. |
 | The free server restarts mid-class | Nothing is lost: current scene, answers, doubts and "I'm lost" signals all live in Postgres. Sockets reconnect with backoff. |
 | 60 students reload the lesson at once | The lesson has an ETag, so a reload is a 304 with no body. |
 | A student (or a script) answers the same question 50 times | Only the first answer counts, enforced by a unique constraint, so live charts can't be stuffed. |
 | A bot creates thousands of classes | Per-IP and global limits, plus a honeypot field that people never see. |
 | Someone floods the live socket | 2 KB message cap, a token bucket per connection (5 messages/s), and a hard cut-off for clients that keep flooding. Max 300 sockets per class. |
+| The teacher's socket key ends up in server logs | A logging filter blanks `token=` out of every access line. |
 | The database leaks | Teacher tokens are stored as SHA-256 hashes, so a leaked table doesn't hand out teacher access. |
 
 **It runs anywhere without a key.** No `GEMINI_API_KEY` means a clearly labelled demo mode: a built-in lesson, hash embeddings, and rule-based cue cards. That's how CI runs the whole test suite against a real Postgres with pgvector.
 
 <br>
 
-# 🗺 &nbsp;Where to find things
+<h1 align="center"><img src="docs/assets/title-map.svg" alt="The map: where to find things" width="900"></h1>
 
 | If you want to see… | Open |
 |---|---|
@@ -155,13 +171,16 @@ What breaks first when a whole class shows up, and what I did about each ([full 
 | PDF / DOCX / text parsing | [`backend/app/notes.py`](backend/app/notes.py) |
 | Tables and migrations | [`backend/app/db.py`](backend/app/db.py), [`backend/alembic/versions/`](backend/alembic/versions) |
 | Tests (API, schema rules, WebSocket flow, caching and security) | [`backend/tests/`](backend/tests) |
+| Smartboard: topic in, full-screen lesson, ask the board by voice | [`frontend/app/board/page.tsx`](frontend/app/board/page.tsx), [`frontend/app/board/[code]/page.tsx`](frontend/app/board/[code]/page.tsx) |
+| The scan-to-join QR encoder (no dependency) | [`frontend/lib/qr.ts`](frontend/lib/qr.ts) |
+| Homepage scroll scene | [`frontend/components/ScrollStage.tsx`](frontend/components/ScrollStage.tsx) |
 | Teacher console / student view | [`frontend/app/teach/[code]/page.tsx`](frontend/app/teach/[code]/page.tsx), [`frontend/app/class/[code]/page.tsx`](frontend/app/class/[code]/page.tsx) |
 | The WebSocket hook both screens use | [`frontend/lib/useLive.ts`](frontend/lib/useLive.ts) |
 | Homepage stage animation (three acts) | [`frontend/components/StageShow.tsx`](frontend/components/StageShow.tsx) |
 | Prompter card / autopilot | [`frontend/components/CueCard.tsx`](frontend/components/CueCard.tsx), [`frontend/app/teach/[code]/page.tsx`](frontend/app/teach/[code]/page.tsx) |
 | Story mode, revision, handout | [`frontend/app/class/[code]/story`](frontend/app/class/[code]/story/page.tsx), [`revise`](frontend/app/class/[code]/revise/page.tsx), [`handout`](frontend/app/class/[code]/handout/page.tsx) |
 | Leitner schedule / My classes | [`frontend/lib/revise.ts`](frontend/lib/revise.ts), [`frontend/lib/classes.ts`](frontend/lib/classes.ts) |
-| How flowcharts, charts, sliders and key facts are drawn | [`frontend/components/Visual.tsx`](frontend/components/Visual.tsx) |
+| How cycles, comparisons, timelines, flowcharts, charts, sliders and key facts are drawn | [`frontend/components/Visual.tsx`](frontend/components/Visual.tsx) |
 
 ```
 backend/
@@ -169,16 +188,16 @@ backend/
   alembic/      migrations
   tests/        pytest against a real Postgres + pgvector
 frontend/
-  app/          /  ·  /teach  ·  /teach/[code]  ·  /join  ·  /class/[code] (+ /story, /revise, /handout)
+  app/          /  ·  /board  ·  /board/[code]  ·  /teach  ·  /teach/[code]  ·  /join  ·  /class/[code] (+ /story, /revise, /handout)
   components/   scene and visual renderers
   lib/          REST client and WebSocket hook
 docs/           SYSTEM_DESIGN.md: scaling, caching, security
 render.yaml     backend deploy
-.github/        CI: pytest, Docker build, Next.js build
+.github/        CI: pytest, Docker build, Next.js build; keep-warm ping in school hours
 ```
 
 
-# ▶ &nbsp;Run it
+<h1 align="center"><img src="docs/assets/title-run.svg" alt="Stage door: run it yourself" width="900"></h1>
 
 ```bash
 docker run -d --name pg -e POSTGRES_PASSWORD=postgres -e POSTGRES_DB=mindstage_test -p 5432:5432 pgvector/pgvector:pg16
@@ -206,7 +225,7 @@ Open `/teach` in one window and `/join` in another (or on your phone) to watch t
 
 <br>
 
-# 💡 &nbsp;Why it matters
+<h1 align="center"><img src="docs/assets/title-why.svg" alt="Why it matters: the reason" width="900"></h1>
 
 A meta-analysis of **225 studies** of undergraduate STEM teaching found students in traditional lectures were **1.5 times more likely to fail** than students in active-learning courses (**34% vs 22%**) ([Freeman et al., *PNAS*, 2014](https://doi.org/10.1073/pnas.1319030111)). MindStage tries to give an ordinary class some of that, without asking the teacher to redesign anything.
 

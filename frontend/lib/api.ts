@@ -8,7 +8,10 @@ export type Visual =
   | { type: "chart"; chart_type: "bar" | "line"; title: string; labels: string[]; values: number[]; unit: string }
   | { type: "keyfacts"; facts: { emoji: string; text: string }[] }
   | { type: "slider"; label: string; unit: string; min: number; max: number; value: number; formula: string;
-      result_label: string; result_unit: string };
+      result_label: string; result_unit: string }
+  | { type: "cycle"; title: string; steps: { label: string; detail: string }[] }
+  | { type: "compare"; left: { title: string; points: string[] }; right: { title: string; points: string[] } }
+  | { type: "timeline"; events: { when: string; label: string }[] };
 export type MCQ = { question: string; options: string[]; answer_index: number; why: string };
 export type Scene = { title: string; story: string; analogy: string; visual: Visual; mcqs: MCQ[] };
 export type Lesson = { topic: string; scenes: Scene[]; summary_notes: string[] };

@@ -38,7 +38,14 @@ One free Render instance holds a few hundred sockets comfortably; each class is 
 1. **More API instances.** REST is already stateless. Sockets in one class must see each other's messages, so either route by class code (sticky sessions on the `/ws/{code}` path), or replace `LiveHub._send` fan-out with Redis pub/sub on a channel per class code. Nothing else changes, because no other state is in memory.
 2. **Rate limits.** `ratelimit.py` keeps a sliding window per instance, so N instances allow N times the limit. Moving the deque to Redis `INCR` + `EXPIRE` makes it global.
 3. **Database.** Use Neon's pooled connection string; each instance opens at most 15 connections (`pool_size=5, max_overflow=10`). Vector search uses an HNSW index and is always filtered to one class.
-4. **Cold starts.** The free Render service sleeps when idle; the frontend retries GETs with backoff and shows a "waking up" status instead of failing.
+4. **Cold starts.** The free Render service sleeps after 15 idle minutes and takes 30-60 s to wake; on 16 Dec 2026 the logs showed exactly that before a class was created. Three fixes:
+   - `.github/workflows/keep-warm.yml` pings `/api/health` every 10 minutes from 07:30 to 22:30 IST. That is about 465 instance-hours a month, leaving room for the workspace's other free service inside Render's 750.
+   - Every page pings the API as it opens (`ServerStatus`), retries GETs with backoff and says honestly when the server is still waking.
+   - Lesson generation, the one slow call, embeds the notes in parallel with writing the lesson, and reuses a cached lesson for identical notes or topics (`build_lesson` in `main.py`, keyed by `ai.ENGINE_VERSION` so a prompt change invalidates it).
+
+## Smartboard mode and joining
+
+The main mode needs no student devices: `/board` creates a class and its lesson in one step (from a topic, notes or a file) and `/board/[code]` presents it. When the lesson came from a bare topic, its own summary and stories are indexed as the class notes, so "ask the board" still answers from something the class has seen. The presenter connects as the teacher, so any students who joined online follow the same scene. Joining online is a scan: the QR code encodes `/class/CODE`, drawn by a small dependency-free encoder in `frontend/lib/qr.ts` whose output was checked by decoding it with OpenCV for versions 1, 4, 7 and 10.
 
 ## Security
 

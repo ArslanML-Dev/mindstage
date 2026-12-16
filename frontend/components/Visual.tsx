@@ -1,5 +1,5 @@
 "use client";
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import type { Visual as V } from "@/lib/api";
 
 const SAFE = /^(\s*(Math\.(sin|cos|tan|sqrt|pow|PI|abs|log|exp)|x|\d+(\.\d+)?|[+\-*/(),]))+\s*$/;
@@ -138,8 +138,111 @@ function Slider({ v }: { v: Extract<V, { type: "slider" }> }) {
   );
 }
 
+/** A loop drawn as a ring: a spotlight travels round it, and the lit step's detail shows in the middle. */
+function Cycle({ v }: { v: Extract<V, { type: "cycle" }> }) {
+  const n = v.steps.length, R = 150, C = 210;
+  const [lit, setLit] = useState(0);
+  const [held, setHeld] = useState(false);
+  useEffect(() => {
+    if (held || window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    const id = setInterval(() => setLit((i) => (i + 1) % n), 2600);
+    return () => clearInterval(id);
+  }, [n, held]);
+  const at = (i: number) => {
+    const a = (i / n) * Math.PI * 2 - Math.PI / 2;
+    return { x: C + R * Math.cos(a), y: C + R * Math.sin(a), a };
+  };
+  const step = v.steps[lit];
+  return (
+    <figure className="grid items-center gap-6 md:grid-cols-[minmax(0,420px)_1fr]">
+      <svg viewBox="0 0 420 420" className="mx-auto w-full max-w-[420px]" role="img"
+        aria-label={`${v.title || "Cycle"}: ${v.steps.map((s) => s.label).join(", then ")}, then back to the start`}>
+        <defs>
+          <radialGradient id="cy-glow"><stop offset="0" stopColor="#f2b544" stopOpacity="0.9" /><stop offset="1" stopColor="#f2b544" stopOpacity="0" /></radialGradient>
+        </defs>
+        <circle cx={C} cy={C} r={R} fill="none" stroke="#3b2328" strokeWidth="2" />
+        <circle cx={C} cy={C} r={R} fill="none" stroke="#f2b544" strokeWidth="2.5" strokeDasharray="6 10"
+          className="cycle-spin" opacity="0.7" />
+        {v.steps.map((s, i) => {
+          const p = at(i), on = i === lit;
+          return (
+            <g key={i} onMouseEnter={() => { setHeld(true); setLit(i); }} onMouseLeave={() => setHeld(false)}
+              onClick={() => { setHeld(true); setLit(i); }} className="cursor-pointer">
+              {on && <circle cx={p.x} cy={p.y} r="46" fill="url(#cy-glow)" />}
+              <circle cx={p.x} cy={p.y} r="26" fill={on ? "#f2b544" : "#1d1114"} stroke="#f2b544" strokeWidth="2"
+                style={{ transition: "fill 400ms" }} />
+              <text x={p.x} y={p.y + 6} textAnchor="middle" fontSize="17" fontWeight="700"
+                fill={on ? "#110a0b" : "#f2b544"}>{i + 1}</text>
+            </g>
+          );
+        })}
+        <text x={C} y={C - 8} textAnchor="middle" fontSize="20" fill="#f6eddc" fontFamily="var(--font-fraunces)">
+          {step.label.length > 22 ? step.label.slice(0, 21) + "…" : step.label}
+        </text>
+        <text x={C} y={C + 18} textAnchor="middle" fontSize="12" fill="#c9b8a8" letterSpacing="2">
+          {`STEP ${lit + 1} OF ${n}`}
+        </text>
+      </svg>
+      <ol className="space-y-2">
+        {v.title && <li className="eyebrow text-spot">{v.title}</li>}
+        {v.steps.map((s, i) => (
+          <li key={i}>
+            <button type="button" onClick={() => { setHeld(true); setLit(i); }}
+              className={`w-full rounded-xl border px-4 py-3 text-left transition-all duration-300 ${i === lit ? "border-spot bg-spot/10 translate-x-1" : "border-line bg-panel/60 opacity-70 hover:opacity-100"}`}>
+              <span className="font-mono text-xs text-spot">{String(i + 1).padStart(2, "0")}</span>{" "}
+              <span className="font-semibold">{s.label}</span>
+              {s.detail && <span className="block text-sm text-mist">{s.detail}</span>}
+            </button>
+          </li>
+        ))}
+      </ol>
+    </figure>
+  );
+}
+
+function Compare({ v }: { v: Extract<V, { type: "compare" }> }) {
+  const side = (s: typeof v.left, from: "left" | "right") => (
+    <div className={`rounded-2xl border border-line bg-panel/70 p-5 ${from === "left" ? "slide-l" : "slide-r"}`}>
+      <h4 className="font-display text-2xl text-spot">{s.title}</h4>
+      <ul className="mt-3 space-y-2">
+        {s.points.map((p, i) => (
+          <li key={i} className="fade-up flex gap-2" style={{ "--i": i + 2 } as React.CSSProperties}>
+            <span className="text-spot" aria-hidden>✦</span>{p}
+          </li>
+        ))}
+      </ul>
+    </div>
+  );
+  return (
+    <div className="relative grid gap-4 md:grid-cols-2">
+      {side(v.left, "left")}
+      {side(v.right, "right")}
+      <span className="pop absolute left-1/2 top-1/2 hidden h-14 w-14 -translate-x-1/2 -translate-y-1/2 place-items-center rounded-full border-2 border-spot bg-ink font-display text-lg italic text-spot md:grid"
+        aria-hidden>vs</span>
+    </div>
+  );
+}
+
+function Timeline({ v }: { v: Extract<V, { type: "timeline" }> }) {
+  return (
+    <ol className="relative grid gap-6 border-l-2 border-line pl-6 md:grid-flow-col md:auto-cols-fr md:border-l-0 md:border-t-2 md:pl-0 md:pt-6">
+      <span className="timeline-fill absolute -left-[2px] top-0 w-[2px] bg-spot md:left-0 md:-top-[2px] md:h-[2px]" aria-hidden />
+      {v.events.map((e, i) => (
+        <li key={i} className="fade-up relative" style={{ "--i": i * 2 } as React.CSSProperties}>
+          <span className="absolute -left-[33px] top-1 h-4 w-4 rounded-full border-2 border-spot bg-ink md:-top-[33px] md:left-0" aria-hidden />
+          <p className="font-mono text-sm text-spot">{e.when}</p>
+          <p className="mt-1">{e.label}</p>
+        </li>
+      ))}
+    </ol>
+  );
+}
+
 export default function Visual({ v }: { v: V }) {
   if (v.type === "flowchart") return <Flowchart v={v} />;
+  if (v.type === "cycle") return <Cycle v={v} />;
+  if (v.type === "compare") return <Compare v={v} />;
+  if (v.type === "timeline") return <Timeline v={v} />;
   if (v.type === "chart") return <Chart v={v} />;
   if (v.type === "slider") return <Slider v={v} />;
   return (

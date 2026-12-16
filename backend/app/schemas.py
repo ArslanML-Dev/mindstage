@@ -98,7 +98,43 @@ class SliderVisual(BaseModel):
         return self
 
 
-Visual = Annotated[FlowchartVisual | ChartVisual | KeyFactsVisual | SliderVisual, Field(discriminator="type")]
+class CycleStep(BaseModel):
+    label: Annotated[str, Field(min_length=1, max_length=30)]
+    detail: Annotated[str, Field(max_length=70)] = ""
+
+
+class CycleVisual(BaseModel):
+    """A process that loops (water cycle, Krebs cycle, PDCA): drawn as a ring the board animates around."""
+    type: Literal["cycle"]
+    title: Annotated[str, Field(max_length=40)] = ""
+    steps: Annotated[list[CycleStep], Field(min_length=3, max_length=6)]
+
+
+class CompareSide(BaseModel):
+    title: Annotated[str, Field(min_length=1, max_length=30)]
+    points: Annotated[list[Annotated[str, Field(min_length=1, max_length=70)]], Field(min_length=2, max_length=5)]
+
+
+class CompareVisual(BaseModel):
+    """Two ideas side by side (mitosis vs meiosis, TCP vs UDP)."""
+    type: Literal["compare"]
+    left: CompareSide
+    right: CompareSide
+
+
+class TimelineEvent(BaseModel):
+    when: Annotated[str, Field(min_length=1, max_length=16)]
+    label: Annotated[str, Field(min_length=1, max_length=70)]
+
+
+class TimelineVisual(BaseModel):
+    """Events or stages in order (history, a reaction's stages, a software lifecycle)."""
+    type: Literal["timeline"]
+    events: Annotated[list[TimelineEvent], Field(min_length=3, max_length=6)]
+
+
+Visual = Annotated[FlowchartVisual | ChartVisual | KeyFactsVisual | SliderVisual | CycleVisual | CompareVisual
+                   | TimelineVisual, Field(discriminator="type")]
 
 
 class MCQ(BaseModel):
