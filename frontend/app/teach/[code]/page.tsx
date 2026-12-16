@@ -135,6 +135,10 @@ export default function TeacherConsole({ params }: { params: Promise<{ code: str
             <div className="flex flex-col gap-1.5">
               <CopyButton text={code} label="Copy code" />
               {joinUrl && <CopyButton text={joinUrl} label="Copy join link" />}
+              <Link href={`/class/${code}/handout`} target="_blank"
+                className="press rounded-full border border-line px-3 py-1.5 text-center text-xs font-semibold text-mist hover:border-sky hover:text-white">
+                🖨 Handout
+              </Link>
             </div>
           </div>
         </div>

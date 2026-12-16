@@ -7,7 +7,7 @@ export type LiveMessage =
   | { type: "lesson" }
   | { type: "presence"; students: string[] }
   | { type: "stats"; scene: number; question: number; counts: number[] }
-  | { type: "answer_result"; scene: number; question: number; correct: boolean }
+  | { type: "answer_result"; scene: number; question: number; choice: number; correct: boolean }
   | { type: "lost"; scene: number; count: number }
   | { type: "doubt"; student: string; question: string; answer: string };
 
