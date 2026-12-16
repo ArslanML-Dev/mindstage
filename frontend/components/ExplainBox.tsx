@@ -49,7 +49,7 @@ export default function ExplainBox({ code, scene }: { code: string; scene: numbe
         <div className="flex flex-wrap gap-2">
           {STYLES.map(([s, emoji, label]) => (
             <button key={s} onClick={() => run(s)} disabled={busy}
-              className={`press rounded-full border px-3 py-1.5 text-sm disabled:opacity-60 ${style === s ? "border-sky bg-sky/15 text-white" : "border-line text-mist hover:border-sky hover:text-white"}`}>
+              className={`press rounded-full border px-3 py-1.5 text-sm disabled:opacity-60 ${style === s ? "border-spot bg-spot/15 text-paper" : "border-line text-mist hover:border-spot hover:text-paper"}`}>
               <span aria-hidden>{emoji}</span> {label}
             </button>
           ))}
@@ -63,7 +63,7 @@ export default function ExplainBox({ code, scene }: { code: string; scene: numbe
       )}
       {error && <p className="mt-3 text-sm text-red-400">{error}</p>}
       {out && !busy && (
-        <div key={`${scene}-${out.style}`} className="fade-up mt-4 whitespace-pre-line rounded-xl border border-sky/30 bg-sky/5 p-4 leading-relaxed">
+        <div key={`${scene}-${out.style}`} className="fade-up mt-4 whitespace-pre-line rounded-xl border border-spot/30 bg-spot/5 p-4 leading-relaxed">
           {out.text}
         </div>
       )}

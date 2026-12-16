@@ -23,17 +23,17 @@ export default function InsightsPanel({ code, token }: { code: string; token: st
 
   const ins = data?.insights;
   return (
-    <section className="rounded-2xl border border-sky/40 bg-gradient-to-br from-sky/10 via-panel to-panel p-6">
+    <section className="rounded-2xl border border-spot/40 bg-gradient-to-br from-spot/10 via-panel to-panel p-6">
       <div className="flex flex-wrap items-start justify-between gap-4">
         <div>
-          <p className="text-xs font-semibold uppercase tracking-[0.2em] text-sky">AI teaching assistant</p>
+          <p className="eyebrow">AI teaching assistant</p>
           <h3 className="mt-1 text-2xl">After-class insights</h3>
           <p className="mt-1 max-w-xl text-sm text-mist">
             Gemini reads every checkpoint answer, doubt and &ldquo;I&apos;m lost&rdquo; signal from this class and tells you what to re-teach.
           </p>
         </div>
         <button onClick={run} disabled={busy}
-          className="press inline-flex items-center gap-2 rounded-full bg-sky px-5 py-2.5 font-semibold text-ink hover:bg-white disabled:opacity-60">
+          className="press inline-flex items-center gap-2 rounded-full bg-spot px-5 py-2.5 font-semibold text-ink hover:bg-paper disabled:opacity-60">
           {busy ? <><Spinner className="border-ink border-t-transparent" /> Analysing…</> : data ? "↻ Refresh insights" : "✨ Generate insights"}
         </button>
       </div>
@@ -58,15 +58,15 @@ export default function InsightsPanel({ code, token }: { code: string; token: st
                   <li key={i} className="fade-up rounded-xl border border-line bg-ink/50 p-3" style={{ "--i": i } as React.CSSProperties}>
                     <p className="font-semibold">{s.concept}</p>
                     {s.evidence && <p className="mt-1 text-sm text-mist">{s.evidence}</p>}
-                    {s.fix && <p className="mt-1 text-sm"><span className="text-sky">Fix:</span> {s.fix}</p>}
+                    {s.fix && <p className="mt-1 text-sm"><span className="text-spot">Fix:</span> {s.fix}</p>}
                   </li>
                 ))}
               </Block>
             )}
-            <Block title="Plan for next class" tone="text-sky">
+            <Block title="Plan for next class" tone="text-spot">
               {ins.next_class.map((a, i) => (
                 <li key={i} className="fade-up flex gap-3 rounded-xl border border-line bg-ink/50 p-3" style={{ "--i": i } as React.CSSProperties}>
-                  <span className="font-display font-bold text-sky">{i + 1}</span><span>{a}</span>
+                  <span className="font-display font-bold text-spot">{i + 1}</span><span>{a}</span>
                 </li>
               ))}
             </Block>

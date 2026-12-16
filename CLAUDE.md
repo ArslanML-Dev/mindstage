@@ -31,4 +31,5 @@ NEXT_PUBLIC_API_URL=http://localhost:8000 npm run dev
 - Keep live state in Postgres, not process memory (see `docs/SYSTEM_DESIGN.md`). Per-IP limits must allow a whole school on one IP.
 - Lesson JSON must still pass `schemas.py` validation; don't loosen it to make a test pass.
 - Run `pytest -q` (backend) or `npm run build` (frontend) before saying a change works.
+- Visual identity is a theatre: tokens `ink panel line spot curtain paper mist` in `globals.css`, Fraunces / Instrument Sans / IBM Plex Mono. Keep new UI in that language, not generic dashboard styling.
 - Next.js 16 differs from older versions: check `frontend/node_modules/next/dist/docs/` before using an unfamiliar API.

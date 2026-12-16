@@ -84,3 +84,21 @@ def test_narration_english_and_hindi_in_demo_mode(client, classroom):
     assert len(en["scenes"]) == len(lesson["scenes"]) and en["scenes"][0].startswith(lesson["scenes"][0]["title"])
     hi = client.post(f"/api/classrooms/{code}/narration", json={"lang": "hi"})
     assert hi.status_code == 422 and "GEMINI_API_KEY" in hi.json()["detail"]
+
+
+def test_cue_card_is_teacher_only_and_cached(client, classroom):
+    code, token = _lesson(client, classroom)
+    assert client.post(f"/api/classrooms/{code}/cue", json={"scene": 0}).status_code == 403
+    a = client.post(f"/api/classrooms/{code}/cue", json={"scene": 0}, headers={"x-teacher-token": token})
+    b = client.post(f"/api/classrooms/{code}/cue", json={"scene": 0}, headers={"x-teacher-token": token})
+    assert a.status_code == 200 and a.json() == b.json()
+    cue = a.json()["cue"]
+    assert cue["say"] and cue["ask"] and cue["watch_for"] and a.json()["engine"] == "demo"
+    assert client.post(f"/api/classrooms/{code}/cue", json={"scene": 5},
+                       headers={"x-teacher-token": token}).status_code == 422
+
+
+def test_challenge_round_says_it_needs_the_key_in_demo_mode(client, classroom):
+    code, _ = _lesson(client, classroom)
+    r = client.post(f"/api/classrooms/{code}/challenge")
+    assert r.status_code == 422 and "GEMINI_API_KEY" in r.json()["detail"]

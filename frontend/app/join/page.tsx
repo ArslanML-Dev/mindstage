@@ -41,11 +41,11 @@ function JoinForm() {
       <p className="text-sm text-mist">Enter the 6-character code on your teacher&apos;s screen.</p>
       <input value={code} onChange={(e) => setCode(e.target.value.toUpperCase().replace(/[^A-Z0-9]/g, ""))}
         placeholder="CODE" maxLength={6} required autoFocus aria-label="Class code" autoComplete="off"
-        className="w-full rounded-lg border border-line bg-ink px-4 py-3 text-center font-display text-3xl uppercase tracking-[0.4em] outline-none transition-colors focus:border-sky" />
+        className="w-full rounded-lg border border-line bg-ink px-4 py-3 text-center font-mono text-3xl uppercase tracking-[0.4em] outline-none transition-colors focus:border-spot" />
       <input value={name} onChange={(e) => setName(e.target.value)} placeholder="Your name" maxLength={40} required aria-label="Your name"
-        className="w-full rounded-lg border border-line bg-ink px-4 py-3 outline-none transition-colors focus:border-sky" />
+        className="w-full rounded-lg border border-line bg-ink px-4 py-3 outline-none transition-colors focus:border-spot" />
       <button disabled={busy || code.length < 6}
-        className="press flex w-full items-center justify-center gap-2 rounded-full bg-sky py-3 font-semibold text-ink hover:bg-white disabled:opacity-50">
+        className="press flex w-full items-center justify-center gap-2 rounded-full bg-spot py-3 font-semibold text-ink hover:bg-paper disabled:opacity-50">
         {busy ? <><Spinner className="border-ink border-t-transparent" /> Joining…</> : "Join"}
       </button>
       {error && <p className="text-sm text-red-400" role="alert">{error}</p>}

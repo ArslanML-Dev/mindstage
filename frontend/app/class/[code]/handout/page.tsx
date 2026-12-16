@@ -15,14 +15,14 @@ export default function Handout({ params }: { params: Promise<{ code: string }> 
   return (
     <div className="handout mx-auto max-w-3xl space-y-8">
       <div className="flex items-center justify-between gap-3 print:hidden">
-        <Link href={`/class/${code}`} className="text-sm text-mist hover:text-white">← Back to class</Link>
-        <button onClick={() => window.print()} className="press rounded-full bg-sky px-5 py-2 font-semibold text-ink hover:bg-white">
+        <Link href={`/class/${code}`} className="text-sm text-mist hover:text-paper">← Back to class</Link>
+        <button onClick={() => window.print()} className="press rounded-full bg-spot px-5 py-2 font-semibold text-ink hover:bg-paper">
           🖨 Print or save as PDF
         </button>
       </div>
 
       <header className="border-b border-line pb-4">
-        <p className="text-xs uppercase tracking-[0.25em] text-sky">MindStage handout · class {code}</p>
+        <p className="eyebrow">MindStage handout · class {code}</p>
         <h1 className="mt-1 font-display text-4xl">{lesson.topic}</h1>
       </header>
 

@@ -20,7 +20,7 @@ from .live import hub
 from .notes import MAX_BYTES, NotesError, extract_text
 from .ratelimit import TokenBucket
 from .schemas import (AskIn, AskOut, ClassroomCreate, ClassroomCreated, ClassroomInfo, ExplainIn, ExplainOut,
-                      InsightsOut, LessonOut, NarrationIn, NarrationOut, Source)
+                      InsightsOut, LessonOut, NarrationIn, NarrationOut, Source, CueIn, CueOut, ChallengeOut)
 from .schemas import Lesson as LessonSchema
 from .security import HardeningMiddleware, clean_name, client_ip, hash_token, request_ip, token_matches
 
@@ -283,6 +283,64 @@ async def narration(code: str, body: NarrationIn):
             ratelimit.check("narration", room.code)
             scenes, engine = ai.translate(english, body.lang)
             out = NarrationOut(lang=body.lang, engine=engine, scenes=scenes)
+            cache.put(db, key, out.model_dump())
+            return out
+
+    try:
+        return await run_in_threadpool(work)
+    except ai.AIError as e:
+        raise HTTPException(422, str(e)) from e
+
+
+@app.post("/api/classrooms/{code}/cue", response_model=CueOut)
+async def cue(code: str, body: CueIn, x_teacher_token: str | None = Header(None)):
+    """GenAI prompter: talking points, a question for the room and a likely misconception, for one scene.
+    Teacher only; cached per lesson and scene."""
+
+    def work():
+        with SessionLocal() as db:
+            room = get_classroom(code, db)
+            require_teacher(room, x_teacher_token)
+            if not room.lesson:
+                raise HTTPException(404, "Generate a lesson first.")
+            lesson = LessonSchema.model_validate(room.lesson.content)
+            if body.scene >= len(lesson.scenes):
+                raise HTTPException(422, "That scene doesn't exist.")
+            key = cache.make_key("cue", room.lesson.id, body.scene)
+            if hit := cache.get(db, key):
+                return CueOut.model_validate(hit)
+            ratelimit.check("cue", room.code)
+            sc = lesson.scenes[body.scene]
+            hits = rag.search(db, room.id, f"{sc.title}. {sc.story}", k=3)
+            card, engine = ai.cue_card(sc.title, sc.story, sc.analogy, sc.mcqs[0].question, sc.mcqs[0].why,
+                                       [c.text for c, _ in hits])
+            out = CueOut(scene=body.scene, engine=engine, cue=card)
+            cache.put(db, key, out.model_dump())
+            return out
+
+    try:
+        return await run_in_threadpool(work)
+    except ai.AIError as e:
+        raise HTTPException(502, str(e)) from e
+
+
+@app.post("/api/classrooms/{code}/challenge", response_model=ChallengeOut)
+async def challenge(code: str):
+    """GenAI challenge round for revision: four new, harder questions, cached per lesson for the whole class."""
+
+    def work():
+        with SessionLocal() as db:
+            room = get_classroom(code, db)
+            if not room.lesson:
+                raise HTTPException(404, "The teacher hasn't started a lesson yet.")
+            key = cache.make_key("challenge", room.lesson.id)
+            if hit := cache.get(db, key):
+                return ChallengeOut.model_validate(hit)
+            ratelimit.check("challenge", room.code)
+            lesson = LessonSchema.model_validate(room.lesson.content)
+            hits = rag.search(db, room.id, lesson.topic, k=4)
+            questions, engine = ai.challenge(lesson, [c.text for c, _ in hits])
+            out = ChallengeOut(engine=engine, questions=questions)
             cache.put(db, key, out.model_dump())
             return out
 

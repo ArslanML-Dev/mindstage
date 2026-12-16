@@ -42,14 +42,14 @@ export default function NewClass() {
       <p className="text-sm text-mist">You&apos;ll get a code for students, then add your notes.</p>
       <input value={title} onChange={(e) => setTitle(e.target.value)} placeholder="e.g. Biology 9A · Photosynthesis" autoFocus
         aria-label="Class name" maxLength={120}
-        className="w-full rounded-lg border border-line bg-ink px-4 py-3 outline-none transition-colors focus:border-sky" />
+        className="w-full rounded-lg border border-line bg-ink px-4 py-3 outline-none transition-colors focus:border-spot" />
       <div className="flex flex-wrap gap-2">
         {IDEAS.map((t) => (
           <button type="button" key={t} onClick={() => setTitle(t)}
-            className="press rounded-full border border-line px-3 py-1 text-xs text-mist hover:border-sky hover:text-white">{t}</button>
+            className="press rounded-full border border-line px-3 py-1 text-xs text-mist hover:border-spot hover:text-paper">{t}</button>
         ))}
       </div>
-      <button disabled={busy} className="press flex w-full items-center justify-center gap-2 rounded-full bg-sky py-3 font-semibold text-ink hover:bg-white disabled:opacity-60">
+      <button disabled={busy} className="press flex w-full items-center justify-center gap-2 rounded-full bg-spot py-3 font-semibold text-ink hover:bg-paper disabled:opacity-60">
         {busy ? <><Spinner className="border-ink border-t-transparent" /> Creating…</> : "Create class"}
       </button>
       {error && <p className="text-sm text-red-400" role="alert">{error}</p>}
@@ -64,14 +64,14 @@ export default function NewClass() {
         <ul className="mt-4 divide-y divide-line">
           {mine.map((c) => (
             <li key={c.code} className="flex items-center justify-between gap-3 py-2.5">
-              <Link href={`/teach/${c.code}`} className="min-w-0 hover:text-sky">
+              <Link href={`/teach/${c.code}`} className="min-w-0 hover:text-spot">
                 <span className="block truncate font-semibold">{c.title}</span>
                 <span className="text-xs text-mist">
                   {c.code}{c.createdAt ? ` · ${new Date(c.createdAt).toLocaleDateString()}` : ""}
                 </span>
               </Link>
               <div className="flex shrink-0 gap-3 text-xs text-mist">
-                <Link href={`/class/${c.code}/handout`} className="hover:text-white">Handout</Link>
+                <Link href={`/class/${c.code}/handout`} className="hover:text-paper">Handout</Link>
                 <button type="button" onClick={() => { forgetClass(c.code); setMine(savedClasses()); }}
                   className="hover:text-red-400" aria-label={`Forget ${c.title}`}>Forget</button>
               </div>
