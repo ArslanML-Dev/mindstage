@@ -275,7 +275,7 @@ export default function TeacherConsole({ params }: { params: Promise<{ code: str
             </div>
           )}
 
-          <section className="grid gap-6 lg:grid-cols-2">
+          <section className="grid gap-6 lg:grid-cols-2 [&>*]:min-w-0">
             <div className="rounded-2xl border border-line bg-panel p-5">
               <h3 className="font-semibold">Live checkpoint answers</h3>
               {lesson.scenes[scene].mcqs.map((q, qi) => {

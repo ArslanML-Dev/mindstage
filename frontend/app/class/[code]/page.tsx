@@ -226,7 +226,7 @@ export default function StudentView({ params }: { params: Promise<{ code: string
 
       <ExplainBox code={code} scene={idx} />
 
-      <section className="grid gap-6 lg:grid-cols-2">
+      <section className="grid gap-6 lg:grid-cols-2 [&>*]:min-w-0">
         <form onSubmit={ask} className="rounded-2xl border border-line bg-panel p-5">
           <h3 className="font-semibold">Ask a doubt</h3>
           <p className="text-xs text-mist">Answered only from your teacher&apos;s notes, with sources.</p>
