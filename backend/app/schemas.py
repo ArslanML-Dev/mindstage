@@ -1,5 +1,6 @@
 """Pydantic schemas. The LLM's lesson JSON must pass `Lesson` before anything reaches the classroom."""
 import re
+from datetime import datetime
 from typing import Annotated, Literal
 
 from pydantic import BaseModel, Field, field_validator, model_validator
@@ -183,6 +184,7 @@ class LessonOut(BaseModel):
     engine: str
     lesson: Lesson
     chunks_indexed: int = 0
+    lesson_id: int = 0
 
 
 class AskIn(BaseModel):
@@ -279,3 +281,139 @@ class CueOut(BaseModel):
 class ChallengeOut(BaseModel):
     engine: str
     questions: Annotated[list[MCQ], Field(min_length=3, max_length=5)]
+
+
+# ---------- The learning loop: student progress and the teacher's overview ----------
+
+class ReviewIn(BaseModel):
+    student: Annotated[str, Field(max_length=40)] = "Student"
+    lesson_id: Annotated[int, Field(ge=1, le=2**31 - 1)]
+    scene: Annotated[int, Field(ge=0, le=5)]
+    question: Annotated[int, Field(ge=0, le=1)]
+    choice: Annotated[int, Field(ge=0, le=3)]
+
+
+class ReviewOut(BaseModel):
+    correct: bool
+    back_in_days: int  # 0: again in this sitting
+
+
+class CoachIn(BaseModel):
+    lesson_id: Annotated[int, Field(ge=1, le=2**31 - 1)]
+    scene: Annotated[int, Field(ge=0, le=5)]
+    question: Annotated[int, Field(ge=0, le=1)]
+    choice: Annotated[int, Field(ge=0, le=3)]
+
+
+class Coach(BaseModel):
+    """What the wrong option mixes up, and a new question that tests the same idea."""
+    mixup: Annotated[str, Field(min_length=1, max_length=400)]
+    question: MCQ | None = None
+
+
+class CoachOut(Coach):
+    engine: str
+
+
+class PlanCard(BaseModel):
+    """One question to revise now, with the scene it came from so a miss can be re-read on the spot."""
+    code: str
+    lesson_id: int
+    topic: str
+    scene: int
+    question: int
+    concept: str
+    reason: Literal["missed", "lost", "due"]
+    box: int
+    mcq: MCQ
+    story: str
+    analogy: str
+
+
+class StudentConcept(BaseModel):
+    concept: str
+    topic: str
+    code: str
+    status: Literal["shaky", "building", "solid"]
+    missed: bool
+    lost: bool
+
+
+class LessonProgress(BaseModel):
+    code: str
+    title: str
+    topic: str
+    taught_at: datetime
+    questions: int
+    first_right: int
+    now_right: int
+
+
+class ProgressOut(BaseModel):
+    name: str
+    due: list[PlanCard]
+    due_total: int
+    next_due: datetime | None
+    concepts: list[StudentConcept]
+    lessons: list[LessonProgress]
+
+
+class ClassKey(BaseModel):
+    code: Annotated[str, Field(min_length=1, max_length=8)]
+    token: Annotated[str, Field(min_length=1, max_length=100)]
+
+
+class OverviewIn(BaseModel):
+    classes: Annotated[list[ClassKey], Field(min_length=1, max_length=50)]
+
+
+class ClassTopic(BaseModel):
+    code: str
+    title: str
+    answers: int
+    right: int
+    lost: int
+
+
+class TopicRow(BaseModel):
+    concept: str
+    topic: str
+    answers: int  # first answers in class
+    right: int
+    lost: int
+    revised: int  # class answers that were revised later; before/after count right answers among those
+    before: int
+    after: int
+    classes: list[ClassTopic]
+
+
+class StudentRow(BaseModel):
+    name: str
+    status: Literal["help", "watch", "early", "ok"]
+    lessons: int
+    answered: int  # in class
+    right: int
+    cards: int     # every question seen, in class or in revision
+    now_right: int
+    lost: int
+    revised: int
+    weak: list[str]
+
+
+class TaughtLesson(BaseModel):
+    code: str
+    title: str
+    topic: str
+    taught_at: datetime
+    students: int
+    answers: int
+    first_right: int
+    now_right: int
+    revised: int
+
+
+class OverviewOut(BaseModel):
+    classes: int
+    topics: list[TopicRow]
+    students: list[StudentRow]
+    lessons: list[TaughtLesson]

@@ -58,6 +58,12 @@ export default function NewClass() {
     </form>
 
     {mine.length > 0 && (
+      <Link href="/teach/overview" className="fade-up card-hover block rounded-2xl border border-spot/50 bg-spot/10 p-6">
+        <span className="block font-display text-2xl">What should I teach again?</span>
+        <span className="mt-1 block text-sm text-mist">Weak topics and who needs help, across all your classes.</span>
+      </Link>
+    )}
+    {mine.length > 0 && (
       <section className="fade-up rounded-2xl border border-line bg-panel/60 p-6">
         <h2 className="font-display text-xl">My classes</h2>
         <p className="text-xs text-mist">Saved in this browser only. Your teacher key never leaves this device.</p>

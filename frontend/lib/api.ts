@@ -15,7 +15,7 @@ export type Visual =
 export type MCQ = { question: string; options: string[]; answer_index: number; why: string };
 export type Scene = { title: string; story: string; analogy: string; visual: Visual; mcqs: MCQ[] };
 export type Lesson = { topic: string; scenes: Scene[]; summary_notes: string[] };
-export type LessonOut = { code: string; engine: string; lesson: Lesson; chunks_indexed: number };
+export type LessonOut = { code: string; engine: string; lesson: Lesson; chunks_indexed: number; lesson_id: number };
 export type AskOut = { answer: string; sources: { position: number; text: string; score: number }[] };
 export type ExplainStyle = "simpler" | "example" | "exam";
 export type ExplainOut = { style: ExplainStyle; text: string; engine: string };
@@ -64,3 +64,39 @@ export async function api<T>(path: string, init?: RequestInit & { timeoutMs?: nu
 
 export const tokenKey = (code: string) => `mindstage-teacher-${code}`;
 export type NarrationOut = { lang: "en" | "hi"; engine: string; scenes: string[] };
+
+export type ReviewOut = { correct: boolean; back_in_days: number };
+export type PlanCard = {
+  code: string; lesson_id: number; topic: string; scene: number; question: number; concept: string;
+  reason: "missed" | "lost" | "due"; box: number; mcq: MCQ; story: string; analogy: string;
+};
+export type Progress = {
+  name: string;
+  due: PlanCard[];
+  due_total: number;
+  next_due: string | null;
+  concepts: { concept: string; topic: string; code: string; status: "shaky" | "building" | "solid"; missed: boolean; lost: boolean }[];
+  lessons: { code: string; title: string; topic: string; taught_at: string; questions: number; first_right: number; now_right: number }[];
+};
+export type TopicRow = {
+  concept: string; topic: string; answers: number; right: number; lost: number; revised: number; before: number; after: number;
+  classes: { code: string; title: string; answers: number; right: number; lost: number }[];
+};
+export type StudentRow = {
+  name: string; status: "help" | "watch" | "early" | "ok"; lessons: number; answered: number; right: number;
+  cards: number; now_right: number; lost: number; revised: number; weak: string[];
+};
+export type Overview = {
+  classes: number;
+  topics: TopicRow[];
+  students: StudentRow[];
+  lessons: { code: string; title: string; topic: string; taught_at: string; students: number; answers: number;
+    first_right: number; now_right: number; revised: number }[];
+};
+
+export const sendReview = (code: string, key: string, body: { student: string; lesson_id: number; scene: number; question: number; choice: number }) =>
+  api<ReviewOut>(`/api/classrooms/${code}/review`, {
+    method: "POST", headers: { "Content-Type": "application/json", "x-student-key": key }, body: JSON.stringify(body),
+  });
+
+export type CoachOut = { mixup: string; question: MCQ | null; engine: string };

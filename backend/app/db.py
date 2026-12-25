@@ -2,8 +2,8 @@
 from datetime import datetime, timezone
 
 from pgvector.sqlalchemy import Vector
-from sqlalchemy import JSON, DateTime, ForeignKey, Integer, String, Text, UniqueConstraint, create_engine
-from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column, relationship, sessionmaker
+from sqlalchemy import JSON, DateTime, ForeignKey, Integer, String, Text, UniqueConstraint, and_, create_engine, func, select
+from sqlalchemy.orm import DeclarativeBase, Mapped, foreign, mapped_column, relationship, sessionmaker
 
 from .config import EMBED_DIM, get_settings
 
@@ -37,19 +37,24 @@ class Classroom(Base):
     teacher_token: Mapped[str] = mapped_column(String(64))  # SHA-256 hash of the token, never the token
     current_scene: Mapped[int] = mapped_column(Integer, default=0)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now)
-    lesson: Mapped["Lesson | None"] = relationship(back_populates="classroom", uselist=False,
-                                                   cascade="all, delete-orphan")
 
 
 class Lesson(Base):
     __tablename__ = "lessons"
     id: Mapped[int] = mapped_column(primary_key=True)
-    classroom_id: Mapped[int] = mapped_column(ForeignKey("classrooms.id", ondelete="CASCADE"), unique=True)
+    classroom_id: Mapped[int] = mapped_column(ForeignKey("classrooms.id", ondelete="CASCADE"), index=True)
     topic: Mapped[str] = mapped_column(String(120))
     content: Mapped[dict] = mapped_column(JSON)  # validated LessonOut
     engine: Mapped[str] = mapped_column(String(40))
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now)
-    classroom: Mapped[Classroom] = relationship(back_populates="lesson")
+
+
+# The live lesson is the class's newest one; earlier lessons stay so students can still revise them.
+_newest = Lesson.__table__.alias("newest")
+Classroom.lesson = relationship(Lesson, uselist=False, viewonly=True, primaryjoin=and_(
+    Classroom.id == foreign(Lesson.classroom_id),
+    Lesson.id == select(func.max(_newest.c.id)).where(_newest.c.classroom_id == Lesson.classroom_id)
+    .correlate(Lesson.__table__).scalar_subquery()))
 
 
 class NoteChunk(Base):
@@ -65,9 +70,11 @@ class NoteChunk(Base):
 class Answer(Base):
     """One checkpoint answer. Only a student's first answer to a question counts."""
     __tablename__ = "answers"
-    __table_args__ = (UniqueConstraint("classroom_id", "student", "scene", "question", name="uq_answer_once"),)
+    __table_args__ = (UniqueConstraint("lesson_id", "student_id", "scene", "question", name="uq_answer_once"),)
     id: Mapped[int] = mapped_column(primary_key=True)
     classroom_id: Mapped[int] = mapped_column(ForeignKey("classrooms.id", ondelete="CASCADE"), index=True)
+    lesson_id: Mapped[int | None] = mapped_column(ForeignKey("lessons.id", ondelete="CASCADE"))
+    student_id: Mapped[str] = mapped_column(String(64))  # see security.student_id_for
     student: Mapped[str] = mapped_column(String(40))
     scene: Mapped[int] = mapped_column(Integer)
     question: Mapped[int] = mapped_column(Integer)
@@ -80,6 +87,8 @@ class Doubt(Base):
     __tablename__ = "doubts"
     id: Mapped[int] = mapped_column(primary_key=True)
     classroom_id: Mapped[int] = mapped_column(ForeignKey("classrooms.id", ondelete="CASCADE"), index=True)
+    lesson_id: Mapped[int | None] = mapped_column(ForeignKey("lessons.id", ondelete="CASCADE"))
+    student_id: Mapped[str] = mapped_column(String(64))  # see security.student_id_for
     student: Mapped[str] = mapped_column(String(40))
     question: Mapped[str] = mapped_column(Text)
     answer: Mapped[str] = mapped_column(Text)
@@ -91,11 +100,26 @@ class LostSignal(Base):
     """A student's live "I'm lost" tap on a scene. Stored in Postgres so it survives restarts and is
     shared by every server instance."""
     __tablename__ = "lost_signals"
-    __table_args__ = (UniqueConstraint("classroom_id", "scene", "student", name="uq_lost_signal"),)
+    __table_args__ = (UniqueConstraint("lesson_id", "scene", "student_id", name="uq_lost_signal"),)
     id: Mapped[int] = mapped_column(primary_key=True)
     classroom_id: Mapped[int] = mapped_column(ForeignKey("classrooms.id", ondelete="CASCADE"))
     scene: Mapped[int] = mapped_column(Integer)
+    lesson_id: Mapped[int | None] = mapped_column(ForeignKey("lessons.id", ondelete="CASCADE"))
+    student_id: Mapped[str] = mapped_column(String(64))  # see security.student_id_for
     student: Mapped[str] = mapped_column(String(40))
+
+
+class Review(Base):
+    """One revision answer. Rows are only ever added: boxes and due dates are worked out by replaying them."""
+    __tablename__ = "reviews"
+    id: Mapped[int] = mapped_column(primary_key=True)
+    lesson_id: Mapped[int] = mapped_column(ForeignKey("lessons.id", ondelete="CASCADE"), index=True)
+    student_id: Mapped[str] = mapped_column(String(64), index=True)
+    student: Mapped[str] = mapped_column(String(40))
+    scene: Mapped[int] = mapped_column(Integer)
+    question: Mapped[int] = mapped_column(Integer)
+    correct: Mapped[bool]
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now)
 
 
 class AICache(Base):

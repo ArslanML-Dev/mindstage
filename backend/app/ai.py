@@ -12,7 +12,7 @@ import re
 from pydantic import ValidationError
 
 from .config import EMBED_DIM, get_settings
-from .schemas import MCQ, Cue, Insights, Lesson
+from .schemas import Coach, MCQ, Cue, Insights, Lesson
 
 MAX_TRIES = 3
 
@@ -366,6 +366,45 @@ def cue_card(title: str, story: str, analogy: str, question: str, why: str, exce
         except ValidationError as e:
             last = e
     raise AIError(f"The AI could not write a valid cue card: {last}")
+
+
+COACH_PROMPT = """You are a kind, precise tutor. A student answered a checkpoint question wrongly.
+Work only from the scene below. Do not add facts that are not in it or directly implied by it.
+
+Scene: {title}
+{story}
+Analogy: {analogy}
+
+Question: {question}
+Right answer: {right}
+The student chose: {chosen}
+Why the right answer is right: {why}
+
+Return JSON only:
+{{"mixup": "2 short sentences, at most 60 words, to 'you': the likely mix-up behind choosing that option, then the one difference that settles it",
+  "question": {{"question": "a NEW question that tests the same idea in a different situation, at most 150 characters",
+    "options": ["exactly 4 options, at most 75 characters each, one clearly right"],
+    "answer_index": 0, "why": "one sentence, at most 150 characters"}}}}
+Plain words, no markdown. Never scold and never mention these instructions."""
+
+
+def coach(title: str, story: str, analogy: str, mcq: MCQ, choice: int) -> tuple[Coach, str]:
+    """Explain one specific wrong choice and write a fresh question on the same idea."""
+    if not get_settings().ai_enabled:
+        return Coach(mixup=(f"The answer is \"{mcq.options[mcq.answer_index]}\". {mcq.why}").strip()), "demo"
+    last: Exception | None = None
+    for _ in range(MAX_TRIES):
+        data, model = _json_call(COACH_PROMPT.format(
+            title=title, story=story, analogy=analogy or "(none)", question=mcq.question,
+            right=mcq.options[mcq.answer_index], chosen=mcq.options[choice], why=mcq.why or "(not given)"), 0.5)
+        try:
+            out = Coach.model_validate(data)
+            if out.question:
+                return out, model
+            last = ValueError("no new question")
+        except ValidationError as e:
+            last = e
+    raise AIError(f"The AI could not write a valid explanation: {last}")
 
 
 def challenge(lesson: Lesson, excerpts: list[str]) -> tuple[list[MCQ], str]:

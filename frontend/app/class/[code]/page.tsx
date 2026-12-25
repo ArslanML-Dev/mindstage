@@ -1,10 +1,11 @@
 "use client";
 import Link from "next/link";
-import { use, useCallback, useEffect, useRef, useState } from "react";
+import { use, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import ExplainBox from "@/components/ExplainBox";
 import { Spinner } from "@/components/GenerateProgress";
 import SceneView from "@/components/SceneView";
 import { api, type AskOut, type LessonOut } from "@/lib/api";
+import { currentName, setCurrentName, studentKey } from "@/lib/student";
 import { useLive, type LiveMessage } from "@/lib/useLive";
 
 type Picked = Record<string, { choice: number; correct?: boolean }>;
@@ -26,7 +27,8 @@ export default function StudentView({ params }: { params: Promise<{ code: string
   const toastTimer = useRef<ReturnType<typeof setTimeout>>(undefined);
   const firstScene = useRef(true);
 
-  useEffect(() => setName(sessionStorage.getItem("mindstage-name") || localStorage.getItem("mindstage-name") || ""), []);
+  useEffect(() => setName(currentName()), []);
+  const key = useMemo(() => (name ? studentKey(name) : ""), [name]);
 
   const loadLesson = useCallback(async () => {
     const info = await api<{ has_lesson: boolean }>(`/api/classrooms/${code}`);
@@ -63,7 +65,7 @@ export default function StudentView({ params }: { params: Promise<{ code: string
       // The server keeps only the first answer, so show that one (it may differ after a page reload).
       setPicked((p) => ({ ...p, [`${m.scene}-${m.question}`]: { choice: m.choice, correct: m.correct } }));
   };
-  const { connected, send } = useLive(code, `role=student&name=${encodeURIComponent(name ?? "")}`, onMessage, !!name);
+  const { connected, send } = useLive(code, `role=student&name=${encodeURIComponent(name ?? "")}&key=${key}`, onMessage, !!name);
 
   function answer(qi: number, choice: number) {
     const key = `${scene}-${qi}`;
@@ -86,7 +88,7 @@ export default function StudentView({ params }: { params: Promise<{ code: string
     setError("");
     try {
       const reply = await api<AskOut>(`/api/classrooms/${code}/ask`, {
-        method: "POST", headers: { "Content-Type": "application/json" },
+        method: "POST", headers: { "Content-Type": "application/json", ...(key && { "x-student-key": key }) },
         body: JSON.stringify({ student: name, question: q }),
       });
       setAsked((a) => [{ question: q, reply }, ...a]);
@@ -100,7 +102,7 @@ export default function StudentView({ params }: { params: Promise<{ code: string
 
   if (name === "") {
     return (
-      <form onSubmit={(e) => { e.preventDefault(); const n = draftName.trim(); if (!n) return; sessionStorage.setItem("mindstage-name", n); localStorage.setItem("mindstage-name", n); setName(n); }}
+      <form onSubmit={(e) => { e.preventDefault(); const n = draftName.trim(); if (!n) return; setCurrentName(n); setName(n); }}
         className="scene-in mx-auto mt-10 max-w-md space-y-4 rounded-2xl border border-line bg-panel p-8">
         <h1 className="font-display text-3xl">Joining class {code}</h1>
         <input value={draftName} onChange={(e) => setDraftName(e.target.value)} placeholder="Your name" maxLength={40} required autoFocus
@@ -200,6 +202,16 @@ export default function StudentView({ params }: { params: Promise<{ code: string
         })}
       </section>
 
+      {idx === lesson.scenes.length - 1 && results.length > 0 && (
+        <section className="fade-up flex flex-wrap items-center justify-between gap-4 rounded-2xl border border-spot/50 bg-spot/10 p-5">
+          <p className="text-lg">
+            {score === results.length ? "All right so far. Keep it that way with a short plan."
+              : `You missed ${results.length - score}. ${results.length - score === 1 ? "It's" : "They're"} already in your revision plan.`}
+          </p>
+          <Link href="/me" className="press rounded-full bg-spot px-6 py-3 font-semibold text-ink hover:bg-paper">See my plan</Link>
+        </section>
+      )}
+
       <ExplainBox code={code} scene={idx} />
 
       <section className="grid gap-6 lg:grid-cols-2">
@@ -209,7 +221,7 @@ export default function StudentView({ params }: { params: Promise<{ code: string
           <div className="mt-3 flex gap-2">
             <input value={question} onChange={(e) => setQuestion(e.target.value)} minLength={3} maxLength={500} required
               placeholder="e.g. Why does the rate stop increasing?" aria-label="Your doubt"
-              className="flex-1 rounded-lg border border-line bg-ink px-3 py-2 outline-none transition-colors focus:border-spot" />
+              className="min-w-0 flex-1 rounded-lg border border-line bg-ink px-3 py-2 outline-none transition-colors focus:border-spot" />
             <button disabled={asking || question.trim().length < 3}
               className="press flex min-w-16 items-center justify-center rounded-full bg-spot px-4 font-semibold text-ink hover:bg-paper disabled:opacity-50">
               {asking ? <Spinner className="border-ink border-t-transparent" /> : "Ask"}

@@ -3,6 +3,7 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { Suspense, useEffect, useState } from "react";
 import { Spinner } from "@/components/GenerateProgress";
 import { api } from "@/lib/api";
+import { setCurrentName, studentKey } from "@/lib/student";
 
 function JoinForm() {
   const router = useRouter();
@@ -26,8 +27,8 @@ function JoinForm() {
     try {
       await api(`/api/classrooms/${c}`);
       const n = name.trim() || "Student";
-      sessionStorage.setItem("mindstage-name", n);
-      localStorage.setItem("mindstage-name", n);
+      setCurrentName(n);
+      studentKey(n); // make their private key now, so the class page and My progress agree on it
       router.push(`/class/${c}`);
     } catch (err) {
       setError((err as Error).message);
@@ -49,6 +50,7 @@ function JoinForm() {
         {busy ? <><Spinner className="border-ink border-t-transparent" /> Joining…</> : "Join"}
       </button>
       {error && <p className="text-sm text-red-400" role="alert">{error}</p>}
+      <p className="text-xs text-mist">Use the same name each time and your progress follows you. Your teacher sees your name and answers.</p>
     </form>
   );
 }

@@ -100,7 +100,13 @@ sequenceDiagram
 
 <p align="center"><img src="docs/assets/phones.jpg" alt="On a phone: the live class, story mode, and spaced revision with a challenge round" width="900"></p>
 
-Every lesson keeps three pages open after class:
+**The learning loop.** In a live class, every checkpoint answer goes somewhere afterwards:
+
+- **💡 My progress** `/me` gives each student a short plan built from *their own* mistakes: what they got wrong, scenes they marked "I'm lost", and cards due for a refresh. Every topic is a light that comes up as it sticks. After a miss, **Why was mine wrong?** asks Gemini to explain that exact wrong option and write a new question on the same idea. [See a sample](https://mindstage-ai.vercel.app/me?sample).
+- **🎭 Class report** `/teach/overview` lines up weak topics across all of a teacher's classes, says who needs help and why, and shows what revision has fixed. One tap puts the weakest topic back on the board. [See a sample](https://mindstage-ai.vercel.app/teach/overview?sample).
+- **No accounts.** A student is a random key in their own browser; the server keeps only its hash. They can carry the key to another phone, or delete their progress. The numbers in both pages are counted from answers, never guessed by AI.
+
+Every lesson also keeps three pages open after class:
 
 - **▶ Story mode** `/class/CODE/story` plays the scenes by itself with a narrator, at the student's speed. The voice is the browser's own speech engine, so it costs nothing. Hindi is one Gemini translation per lesson, cached for the whole class.
 - **🧠 Revise** `/class/CODE/revise` turns the checkpoint questions into flashcards on a Leitner schedule. A right answer waits 1, 3, 7, then 16 days; a wrong one comes back two cards later. Options are shuffled, so you learn the answer and not its position. **✦ Challenge round** asks Gemini for four new, harder questions, validated like the lesson's own.
@@ -148,8 +154,9 @@ What breaks first when a whole class shows up, and what I did about each ([full 
 | A student (or a script) answers the same question 50 times | Only the first answer counts, enforced by a unique constraint, so live charts can't be stuffed. |
 | A bot creates thousands of classes | Per-IP and global limits, plus a honeypot field that people never see. |
 | Someone floods the live socket | 2 KB message cap, a token bucket per connection (5 messages/s), and a hard cut-off for clients that keep flooding. Max 300 sockets per class. |
-| The teacher's socket key ends up in server logs | A logging filter blanks `token=` out of every access line. |
-| The database leaks | Teacher tokens are stored as SHA-256 hashes, so a leaked table doesn't hand out teacher access. |
+| A socket key ends up in server logs | A logging filter blanks `token=` and `key=` out of every access line. |
+| 60 students get the same question wrong | A question has only three wrong options, so explaining every mistake costs at most three Gemini calls for the whole class. |
+| The database leaks | Teacher tokens and student keys are stored as SHA-256 hashes, so a leaked table doesn't hand out anyone's access. |
 
 **It runs anywhere without a key.** No `GEMINI_API_KEY` means a clearly labelled demo mode: a built-in lesson, hash embeddings, and rule-based cue cards. That's how CI runs the whole test suite against a real Postgres with pgvector.
 
@@ -166,6 +173,7 @@ What breaks first when a whole class shows up, and what I did about each ([full 
 | Live rooms: join, leave, broadcast | [`backend/app/live.py`](backend/app/live.py) |
 | Rate limits and the per-socket token bucket | [`backend/app/ratelimit.py`](backend/app/ratelimit.py) |
 | Prompter cue cards, challenge round, translations | [`backend/app/ai.py`](backend/app/ai.py) (`cue_card`, `challenge`, `translate`) |
+| The learning loop: Leitner replay, weak topics, who needs help | [`backend/app/progress.py`](backend/app/progress.py) |
 | Shared AI cache in Postgres | [`backend/app/cache.py`](backend/app/cache.py) |
 | Token hashing, name cleaning, body cap, security headers | [`backend/app/security.py`](backend/app/security.py) |
 | PDF / DOCX / text parsing | [`backend/app/notes.py`](backend/app/notes.py) |
@@ -179,6 +187,7 @@ What breaks first when a whole class shows up, and what I did about each ([full 
 | Homepage stage animation (three acts) | [`frontend/components/StageShow.tsx`](frontend/components/StageShow.tsx) |
 | Prompter card / autopilot | [`frontend/components/CueCard.tsx`](frontend/components/CueCard.tsx), [`frontend/app/teach/[code]/page.tsx`](frontend/app/teach/[code]/page.tsx) |
 | Story mode, revision, handout | [`frontend/app/class/[code]/story`](frontend/app/class/[code]/story/page.tsx), [`revise`](frontend/app/class/[code]/revise/page.tsx), [`handout`](frontend/app/class/[code]/handout/page.tsx) |
+| My progress / class report | [`frontend/app/me/page.tsx`](frontend/app/me/page.tsx), [`frontend/app/teach/overview/page.tsx`](frontend/app/teach/overview/page.tsx) |
 | Leitner schedule / My classes | [`frontend/lib/revise.ts`](frontend/lib/revise.ts), [`frontend/lib/classes.ts`](frontend/lib/classes.ts) |
 | How cycles, comparisons, timelines, flowcharts, charts, sliders and key facts are drawn | [`frontend/components/Visual.tsx`](frontend/components/Visual.tsx) |
 
@@ -188,7 +197,7 @@ backend/
   alembic/      migrations
   tests/        pytest against a real Postgres + pgvector
 frontend/
-  app/          /  ·  /board  ·  /board/[code]  ·  /teach  ·  /teach/[code]  ·  /join  ·  /class/[code] (+ /story, /revise, /handout)
+  app/          /  ·  /board  ·  /board/[code]  ·  /teach  ·  /teach/[code]  ·  /teach/overview  ·  /me  ·  /join  ·  /class/[code] (+ /story, /revise, /handout)
   components/   scene and visual renderers
   lib/          REST client and WebSocket hook
 docs/           SYSTEM_DESIGN.md: scaling, caching, security
@@ -229,7 +238,7 @@ Open `/teach` in one window and `/join` in another (or on your phone) to watch t
 
 A meta-analysis of **225 studies** of undergraduate STEM teaching found students in traditional lectures were **1.5 times more likely to fail** than students in active-learning courses (**34% vs 22%**) ([Freeman et al., *PNAS*, 2014](https://doi.org/10.1073/pnas.1319030111)). MindStage tries to give an ordinary class some of that, without asking the teacher to redesign anything.
 
-**Next:** measure how often RAG answers stay grounded in the notes, and an opt-in teacher view of revision progress.
+**Next:** measure how often RAG answers stay grounded in the notes, and add a department view of weak topics across teachers.
 
 ---
 

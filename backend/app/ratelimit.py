@@ -21,6 +21,12 @@ LIMITS = {
     "narration": (6, 60),
     "cue": (20, 60),                  # per class; one Gemini call per scene, then cached
     "challenge": (4, 60),             # per class; one Gemini call per lesson, then cached             # per class; one Gemini translation of the lesson
+    "coach": (30, 60),                # per class; one Gemini call per wrong option, then cached
+    "review": (60, 60),               # per student: one revision answer a second is already guessing
+    "review_class": (1200, 60),       # per class, so made-up students can't flood the table
+    "progress": (60, 60),             # per student
+    "progress_ip": (600, 60),         # per client IP; generous, a school shares one
+    "overview_ip": (60, 60),          # per client IP
     # Per IP, but generous: a whole school can share one NAT address, so 60 students join from one IP.
     "ws_connect_ip": (240, 60),       # live connections opened per client IP
 }

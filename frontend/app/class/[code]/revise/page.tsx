@@ -2,7 +2,9 @@
 import Link from "next/link";
 import { use, useEffect, useMemo, useState } from "react";
 import { BOX_DAYS, cardsOf, dueCards, grade, loadDeck, nextDueText, saveDeck, shuffledOrder, type Card, type Deck } from "@/lib/revise";
-import { api, type MCQ } from "@/lib/api";
+import QuizCard from "@/components/QuizCard";
+import { api, sendReview, type MCQ } from "@/lib/api";
+import { currentName, existingKey } from "@/lib/student";
 import { useLesson } from "@/lib/useLesson";
 
 /**
@@ -20,6 +22,7 @@ export default function Revise({ params }: { params: Promise<{ code: string }> }
   const [extra, setExtra] = useState<Card[]>([]);
   const [challengeMsg, setChallengeMsg] = useState("");
   const [loadingChallenge, setLoadingChallenge] = useState(false);
+  const [unsaved, setUnsaved] = useState(false);
   const lesson = data?.lesson;
   const cards = useMemo(() => (lesson ? [...cardsOf(lesson), ...extra] : []), [lesson, extra]);
 
@@ -62,6 +65,12 @@ export default function Revise({ params }: { params: Promise<{ code: string }> }
     const next = { ...deck, [card.id]: grade(deck[card.id], correct) };
     setDeck(next);
     saveDeck(code, lesson.topic, next);
+    // Students who joined a class also have it counted in My progress. Challenge cards aren't part of the lesson.
+    const name = currentName(), key = existingKey(name);
+    if (key && data && !card.mcq) {
+      sendReview(code, key, { student: name, lesson_id: data.lesson_id, scene: card.scene, question: card.q, choice: oi })
+        .catch(() => setUnsaved(true));
+    }
   }
 
   function nextCard() {
@@ -98,41 +107,21 @@ export default function Revise({ params }: { params: Promise<{ code: string }> }
       {card ? (() => {
         const sc = card.mcq ? null : lesson.scenes[card.scene];
         const q = mcqOf(card);
-        const revealed = picked !== null;
         return (
-          <section key={`${card.id}-${done}`} className="scene-in rounded-2xl border border-line bg-panel p-6">
-            <p className="eyebrow">{sc ? `Scene ${card.scene + 1} · ${sc.title}` : "✦ AI challenge round"}</p>
-            <h2 className="mt-2 text-2xl leading-snug">{q.question}</h2>
-            <div className="mt-5 grid gap-2">
-              {order.map((oi, pos) => {
-                const tone = !revealed ? "border-line hover:border-spot hover:bg-spot/5"
-                  : oi === q.answer_index ? "border-good bg-good/10"
-                  : oi === picked ? "border-red-400 bg-red-400/10" : "border-line opacity-50";
-                return (
-                  <button key={oi} onClick={() => choose(oi)} disabled={revealed}
-                    className={`press flex items-center gap-3 rounded-lg border px-4 py-3 text-left ${tone}`}>
-                    <span className="grid h-6 w-6 shrink-0 place-items-center rounded-md bg-line text-xs font-bold">{"ABCD"[pos]}</span>
-                    {q.options[oi]}
-                  </button>
-                );
-              })}
-            </div>
-            {revealed && (
-              <div className="fade-up mt-4 space-y-3">
-                <p className={picked === q.answer_index ? "text-good" : "text-mist"}>
-                  {picked === q.answer_index
-                    ? `Right. This card comes back in ${BOX_DAYS[deck[card.id].box]} day${BOX_DAYS[deck[card.id].box] === 1 ? "" : "s"}.`
-                    : "Not this time. You'll see it again in a moment."}{" "}{q.why}
-                </p>
-                {picked !== q.answer_index && sc?.analogy && (
-                  <p className="border-l-2 border-spot pl-3 text-sm italic text-mist">Hint from the lesson: {sc.analogy}</p>
-                )}
-                <button onClick={nextCard} autoFocus className="press rounded-full bg-spot px-5 py-2 font-semibold text-ink hover:bg-paper">
-                  Next card →
-                </button>
-              </div>
+          <QuizCard key={`${card.id}-${done}`} eyebrow={sc ? `Scene ${card.scene + 1} · ${sc.title}` : "✦ AI challenge round"}
+            q={q} order={order} picked={picked} onPick={choose}>
+            <p className={picked === q.answer_index ? "text-good" : "text-mist"}>
+              {picked === q.answer_index
+                ? `Right. This card comes back in ${BOX_DAYS[deck[card.id].box]} day${BOX_DAYS[deck[card.id].box] === 1 ? "" : "s"}.`
+                : "Not this time. You'll see it again in a moment."}{" "}{q.why}
+            </p>
+            {picked !== q.answer_index && sc?.analogy && (
+              <p className="border-l-2 border-spot pl-3 text-sm italic text-mist">Hint from the lesson: {sc.analogy}</p>
             )}
-          </section>
+            <button onClick={nextCard} autoFocus className="press rounded-full bg-spot px-5 py-2 font-semibold text-ink hover:bg-paper">
+              Next card →
+            </button>
+          </QuizCard>
         );
       })() : (
         <section className="scene-in rounded-2xl border border-line bg-panel p-8 text-center">
@@ -159,7 +148,10 @@ export default function Revise({ params }: { params: Promise<{ code: string }> }
           {challengeMsg && <p className="w-full text-sm text-warn" role="status">{challengeMsg}</p>}
         </div>
       )}
-      <p className="text-xs text-mist">Progress is saved in this browser. Nothing here is sent to your teacher.</p>
+      {unsaved && <p className="text-sm text-warn" role="status">Some answers couldn&apos;t reach the server, so they won&apos;t show in My progress.</p>}
+      <p className="text-xs text-mist">
+        If you joined this class, your teacher can see which topics you revised. All your lessons are in <Link href="/me" className="text-spot underline underline-offset-4">My progress</Link>.
+      </p>
     </div>
   );
 }

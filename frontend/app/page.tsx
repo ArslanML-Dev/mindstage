@@ -13,7 +13,7 @@ const CAST = [
   ["The Prompter", "Gemini", "Whispers a cue card to the teacher for every scene: what to say, what to ask the room, which mistake to watch for."],
   ["The Narrator", "Your browser's voice", "Reads any scene aloud on the board, and replays the whole lesson as a story in English or Hindi."],
   ["The Stage Manager", "Autopilot", "In an online class, moves on by itself and holds the scene when too many students tap “I'm lost”."],
-  ["The Coach", "Spaced revision", "Turns the lesson into flashcards that return after 1, 3, 7 and 16 days, plus an AI challenge round."],
+  ["The Coach", "Spaced revision", "Turns each student's own mistakes into a short daily plan. Questions return after 1, 3, 7 and 16 days until they stick."],
 ];
 
 const SAMPLES: { name: string; use: string; v: V }[] = [
@@ -79,6 +79,25 @@ export default function Home() {
           ))}
         </div>
         <p className="mt-6 text-center text-sm text-mist">Plus cycles, flowcharts and key facts. Every one is checked against a schema before it reaches the board.</p>
+      </section>
+
+      <section>
+        <div data-reveal className="reveal max-w-2xl">
+          <h2 className="text-4xl sm:text-5xl">After the bell, <em className="gilded pr-1">the work goes on.</em></h2>
+          <p className="mt-4 text-lg text-mist">In a live class, every checkpoint answer has somewhere to go.</p>
+        </div>
+        <div data-reveal className="reveal mt-10 grid gap-px overflow-hidden rounded-3xl border border-line bg-line lg:grid-cols-2">
+          <div className="flex flex-col items-start bg-panel p-8 sm:p-10">
+            <h3 className="text-2xl sm:text-3xl">Students get a plan made of their own mistakes</h3>
+            <p className="mt-3 flex-1 leading-relaxed text-mist">What they missed, and scenes they marked as lost, come back as a few questions a day. They can watch each lesson&apos;s score climb.</p>
+            <a href="/me?sample" className="press mt-7 rounded-full border border-spot px-6 py-3 font-semibold text-spot hover:bg-spot hover:text-ink">See a student&apos;s plan</a>
+          </div>
+          <div className="flex flex-col items-start bg-panel p-8 sm:p-10">
+            <h3 className="text-2xl sm:text-3xl">Teachers see what to teach again, and who needs them</h3>
+            <p className="mt-3 flex-1 leading-relaxed text-mist">Weak topics line up across every class they teach. One tap puts the weakest one back on the board.</p>
+            <a href="/teach/overview?sample" className="press mt-7 rounded-full border border-spot px-6 py-3 font-semibold text-spot hover:bg-spot hover:text-ink">See a class report</a>
+          </div>
+        </div>
       </section>
 
       <section data-reveal className="reveal playbill relative overflow-hidden rounded-sm px-6 py-12 shadow-[0_30px_80px_-40px_rgb(0_0_0/0.9)] sm:px-14">
