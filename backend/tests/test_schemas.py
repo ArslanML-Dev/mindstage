@@ -1,4 +1,5 @@
 import copy
+import json
 
 import pytest
 from pydantic import ValidationError
@@ -15,7 +16,6 @@ def test_demo_lesson_is_valid():
 
 
 def test_parse_lesson_accepts_code_fenced_json():
-    import json
     raw = "```json\n" + json.dumps(DEMO_LESSON) + "\n```"
     assert parse_lesson(raw).topic.startswith("Photosynthesis")
 
@@ -48,6 +48,43 @@ def test_flowchart_drops_edges_to_unknown_nodes():
         "edges": [{"from": "sun", "to": "leaf"}, {"from": "sun", "to": "ghost"}]}
     lesson = Lesson.model_validate(data)
     assert [e.target for e in lesson.scenes[0].visual.edges] == ["leaf"]
+
+
+def _drawing(parts):
+    data = copy.deepcopy(DEMO_LESSON)
+    data["scenes"][1] = {**data["scenes"][1], "story": "A wall holds the cell. The nucleus runs it.", "visual": {"type": "drawing", "parts": parts}}
+    return json.dumps(data)
+
+
+CIRCLE = {"kind": "circle", "points": [[50, 50]], "r": 20}
+
+
+def test_ai_drawing_loses_only_the_shapes_that_cannot_be_drawn():
+    raw = _drawing([{"name": "wall", "shapes": [CIRCLE, {"kind": "blob", "points": [[1, 1]]}]}, {"name": "nucleus", "shapes": [CIRCLE]},
+                    {"name": "empty", "shapes": [{"kind": "area", "points": [[1, 1]]}]}])
+    parts = parse_lesson(raw).scenes[1].visual.parts
+    assert [(p.name, len(p.shapes)) for p in parts] == [("wall", 1), ("nucleus", 1)]
+
+
+def test_a_picture_that_keeps_failing_becomes_key_facts_on_the_last_try():
+    raw = _drawing([{"name": "wall", "shapes": [CIRCLE]}])
+    with pytest.raises(ValidationError):
+        parse_lesson(raw)
+    assert [f.text for f in parse_lesson(raw, last_try=True).scenes[1].visual.facts] == ["A wall holds the cell.", "The nucleus runs it."]
+
+
+def test_a_retry_tells_the_model_what_was_wrong(monkeypatch):
+    from types import SimpleNamespace
+    from app import ai
+    replies, prompts = [_drawing([{"name": "wall", "shapes": [CIRCLE]}]), json.dumps(DEMO_LESSON)], []
+
+    def answer(model, contents, config):
+        prompts.append(contents)
+        return SimpleNamespace(text=replies.pop(0))
+    monkeypatch.setattr(ai, "get_settings", lambda: SimpleNamespace(ai_enabled=True, gemini_model="m"))
+    monkeypatch.setattr(ai, "_client", lambda *a: SimpleNamespace(models=SimpleNamespace(generate_content=answer)))
+    assert ai.generate_lesson("notes")[0].topic.startswith("Photosynthesis")
+    assert "rejected" not in prompts[0] and "at least 2 items" in prompts[1]
 
 
 def test_chunks_overlap():
