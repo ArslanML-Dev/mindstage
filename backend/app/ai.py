@@ -90,9 +90,19 @@ TEXT_FALLBACKS = ["gemini-3.8-flash", "gemini-3.6-flash", "gemini-3.5-flash-lite
 EMBED_FALLBACKS = ["gemini-embedding-001", "gemini-embedding-2-preview"]
 
 
-def _client():
+# Seconds one model gets. Someone is waiting on the short ones mid-class, so they also ask for light thinking.
+QUICK_SECONDS = 20
+LONG_SECONDS = 90
+
+
+def _client(seconds: int = LONG_SECONDS):
     from google import genai
-    return genai.Client(api_key=get_settings().gemini_api_key)
+    return genai.Client(api_key=get_settings().gemini_api_key, http_options={"timeout": seconds * 1000})
+
+
+def _light_thinking():
+    from google.genai import types
+    return types.ThinkingConfig(thinking_level=types.ThinkingLevel.LOW)
 
 
 def _candidates(primary: str, fallbacks: list[str]) -> list[str]:
@@ -100,12 +110,18 @@ def _candidates(primary: str, fallbacks: list[str]) -> list[str]:
 
 
 def _call(models: list[str], fn):
-    """Run fn(model) on the first model that exists and isn't overloaded. Any Gemini API failure becomes a readable AIError."""
+    """Run fn(model) on the first model that exists and isn't overloaded. Any Gemini API failure becomes a readable AIError.
+    A model that runs out of time gets one replacement, so the wait is at most two time limits."""
+    import httpx
     from google.genai import errors
-    last = None
+    last, timeouts = None, 0
     for model in models:
         try:
             return fn(model), model
+        except httpx.TimeoutException as e:
+            timeouts += 1
+            if timeouts == 2:
+                raise AIError("The AI is taking too long right now. Try again in a minute.") from e
         except errors.APIError as e:
             last = e
             if e.code in (404, 500, 503, 504):  # retired or overloaded: try the next model
@@ -115,7 +131,7 @@ def _call(models: list[str], fn):
             if e.code in (400, 401, 403):
                 raise AIError(f"Gemini rejected the request ({e.code}). Check GEMINI_API_KEY on the server.") from e
             raise AIError(f"Gemini error {e.code}: {e.message}") from e
-    if last is not None and last.code != 404:
+    if timeouts or (last is not None and last.code != 404):
         raise AIError("Gemini is overloaded right now. Wait a few seconds and click again.") from last
     raise AIError(f"No available Gemini model ({', '.join(models)}): {last}")
 
@@ -200,9 +216,11 @@ def answer(question: str, excerpts: list[str]) -> str:
     if not s.ai_enabled:
         return f"(Demo mode — no AI key.) The most relevant part of the notes says: “{excerpts[0][:300]}” [1]"
     context = "\n".join(f"[{i + 1}] {t}" for i, t in enumerate(excerpts))
-    client = _client()
+    from google.genai import types
+    client = _client(QUICK_SECONDS)
     resp, _ = _call(_candidates(s.gemini_model, TEXT_FALLBACKS), lambda m: client.models.generate_content(
-        model=m, contents=ANSWER_PROMPT.format(context=context, question=question)))
+        model=m, contents=ANSWER_PROMPT.format(context=context, question=question),
+        config=types.GenerateContentConfig(thinking_config=_light_thinking())))
     return (resp.text or "").strip()
 
 
@@ -333,14 +351,15 @@ Return ONLY a JSON array: [{{"question": "max 150 chars", "options": ["4 options
 "answer_index": 0, "why": "one line, max 150 chars"}}]. Every fact must come from the notes."""
 
 
-def _json_call(prompt: str, temperature: float = 0.4):
+def _json_call(prompt: str, temperature: float = 0.4, seconds: int = QUICK_SECONDS):
     """One Gemini call that must return JSON. Returns (parsed, model)."""
     s = get_settings()
     from google.genai import types
-    client = _client()
+    client = _client(seconds)
     resp, model = _call(_candidates(s.gemini_model, TEXT_FALLBACKS), lambda m: client.models.generate_content(
         model=m, contents=prompt,
-        config=types.GenerateContentConfig(response_mime_type="application/json", temperature=temperature)))
+        config=types.GenerateContentConfig(response_mime_type="application/json", temperature=temperature,
+                                           thinking_config=_light_thinking())))
     try:
         return json.loads(_strip_fences(resp.text)), model
     except (ValueError, TypeError) as e:
@@ -416,7 +435,7 @@ def challenge(lesson: Lesson, excerpts: list[str]) -> tuple[list[MCQ], str]:
     context = "\n".join(f"- {t}" for t in excerpts) or "(none)"
     last: Exception | None = None
     for _ in range(MAX_TRIES):
-        data, model = _json_call(CHALLENGE_PROMPT.format(topic=lesson.topic, lesson=outline, context=context), 0.7)
+        data, model = _json_call(CHALLENGE_PROMPT.format(topic=lesson.topic, lesson=outline, context=context), 0.7, LONG_SECONDS)
         try:
             qs = [MCQ.model_validate(q) for q in data]
             if 3 <= len(qs) <= 5:
