@@ -20,8 +20,8 @@ log = logging.getLogger("uvicorn.error")  # the logger the server already prints
 
 MAX_TRIES = 3
 
-LESSON_PROMPT = """You are MindStage, an AI that turns a teacher's notes into a short cinematic lesson
-for a classroom screen. Students should feel they are watching a story, not reading notes.
+LESSON_PROMPT = """You are MindStage, an AI that turns a teacher's notes into a short picture lesson
+for a classroom screen. Every idea gets one picture, and the words explain that picture.
 
 {source}
 
@@ -31,13 +31,14 @@ Return ONLY JSON with this exact shape:
  "summary_notes": ["3-8 crisp revision points a student can study from, max 200 chars each"],
  "scenes": [  // 4 or 5 scenes that teach the notes in order
   {{
-   "title": "max 7 words, like a movie chapter",
-   "story": "max 60 words, simple story-style explanation for a 15-year-old",
+   "title": "max 7 words, says the idea itself in plain words, e.g. A leaf makes its own food",
+   "story": "max 60 words, simple explanation of the picture for a 15-year-old",
    "analogy": "one everyday analogy, max 25 words",
    "visual": ONE of:
+     {{"type":"drawing","parts":[{{"name":"max 28 chars","colour":"yellow"|"blue"|"pink"|"purple"|"green"|"grey","shapes":[SHAPE]}}]}}  (3-6 parts),
      {{"type":"flowchart","nodes":[{{"id":"a","label":"max 40 chars"}}],"edges":[{{"from":"a","to":"b","label":""}}]}}  (3-7 nodes),
      {{"type":"chart","chart_type":"bar"|"line","title":"","labels":["..."],"values":[numbers],"unit":""}}  (3-8 points, realistic),
-     {{"type":"keyfacts","facts":[{{"emoji":"one emoji","text":"max 12 words"}}]}}  (3-5 facts),
+     {{"type":"keyfacts","facts":[{{"text":"max 12 words"}}]}}  (3-5 facts),
      {{"type":"slider","label":"what x is","unit":"","min":0,"max":100,"value":50,
        "formula":"expression using only x, numbers, + - * / ( ) and Math.sin Math.cos Math.tan Math.sqrt Math.pow Math.PI Math.abs Math.log Math.exp",
        "result_label":"what the formula computes","result_unit":""}},
@@ -50,6 +51,17 @@ Return ONLY JSON with this exact shape:
 }}
 Use at least 3 different visual types across the scenes, and pick the one that fits each idea: cycle for loops,
 compare for contrasts, timeline for sequences, slider for formulas, chart for real numbers.
+Use drawing for 1 or 2 scenes about a thing with a shape or a layout (an organ, a cell, a machine, a circuit, a map, forces on
+an object). Never use drawing for abstract ideas.
+A SHAPE sits on a 100 x 100 sheet, x to the right, y down. It is one of:
+  {{"kind":"circle","points":[[x,y]],"r":12}}  add "ry" for an ellipse, "outline":true for a ring or a wall
+  {{"kind":"area","points":[[x,y],...]}}  a closed filled form of 5-14 points in order round its edge, "outline":true for only its edge
+  {{"kind":"line","points":[[x,y],...],"width":2}}  a path of 2-14 points; "curved":false on a line or area for straight edges
+  {{"kind":"dots","points":[[x,y],...],"r":2.5}}  small balls, e.g. molecules
+Drawing rules: make it a textbook diagram a student would recognise by its outline alone. Fill the sheet from about 8 to 92.
+List the biggest part behind first and the small parts in front last. Keep different parts apart or clearly inside one another.
+Give neighbouring parts different colours and use grey for containers and walls. Arrows are a line plus a small 3-point area.
+Use each part's name word for word in that scene's story, because the class taps the word to find the part.
 {rule}
 """
 
@@ -82,7 +94,7 @@ QUESTION>>>
 """
 
 
-ENGINE_VERSION = 2  # bump when LESSON_PROMPT changes, so cached lessons are regenerated
+ENGINE_VERSION = 3  # bump when LESSON_PROMPT changes, so cached lessons are regenerated
 
 
 class AIError(Exception):
@@ -347,8 +359,8 @@ def translate(texts: list[str], lang: str) -> tuple[list[str], str]:
     return [t[:1500] for t in out], model
 
 
-CUE_PROMPT = """You are the prompter for a teacher who is about to present one scene of a live class.
-Scene title: {title}
+CUE_PROMPT = """You write private speaking notes for a teacher who is about to teach one part of a live class.
+Title: {title}
 What the students see: {story}
 Analogy on screen: {analogy}
 Checkpoint question: {question}
@@ -391,7 +403,7 @@ def _json_call(prompt: str, temperature: float = 0.4, seconds: int = QUICK_SECON
 
 
 def cue_card(title: str, story: str, analogy: str, question: str, why: str, excerpts: list[str]) -> tuple[Cue, str]:
-    """Prompter notes for one scene. Demo mode builds them from the scene itself, honestly labelled."""
+    """Speaking notes for one scene. Demo mode builds them from the scene itself, honestly labelled."""
     if not get_settings().ai_enabled:
         sentences = [p.strip() for p in re.split(r"(?<=[.!?])\s+", story) if p.strip()]
         say = ([f"Open with the picture: {analogy}"] if analogy else []) + sentences[:2]
@@ -540,40 +552,47 @@ DEMO_LESSON = {
         "Plants start almost every food chain and produce much of Earth's oxygen.",
     ],
     "scenes": [
-        {"title": "The Leaf Kitchen Opens",
-         "story": "Every green leaf is a tiny kitchen. It takes in sunlight, water from the roots and carbon "
-                  "dioxide from the air, then cooks its own food called glucose. Oxygen is the leftover it "
-                  "releases for us to breathe.",
+        {"title": "A leaf makes its own food",
+         "story": "A leaf takes in sunlight, draws up water from the roots and pulls carbon dioxide from the air. "
+                  "From these it makes glucose, its food, and lets out the oxygen we breathe.",
          "analogy": "A solar-powered kitchen that cooks sugar and gives away fresh air.",
-         "visual": {"type": "flowchart",
-                    "nodes": [{"id": "sun", "label": "Sunlight"}, {"id": "water", "label": "Water"},
-                              {"id": "co2", "label": "CO2"}, {"id": "leaf", "label": "Chloroplast"},
-                              {"id": "glu", "label": "Glucose"}, {"id": "o2", "label": "Oxygen"}],
-                    "edges": [{"from": "sun", "to": "leaf", "label": "energy"}, {"from": "water", "to": "leaf"},
-                              {"from": "co2", "to": "leaf"}, {"from": "leaf", "to": "glu", "label": "food"},
-                              {"from": "leaf", "to": "o2", "label": "released"}]},
+         "visual": {"type": "drawing", "parts": [
+             {"name": "Leaf", "colour": "green", "shapes": [
+                 {"kind": "area", "points": [[27, 81], [22, 62], [30, 43], [48, 30], [80, 23], [78, 48], [66, 68], [48, 80]]}]},
+             {"name": "Water", "colour": "blue", "shapes": [
+                 {"kind": "line", "points": [[20, 98], [22, 90], [27, 81], [44, 60], [60, 43], [74, 29]], "width": 2.4},
+                 {"kind": "dots", "points": [[10, 92], [31, 95], [8, 80]], "r": 3}]},
+             {"name": "Sunlight", "colour": "yellow", "shapes": [
+                 {"kind": "circle", "points": [[15, 15]], "r": 12},
+                 {"kind": "line", "points": [[31, 20], [43, 24]], "width": 1.6},
+                 {"kind": "line", "points": [[28, 27], [38, 36]], "width": 1.6},
+                 {"kind": "line", "points": [[20, 31], [24, 44]], "width": 1.6}]},
+             {"name": "Carbon dioxide", "colour": "purple", "shapes": [
+                 {"kind": "dots", "points": [[80, 66], [85, 69], [90, 72], [66, 87], [71, 88], [76, 89]], "r": 3.2}]},
+             {"name": "Oxygen", "colour": "pink", "shapes": [
+                 {"kind": "dots", "points": [[88, 32], [93, 35], [88, 10], [93, 8], [66, 10], [71, 12]], "r": 3}]}]},
          "mcqs": [{"question": "What does a leaf make during photosynthesis?",
                    "options": ["Protein", "Glucose", "Salt", "Fat"], "answer_index": 1,
                    "why": "Glucose is the sugar the plant makes."},
                   {"question": "Which gas does the plant release?",
                    "options": ["Carbon dioxide", "Nitrogen", "Oxygen", "Helium"], "answer_index": 2,
                    "why": "Oxygen is released as a by-product."}]},
-        {"title": "Green Solar Panels Inside",
+        {"title": "Where the light is caught",
          "story": "Inside leaf cells are chloroplasts full of chlorophyll, a green pigment. Chlorophyll catches "
                   "light energy like a solar panel, and that energy powers the whole food-making process.",
          "analogy": "Chlorophyll is the solar panel; the chloroplast is the factory around it.",
          "visual": {"type": "keyfacts",
-                    "facts": [{"emoji": "🌿", "text": "Chlorophyll makes leaves green"},
-                              {"emoji": "☀️", "text": "It absorbs red and blue light best"},
-                              {"emoji": "🏭", "text": "Chloroplasts are the food factories"}]},
+                    "facts": [{"text": "Chlorophyll makes leaves green"},
+                              {"text": "It absorbs red and blue light best"},
+                              {"text": "Chloroplasts are the food factories"}]},
          "mcqs": [{"question": "Which pigment captures light?",
                    "options": ["Melanin", "Chlorophyll", "Haemoglobin", "Keratin"], "answer_index": 1,
                    "why": "Chlorophyll absorbs light energy."},
                   {"question": "Where does photosynthesis happen?",
                    "options": ["Nucleus", "Mitochondria", "Chloroplast", "Cell wall"], "answer_index": 2,
                    "why": "Chloroplasts are the site of photosynthesis."}]},
-        {"title": "More Light, Faster Cooking",
-         "story": "Brighter light speeds photosynthesis up — until the plant hits a limit. After that, more light "
+        {"title": "Why more light stops helping",
+         "story": "Brighter light speeds photosynthesis up until the plant hits a limit. After that, more light "
                   "does not help, because something else like carbon dioxide becomes the bottleneck.",
          "analogy": "More cooks help until the kitchen runs out of ingredients.",
          "visual": {"type": "slider", "label": "Light intensity", "unit": "%", "min": 0, "max": 100,
@@ -585,7 +604,7 @@ DEMO_LESSON = {
                   {"question": "Which can become the limiting factor?",
                    "options": ["Carbon dioxide", "Soil colour", "Leaf shape", "Moonlight"], "answer_index": 0,
                    "why": "Low CO2 limits the rate even in bright light."}]},
-        {"title": "The Great Gas Exchange",
+        {"title": "Leaves and lungs share the same air",
          "story": "Plants breathe in the carbon dioxide that animals breathe out, and animals breathe in the oxygen "
                   "plants release. The same atoms go round and round between leaves and lungs.",
          "analogy": "Two neighbours passing the same parcel back and forth forever.",
@@ -601,7 +620,7 @@ DEMO_LESSON = {
                   {"question": "Through what do leaves take in CO2?",
                    "options": ["Roots", "Stomata", "Petals", "Bark"], "answer_index": 1,
                    "why": "Stomata are pores on the leaf surface."}]},
-        {"title": "Two Sides Of One Coin",
+        {"title": "One builds sugar, one spends it",
          "story": "Photosynthesis builds glucose and stores energy; respiration breaks glucose down and releases "
                   "it. Plants do both, but only photosynthesis needs light.",
          "analogy": "Saving money into a bank versus spending it.",
@@ -616,7 +635,7 @@ DEMO_LESSON = {
                   {"question": "Where does respiration happen?",
                    "options": ["Chloroplast", "Mitochondria", "Stomata", "Xylem"], "answer_index": 1,
                    "why": "Mitochondria release energy from glucose."}]},
-        {"title": "Why Earth Needs Leaves",
+        {"title": "Half our oxygen comes from the sea",
          "story": "Plants feed almost every food chain and refresh the air we breathe. Ocean algae and land "
                   "plants together produce the oxygen that keeps us alive.",
          "analogy": "Plants are Earth's lungs and its first restaurant.",

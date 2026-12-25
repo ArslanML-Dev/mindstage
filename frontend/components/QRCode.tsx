@@ -11,8 +11,8 @@ export default function QRCode({ text, size = 180, label }: { text: string; size
   return (
     <svg viewBox={`0 0 ${n} ${n}`} width={size} height={size} role="img" aria-label={label}
       shapeRendering="crispEdges" className="rounded-lg">
-      <rect width={n} height={n} fill="#f6eddc" />
-      <path d={d} fill="#110a0b" />
+      <rect width={n} height={n} fill="#fff" />
+      <path d={d} fill="#1f1628" />
     </svg>
   );
 }

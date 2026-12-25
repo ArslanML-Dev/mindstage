@@ -8,7 +8,7 @@ import { savedClasses } from "@/lib/classes";
 import { studentsHere } from "@/lib/student";
 
 type Mode = "in" | "up" | "reset";
-const TITLE: Record<Mode, string> = { in: "Welcome back.", up: "Create your account.", reset: "Set a new password." };
+const TITLE: Record<Mode, string> = { in: "Welcome back", up: "Create your account", reset: "Set a new password" };
 const ROLES: [Account["role"], string, string][] = [["teacher", "I teach", "Make lessons, run classes"], ["student", "I'm a student", "Join classes, revise"]];
 
 export default function SignInPage() {
@@ -67,7 +67,7 @@ export default function SignInPage() {
 
   if (recovery && account) {
     return (
-      <div className="scene-in mx-auto max-w-md py-6 sm:py-12">
+      <div className="rise mx-auto max-w-md py-6 sm:py-12">
         <h1 className="mb-4 text-4xl sm:text-5xl">Save your recovery code.</h1>
         <RecoveryCode code={recovery} onDone={() => go(account)} />
       </div>
@@ -75,12 +75,12 @@ export default function SignInPage() {
   }
   if (account && !submitted) {
     return (
-      <div className="scene-in mx-auto max-w-md py-6 sm:py-12">
+      <div className="rise mx-auto max-w-md py-6 sm:py-12">
         <h1 className="text-4xl sm:text-5xl">You&apos;re signed in.</h1>
-        <p className="mt-3 text-mist">{account.name}, {account.email}</p>
+        <p className="mt-3 text-soft">{account.name}, {account.email}</p>
         <div className="mt-7 flex flex-wrap gap-3">
-          <Link href={next ?? homeFor(account)} className="press rounded-full bg-spot px-7 py-3.5 font-semibold text-ink hover:bg-paper">Continue</Link>
-          <Link href="/account" className="press rounded-full border border-line px-6 py-3.5 font-semibold hover:border-spot">Your account</Link>
+          <Link href={next ?? homeFor(account)} className="press rounded-xl bg-main px-7 py-3.5 font-semibold text-on-main hover:bg-main-deep">Continue</Link>
+          <Link href="/account" className="press rounded-xl border border-line px-6 py-3.5 font-semibold hover:border-ink">Your account</Link>
         </div>
       </div>
     );
@@ -89,14 +89,14 @@ export default function SignInPage() {
   return (
     <div className="mx-auto grid max-w-md gap-10 py-4 sm:py-10 lg:max-w-5xl lg:grid-cols-[1fr_26rem] lg:gap-20 lg:py-16">
       <div className="lg:pt-6">
-        <h1 className="text-4xl leading-[1.05] sm:text-5xl lg:text-7xl">{TITLE[mode]}</h1>
-        <p className="mt-3 max-w-md text-mist lg:mt-6 lg:text-lg">
+        <h1>{TITLE[mode]}</h1>
+        <p className="lead mt-4 max-w-md">
           {mode === "reset" ? "Use the recovery code you saved when you made your account."
             : "Your classes, lessons and progress, on any phone, tablet or computer."}
         </p>
         {mode !== "reset" && (
-          <p className="mt-8 hidden max-w-md border-t border-line pt-6 text-mist lg:block">
-            Only here for a class? <Link href="/join" className="text-spot underline underline-offset-4">Join with its code</Link>. No account needed.
+          <p className="mt-8 hidden max-w-md border-t border-line pt-6 text-soft lg:block">
+            Only here for a class? <Link href="/join" className="link">Join with its code</Link>. No account needed.
           </p>
         )}
       </div>
@@ -106,7 +106,7 @@ export default function SignInPage() {
           <div role="group" aria-label="Sign in or create an account" className="grid grid-cols-2 border-b border-line">
             {(["in", "up"] as const).map((m) => (
               <button key={m} type="button" aria-pressed={mode === m} onClick={() => change(m)}
-                className={`-mb-px min-h-12 border-b-2 font-semibold transition-colors ${mode === m ? "border-spot text-paper" : "border-transparent text-mist hover:text-paper"}`}>
+                className={`-mb-px min-h-12 border-b-2 font-semibold transition-colors ${mode === m ? "border-main text-ink" : "border-transparent text-soft hover:text-ink"}`}>
                 {m === "in" ? "Sign in" : "Create account"}
               </button>
             ))}
@@ -115,13 +115,13 @@ export default function SignInPage() {
         {mode === "up" && (
           <>
             <fieldset>
-              <legend className="text-sm font-medium">How will you use MindStage?</legend>
+              <legend className="font-semibold">How will you use MindStage?</legend>
               <div className="mt-1.5 grid grid-cols-2 gap-3">
                 {ROLES.map(([value, label, about]) => (
-                  <label key={value} className={`press cursor-pointer rounded-xl border px-4 py-3 has-focus-visible:outline-2 has-focus-visible:outline-offset-2 has-focus-visible:outline-spot ${role === value ? "border-spot bg-spot/10" : "border-line bg-panel hover:border-mist"}`}>
+                  <label key={value} className={`press cursor-pointer rounded-[14px] border-[1.5px] px-4 py-3 has-focus-visible:outline-2 has-focus-visible:outline-offset-2 has-focus-visible:outline-main ${role === value ? "border-main" : "border-line hover:border-ink"}`}>
                     <input type="radio" name="role" value={value} checked={role === value} onChange={() => { setRole(value); setError(""); }} className="sr-only" />
                     <span className="block font-semibold">{label}</span>
-                    <span className="mt-0.5 block text-sm text-mist">{about}</span>
+                    <span className="mt-0.5 block text-[15px] text-soft">{about}</span>
                   </label>
                 ))}
               </div>
@@ -137,13 +137,13 @@ export default function SignInPage() {
           minLength={mode === "in" ? undefined : 8} autoComplete={mode === "in" ? "current-password" : "new-password"}
           hint={mode === "in" ? undefined : "At least 8 characters. A few words together are easy to remember and hard to guess."} />
         <input type="text" name="website" value={website} onChange={(e) => setWebsite(e.target.value)} tabIndex={-1} autoComplete="off" aria-hidden className="absolute -left-[9999px] h-0 w-0 opacity-0" />
-        {error && <p className="rounded-xl border border-red-400/50 bg-red-400/10 px-4 py-3 text-sm" role="alert">{error}</p>}
+        {error && <p className="rounded-[14px] border-[1.5px] border-bad px-4 py-3 text-[15px]" role="alert">{error}</p>}
         <Submit busy={busy}>{mode === "in" ? "Sign in" : mode === "up" ? "Create account" : "Save and sign in"}</Submit>
-        <div className="text-center text-sm text-mist">
-          {mode === "up" ? <p>We use your email only to sign you in. <Link href="/privacy" className="underline underline-offset-4 hover:text-paper">What we keep</Link></p>
-            : <button type="button" onClick={() => change(mode === "in" ? "reset" : "in")} className="min-h-11 underline underline-offset-4 hover:text-paper">{mode === "in" ? "Forgot your password?" : "Back to sign in"}</button>}
+        <div className="text-center text-[15px] text-soft">
+          {mode === "up" ? <p>We use your email only to sign you in. <Link href="/privacy" className="underline underline-offset-4 hover:text-ink">What we keep</Link></p>
+            : <button type="button" onClick={() => change(mode === "in" ? "reset" : "in")} className="min-h-11 underline underline-offset-4 hover:text-ink">{mode === "in" ? "Forgot your password?" : "Back to sign in"}</button>}
         </div>
-        {mode !== "reset" && <p className="border-t border-line pt-5 text-center text-sm text-mist lg:hidden">Only here for a class? <Link href="/join" className="text-spot underline underline-offset-4">Join with its code</Link></p>}
+        {mode !== "reset" && <p className="border-t border-line pt-5 text-center text-[15px] text-soft lg:hidden">Only here for a class? <Link href="/join" className="link">Join with its code</Link></p>}
       </form>
     </div>
   );

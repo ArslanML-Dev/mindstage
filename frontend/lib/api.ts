@@ -5,6 +5,7 @@ export const WS_URL = API_URL.replace(/^http/, "ws");
 
 export type FlowNode = { id: string; label: string };
 export type FlowEdge = { from: string; to: string; label?: string };
+export type DrawnShape = { kind: "circle" | "line" | "area" | "dots"; points: number[][]; r: number; ry: number | null; width: number; curved: boolean; outline: boolean };
 export type Visual =
   | { type: "flowchart"; nodes: FlowNode[]; edges: FlowEdge[] }
   | { type: "chart"; chart_type: "bar" | "line"; title: string; labels: string[]; values: number[]; unit: string }
@@ -13,6 +14,7 @@ export type Visual =
       result_label: string; result_unit: string }
   | { type: "cycle"; title: string; steps: { label: string; detail: string }[] }
   | { type: "compare"; left: { title: string; points: string[] }; right: { title: string; points: string[] } }
+  | { type: "drawing"; parts: { name: string; colour: "yellow" | "blue" | "pink" | "purple" | "green" | "grey"; shapes: DrawnShape[] }[] }
   | { type: "timeline"; events: { when: string; label: string }[] };
 export type MCQ = { question: string; options: string[]; answer_index: number; why: string };
 export type Scene = { title: string; story: string; analogy: string; visual: Visual; mcqs: MCQ[] };
@@ -81,18 +83,20 @@ export type ReviewOut = { correct: boolean; back_in_days: number };
 export type PlanCard = {
   code: string; lesson_id: number; topic: string; scene: number; question: number; concept: string;
   reason: "missed" | "lost" | "due"; box: number; mcq: MCQ; story: string; analogy: string;
+  visual?: Visual | null; // missing on progress saved by an older version
 };
 export type Progress = {
   name: string;
   due: PlanCard[];
   due_total: number;
   next_due: string | null;
-  concepts: { concept: string; topic: string; code: string; status: "shaky" | "building" | "solid"; missed: boolean; lost: boolean }[];
+  concepts: { concept: string; topic: string; code: string; status: "shaky" | "building" | "solid"; missed: boolean; lost: boolean; visual?: Visual | null }[];
   lessons: { code: string; title: string; topic: string; taught_at: string; questions: number; first_right: number; now_right: number }[];
 };
 export type TopicRow = {
   concept: string; topic: string; answers: number; right: number; lost: number; revised: number; before: number; after: number;
   classes: { code: string; title: string; answers: number; right: number; lost: number }[];
+  visual?: Visual | null;
 };
 export type StudentRow = {
   name: string; status: "help" | "watch" | "early" | "ok"; lessons: number; answered: number; right: number;

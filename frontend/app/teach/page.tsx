@@ -2,11 +2,12 @@
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { useState } from "react";
+import TopicPicture from "@/components/TopicPicture";
 import { Spinner } from "@/components/GenerateProgress";
 import { api } from "@/lib/api";
 import { forgetClass, rememberClass, useMyClasses } from "@/lib/classes";
 
-const IDEAS = ["Biology 9A · Photosynthesis", "Physics 11 · Newton's laws", "DBMS · Normalisation"];
+const IDEAS = ["Biology 9A", "Physics 11", "Computer Science 2nd year"];
 
 export default function NewClass() {
   const router = useRouter();
@@ -42,63 +43,53 @@ export default function NewClass() {
   }
 
   return (
-    <div className="mx-auto mt-10 max-w-md space-y-8">
-    <form onSubmit={create} className="scene-in space-y-4 rounded-2xl border border-line bg-panel p-8">
-      <h1 className="font-display text-3xl">Start a class</h1>
-      <p className="text-sm text-mist">You&apos;ll get a code for students, then add your notes.</p>
-      <input value={title} onChange={(e) => setTitle(e.target.value)} placeholder="e.g. Biology 9A · Photosynthesis" autoFocus
-        aria-label="Class name" maxLength={120}
-        className="w-full rounded-lg border border-line bg-ink px-4 py-3 outline-none transition-colors focus:border-spot" />
-      <div className="flex flex-wrap gap-2">
-        {IDEAS.map((t) => (
-          <button type="button" key={t} onClick={() => setTitle(t)}
-            className="press rounded-full border border-line px-3 py-1 text-xs text-mist hover:border-spot hover:text-paper">{t}</button>
-        ))}
-      </div>
-      <button disabled={busy} className="press flex w-full items-center justify-center gap-2 rounded-full bg-spot py-3 font-semibold text-ink hover:bg-paper disabled:opacity-60">
-        {busy ? <><Spinner className="border-ink border-t-transparent" /> Creating…</> : "Create class"}
-      </button>
-      {error && <p className="text-sm text-red-400" role="alert">{error}</p>}
-      <input type="text" name="website" value={website} onChange={(e) => setWebsite(e.target.value)}
-        tabIndex={-1} autoComplete="off" aria-hidden className="absolute -left-[9999px] h-0 w-0 opacity-0" />
-    </form>
+    <div className="grid gap-14 py-6 lg:grid-cols-2 lg:gap-24 sm:py-12">
+    <div>
+      <h1>Start a live class</h1>
+      <p className="lead mt-4 max-w-[32em]">Students follow on their own phones or laptops. They answer, ask, and tell you when they&apos;re lost.</p>
+      <form onSubmit={create} className="mt-8 max-w-xl">
+        <input value={title} onChange={(e) => setTitle(e.target.value)} placeholder="Name the class" autoFocus aria-label="Class name" maxLength={120} className="field !text-[1.15rem]" />
+        <div className="mt-3 flex flex-wrap gap-2">{IDEAS.map((t) => <button type="button" key={t} onClick={() => setTitle(t)} aria-pressed={title === t} className="chip">{t}</button>)}</div>
+        <button disabled={busy} className="btn mt-5">{busy ? <><Spinner /> Making the class</> : "Get a code for students"}</button>
+        {error && <p className="mt-3 text-bad" role="alert">{error}</p>}
+        <input type="text" name="website" value={website} onChange={(e) => setWebsite(e.target.value)} tabIndex={-1} autoComplete="off" aria-hidden className="absolute -left-[9999px] h-0 w-0 opacity-0" />
+      </form>
+      <p className="mt-8 text-soft">Teaching from one screen? <Link href="/board" className="link">Use the classroom board</Link></p>
+      {listError && <p className="mt-4 text-warn" role="alert">Your account&apos;s classes didn&apos;t load. {listError} <button type="button" onClick={refresh} className="underline underline-offset-4">Try again</button></p>}
+    </div>
 
-    {mine.length > 0 && (
-      <Link href="/teach/overview" className="fade-up card-hover block rounded-2xl border border-spot/50 bg-spot/10 p-6">
-        <span className="block font-display text-2xl">What should I teach again?</span>
-        <span className="mt-1 block text-sm text-mist">Weak topics and who needs help, across all your classes.</span>
-      </Link>
-    )}
-    {listError && <p className="text-sm text-warn" role="alert">Your account&apos;s classes didn&apos;t load. {listError} <button type="button" onClick={refresh} className="underline underline-offset-4">Try again</button></p>}
-    {mine.length > 0 && (
-      <section className="fade-up rounded-2xl border border-line bg-panel/60 p-6">
-        <h2 className="font-display text-xl">My classes</h2>
-        <p className="text-xs text-mist">{account ? (mine.some((c) => !c.owned) ? <>Some are only on this device. <Link href="/account" className="text-spot underline underline-offset-4">Move them to your account</Link>.</> : "Saved to your account.")
-          : <>Only on this device. <Link href="/signin?new&next=/teach" className="text-spot underline underline-offset-4">Create an account</Link> to open them anywhere.</>}</p>
+    {mine.length === 0 ? <TopicPicture name="magnet" clarity={1} count={4600} className="mx-auto max-w-[420px] max-lg:hidden" /> : (
+      <section>
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <h2>My classes</h2>
+          <Link href="/teach/overview" className="btn-2 btn-small">What to teach again</Link>
+        </div>
+        <p className="mt-2 text-soft">{account ? (mine.some((c) => !c.owned) ? <>Some are only on this device. <Link href="/account" className="link">Move them to your account</Link></> : "Saved to your account.")
+          : <>Only on this device. <Link href="/signin?new&next=/teach" className="link">Create an account</Link> to open them anywhere.</>}</p>
         <ul className="mt-4 divide-y divide-line">
           {mine.map((c) => (
             <li key={c.code} className="flex flex-wrap items-center justify-between gap-x-3 py-2.5">
-              <Link href={`/teach/${c.code}`} className="min-w-0 flex-1 hover:text-spot">
+              <Link href={`/teach/${c.code}`} className="min-w-0 flex-1 py-1.5 hover:underline">
                 <span className="block truncate font-semibold">{c.title}</span>
-                <span className="text-xs text-mist">
-                  {c.code}{c.createdAt ? ` · ${new Date(c.createdAt).toLocaleDateString()}` : ""}
+                <span className="text-[15px] text-soft">
+                  {c.code}{c.createdAt ? `, ${new Date(c.createdAt).toLocaleDateString()}` : ""}
                 </span>
               </Link>
-              <div className="flex shrink-0 gap-3 text-xs text-mist">
-                <Link href={`/class/${c.code}/handout`} className="-my-2 py-3 hover:text-paper">Handout</Link>
+              <div className="flex shrink-0 gap-4 text-[15px] text-soft">
+                <Link href={`/class/${c.code}/handout`} className="py-3 hover:text-ink">Print</Link>
                 {c.owned ? (
-                  <button type="button" onClick={() => setDeleting(c.code)} className="-my-2 py-3 hover:text-red-400" aria-label={`Delete ${c.title}`}>Delete</button>
+                  <button type="button" onClick={() => setDeleting(c.code)} className="py-3 hover:text-bad" aria-label={`Delete ${c.title}`}>Delete</button>
                 ) : (
                   <button type="button" onClick={() => { forgetClass(c.code); void refresh(); }}
-                    className="-my-2 py-3 hover:text-red-400" aria-label={`Forget ${c.title}`}>Forget</button>
+                    className="py-3 hover:text-bad" aria-label={`Forget ${c.title}`}>Forget</button>
                 )}
               </div>
               {deleting === c.code && (
-                <div className="basis-full pt-2 text-sm">
+                <div className="basis-full pt-2">
                   <p>Delete this class, its lessons and its students&apos; answers? This can&apos;t be undone.</p>
                   <div className="mt-2 flex gap-2">
-                    <button type="button" onClick={() => remove(c.code)} className="press min-h-11 rounded-full bg-red-400 px-5 font-semibold text-ink">Delete it</button>
-                    <button type="button" onClick={() => setDeleting("")} className="press min-h-11 rounded-full border border-line px-5">Keep it</button>
+                    <button type="button" onClick={() => remove(c.code)} className="btn-2 btn-small !border-bad text-bad">Delete it</button>
+                    <button type="button" onClick={() => setDeleting("")} className="btn-2 btn-small">Keep it</button>
                   </div>
                 </div>
               )}

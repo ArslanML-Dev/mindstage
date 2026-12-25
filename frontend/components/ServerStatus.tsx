@@ -19,19 +19,11 @@ export default function ServerStatus() {
     return () => { done = true; clearTimeout(slow); };
   }, []);
 
-  const view = {
-    checking: ["bg-mist/60", "Connecting"],
-    waking: ["bg-warn", "Server waking up (free tier, ~30 s)"],
-    gemini: ["bg-good", "AI online · Gemini"],
-    demo: ["bg-warn", "Demo mode · no AI key"],
-    down: ["bg-red-400", "Server unreachable"],
-  }[state];
-
+  // Nothing to say while everything works.
+  const text = { checking: "", gemini: "", waking: "Waking the server, about 30 seconds", demo: "Sample mode, no AI key", down: "Can't reach the server" }[state];
   return (
-    <span className="hidden items-center gap-2 rounded-full border border-line px-3 py-1 text-xs text-mist sm:inline-flex"
-      role="status" aria-live="polite">
-      <span className={`h-2 w-2 rounded-full ${view[0]} ${state === "gemini" ? "live-dot text-good" : ""}`} />
-      {view[1]}
-    </span>
+    <p className={text ? `mr-1 flex items-center gap-2 text-sm leading-tight text-soft max-sm:pointer-events-none max-sm:fixed max-sm:inset-x-0 max-sm:top-16 max-sm:z-20 max-sm:mr-0 max-sm:justify-center max-sm:bg-raise max-sm:py-2 ${state === "demo" ? "max-sm:hidden" : ""}` : "sr-only"} role="status" aria-live="polite">
+      {text && <><span className={`h-2.5 w-2.5 shrink-0 rounded-full ${state === "down" ? "bg-bad" : "bg-[var(--g-haldi)]"}`} aria-hidden />{text}</>}
+    </p>
   );
 }

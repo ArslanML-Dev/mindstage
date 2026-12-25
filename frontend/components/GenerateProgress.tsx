@@ -1,44 +1,44 @@
 "use client";
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
+import GrainView from "./GrainView";
+import { figureNamed } from "@/lib/figures";
 
-const STEPS = [
-  [0, "Reading your notes"],
-  [4, "Gemini is directing the scenes"],
-  [14, "Designing visuals and checkpoint quizzes"],
-  [24, "Checking every scene against the lesson schema"],
-  [32, "Indexing your notes so doubts are answered from them"],
-] as const;
+const STEPS = [[0, "Reading what you gave it"], [5, "Writing the lesson"], [14, "Drawing a picture for each idea"], [24, "Writing questions for the class"],
+  [34, "Checking everything before you see it"], [55, "Taking longer than usual. Still working"]] as const;
 
-/** Honest, time-based progress for the one slow call (lesson generation): shows what the server is doing. */
-export default function GenerateProgress() {
+/** Honest, time-based progress for the one slow call: `k` rises toward 1 but never claims to be finished. */
+export function useMaking(on: boolean) {
   const [t, setT] = useState(0);
   useEffect(() => {
+    setT(0);
+    if (!on) return;
     const id = setInterval(() => setT((s) => s + 1), 1000);
     return () => clearInterval(id);
-  }, []);
-  const current = STEPS.filter(([at]) => t >= at).length - 1;
+  }, [on]);
+  return { step: [...STEPS].reverse().find(([at]) => t >= at)![1], k: 1 - Math.exp(-t / 22) };
+}
+
+export function MakingText({ title, step, k }: { title: string; step: string; k: number }) {
   return (
-    <div className="space-y-3 rounded-xl border border-line bg-ink/60 p-5" role="status" aria-live="polite">
-      <div className="flex items-center justify-between text-sm">
-        <span className="font-semibold">Building your lesson</span>
-        <span className="tabular-nums text-mist">{t}s</span>
-      </div>
-      <div className="h-1.5 overflow-hidden rounded-full bg-line">
-        <div className="h-full rounded-full bg-spot transition-all duration-1000"
-          style={{ width: `${Math.min(95, (t / 40) * 100)}%` }} />
-      </div>
-      <ol className="space-y-1.5 text-sm">
-        {STEPS.map(([, label], i) => (
-          <li key={label} className={`flex items-center gap-2 transition-colors ${i < current ? "text-mist" : i === current ? "text-paper" : "text-mist/40"}`}>
-            <span className="w-4 text-center">{i < current ? "✓" : i === current ? <Spinner /> : "·"}</span>
-            {label}
-          </li>
-        ))}
-      </ol>
+    <div className="grid justify-items-center gap-2 text-center" role="status" aria-live="polite">
+      <h2 className="line-clamp-2 max-w-2xl">{title}</h2>
+      <p className="text-soft">{step}</p>
+      <div className="mt-1 h-1.5 w-[min(320px,70vw)] overflow-hidden rounded-full bg-line"><i className="block h-full origin-left bg-main transition-transform duration-1000 ease-linear" style={{ transform: `scaleX(${k})` }} /></div>
+    </div>
+  );
+}
+
+/** A lesson being made: its grains start scattered and settle as the work goes on. */
+export default function GenerateProgress({ title = "Your lesson" }: { title?: string }) {
+  const { step, k } = useMaking(true), figure = useMemo(() => figureNamed(title), [title]);
+  return (
+    <div className="py-4">
+      <GrainView figure={figure} clarity={k * 0.8} speed={0.05} live count={9000} className="mx-auto aspect-square w-[min(440px,84vw)]" />
+      <MakingText title={title} step={step} k={k} />
     </div>
   );
 }
 
 export function Spinner({ className = "" }: { className?: string }) {
-  return <span className={`inline-block h-3.5 w-3.5 animate-spin rounded-full border-2 border-spot border-t-transparent ${className}`} aria-hidden />;
+  return <span className={`inline-block h-4 w-4 animate-spin rounded-full border-2 border-current border-t-transparent ${className}`} aria-hidden />;
 }

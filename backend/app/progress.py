@@ -131,11 +131,11 @@ def student_progress(db: Session, student_id: str) -> ProgressOut:
                 plan.append((state.box, state.due or current, PlanCard(
                     code=code, lesson_id=row.id, topic=lesson.topic, scene=si, question=qi, concept=scene.title,
                     reason=reason, box=state.box, mcq=MCQ.model_validate(mcq), story=scene.story,
-                    analogy=scene.analogy)))
+                    analogy=scene.analogy, visual=scene.visual)))
             if boxes:
                 low = min(boxes)
                 concepts.append(StudentConcept(
-                    concept=scene.title, topic=lesson.topic, code=code, missed=missed, lost=is_lost,
+                    concept=scene.title, topic=lesson.topic, code=code, missed=missed, lost=is_lost, visual=scene.visual,
                     status="shaky" if low == 0 else "solid" if low >= SOLID_BOX else "building"))
         if answered:
             lessons.append(LessonProgress(code=code, title=title, topic=lesson.topic, taught_at=row.created_at,
@@ -183,7 +183,7 @@ def teacher_overview(db: Session, rooms: list[Classroom]) -> OverviewOut:
             return None
         concept = lesson.scenes[scene].title
         t = topics.setdefault((lesson.topic.lower(), concept.lower()), {
-            "concept": concept, "topic": lesson.topic, "revised": 0, "after": 0, "before": 0,
+            "concept": concept, "topic": lesson.topic, "visual": lesson.scenes[scene].visual, "revised": 0, "after": 0, "before": 0,
             "classes": defaultdict(lambda: {"n": 0, "right": 0, "lost": 0})})
         return t, t["classes"][row.classroom_id]
 
@@ -243,7 +243,7 @@ def _weak_topics(topics: dict, rooms: dict[int, Classroom]) -> list[TopicRow]:
         if n + lost < MIN_SIGNALS or score >= 0.7:
             continue
         ranked.append((score, TopicRow(
-            concept=t["concept"], topic=t["topic"], answers=n, right=right, lost=lost, revised=t["revised"],
+            concept=t["concept"], topic=t["topic"], visual=t["visual"], answers=n, right=right, lost=lost, revised=t["revised"],
             before=t["before"], after=t["after"],
             classes=[ClassTopic(code=rooms[rid].code, title=rooms[rid].title, answers=c["n"], right=c["right"],
                                 lost=c["lost"]) for rid, c in t["classes"].items()])))

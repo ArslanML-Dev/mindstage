@@ -8,8 +8,8 @@ export default function CopyButton({ text, label, className = "" }: { text: stri
       onClick={async () => {
         try { await navigator.clipboard.writeText(text); setDone(true); setTimeout(() => setDone(false), 1600); } catch { /* clipboard blocked */ }
       }}
-      className={`press rounded-full border border-line px-3 py-1.5 text-xs font-semibold text-mist hover:border-spot hover:text-paper ${className}`}>
-      {done ? "✓ Copied" : label}
+      className={`btn-2 btn-small ${className}`}>
+      {done ? "Copied" : label}
     </button>
   );
 }

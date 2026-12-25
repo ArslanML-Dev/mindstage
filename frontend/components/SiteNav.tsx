@@ -1,6 +1,7 @@
 "use client";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
+import Icon from "./Icon";
 import { useAccount } from "@/lib/account";
 
 const PLACES = [
@@ -18,18 +19,28 @@ const accountOn = (path: string) => isOn(path, "/account") || isOn(path, "/signi
 export function TopLinks() {
   const path = usePathname();
   const account = useAccount();
-  const tone = (on: boolean) => `py-2 transition-colors hover:text-paper ${on ? "text-paper" : ""}`;
+  const tone = (on: boolean) => `rounded-xl px-3.5 py-2.5 font-medium transition-colors hover:text-ink ${on ? "bg-raise text-ink" : "text-soft"}`;
   return (
     <>
       {PLACES.map((p) => (
         <Link key={p.href} href={p.href} aria-current={isOn(path, p.href) ? "page" : undefined} className={`hidden lg:inline ${tone(isOn(path, p.href))}`}>{p.label}</Link>
       ))}
       <Link href={account ? "/account" : "/signin"} aria-current={accountOn(path) ? "page" : undefined}
-        className="press flex min-h-11 max-w-40 items-center rounded-full border border-line px-4 text-paper hover:border-spot">
+        className="press flex min-h-11 max-w-40 items-center rounded-xl border-[1.5px] border-line px-4 font-medium hover:border-ink lg:ml-2">
         <span className="truncate">{account ? account.name : "Sign in"}</span>
       </Link>
     </>
   );
+}
+
+/** Light or dark. Until someone chooses, the page follows the device. */
+export function ThemeButton() {
+  function flip() {
+    const root = document.documentElement, dark = getComputedStyle(root).colorScheme === "dark";
+    root.dataset.theme = dark ? "light" : "dark";
+    try { localStorage.setItem("mindstage-theme", root.dataset.theme); } catch { /* storage is off: the choice lasts for this page */ }
+  }
+  return <button type="button" onClick={flip} className="icon-btn text-soft hover:text-ink" aria-label="Switch between light and dark" title="Light or dark"><Icon name="sun" /></button>;
 }
 
 /** The same places within thumb's reach. Hidden while a lesson is on screen, where it would only be in the way. */
@@ -42,13 +53,13 @@ export function BottomNav() {
   return (
     <>
       <div className="h-[calc(4rem+env(safe-area-inset-bottom))] lg:hidden" aria-hidden />
-      <nav aria-label="Main" className="fixed inset-x-0 bottom-0 z-40 border-t border-line bg-ink pb-[env(safe-area-inset-bottom)] lg:hidden print:hidden">
+      <nav aria-label="Main" className="fixed inset-x-0 bottom-0 z-40 border-t border-line bg-page pb-[env(safe-area-inset-bottom)] lg:hidden print:hidden">
         <ul className="mx-auto grid max-w-xl grid-cols-5">
           {items.map((p) => (
             <li key={p.label}>
               <Link href={p.href} aria-current={p.on ? "page" : undefined}
-                className={`flex h-16 flex-col items-center justify-center gap-1 text-xs font-medium ${p.on ? "text-spot" : "text-mist"}`}>
-                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" className="h-6 w-6" aria-hidden><path d={p.icon} /></svg>
+                className={`flex h-16 flex-col items-center justify-center gap-1 text-[13px] ${p.on ? "font-semibold text-main" : "text-soft"}`}>
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" className="h-6 w-6" aria-hidden><path d={p.icon} /></svg>
                 {p.label}
               </Link>
             </li>

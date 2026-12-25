@@ -1,11 +1,15 @@
 "use client";
 import Link from "next/link";
 import { use, useCallback, useEffect, useMemo, useRef, useState } from "react";
+import Icon from "@/components/Icon";
 import ExplainBox from "@/components/ExplainBox";
 import { Spinner } from "@/components/GenerateProgress";
+import GrainView from "@/components/GrainView";
+import { Options } from "@/components/QuizCard";
 import SceneView from "@/components/SceneView";
 import { useAccount } from "@/lib/account";
 import { api, type AskOut, type LessonOut } from "@/lib/api";
+import { FIGURES } from "@/lib/figures";
 import { currentName, setCurrentName, studentKey } from "@/lib/student";
 import { useLive, type LiveMessage } from "@/lib/useLive";
 
@@ -54,7 +58,7 @@ export default function StudentView({ params }: { params: Promise<{ code: string
 
   const onMessage = (m: LiveMessage) => {
     if (m.type === "scene") {
-      if (!firstScene.current && m.index !== scene) flash(`Your teacher moved to scene ${m.index + 1}`);
+      if (!firstScene.current && m.index !== scene) flash(`Your teacher moved on`);
       firstScene.current = false;
       setScene(m.index);
     }
@@ -89,7 +93,7 @@ export default function StudentView({ params }: { params: Promise<{ code: string
     const on = !lost[scene];
     setLost((l) => ({ ...l, [scene]: on }));
     send({ type: "lost", scene, on });
-    if (on) flash("Your teacher can see this scene needs another go");
+    if (on) flash("Your teacher can see this needs another go");
   }
 
   async function ask(e: React.FormEvent) {
@@ -113,12 +117,11 @@ export default function StudentView({ params }: { params: Promise<{ code: string
 
   if (name === "") {
     return (
-      <form onSubmit={(e) => { e.preventDefault(); const n = draftName.trim(); if (!n) return; setCurrentName(n); setName(n); }}
-        className="scene-in mx-auto mt-10 max-w-md space-y-4 rounded-2xl border border-line bg-panel p-8">
-        <h1 className="font-display text-3xl">Joining class {code}</h1>
-        <input value={draftName} onChange={(e) => setDraftName(e.target.value)} placeholder="Your name" maxLength={40} required autoFocus
-          aria-label="Your name" className="w-full rounded-lg border border-line bg-ink px-4 py-3 outline-none focus:border-spot" />
-        <button className="press w-full rounded-full bg-spot py-3 font-semibold text-ink hover:bg-paper">Join</button>
+      <form onSubmit={(e) => { e.preventDefault(); const n = draftName.trim(); if (!n) return; setCurrentName(n); setName(n); }} className="mx-auto max-w-md space-y-4 py-14">
+        <h1>What&apos;s your name?</h1>
+        <p className="lead">You&apos;re joining class {code}. Your teacher sees it next to your answers.</p>
+        <input value={draftName} onChange={(e) => setDraftName(e.target.value)} placeholder="Your name" maxLength={40} required autoFocus aria-label="Your name" className="field !text-[1.2rem]" />
+        <button className="btn w-full">Join</button>
       </form>
     );
   }
@@ -126,12 +129,10 @@ export default function StudentView({ params }: { params: Promise<{ code: string
   const lesson = data?.lesson;
   if (!lesson) {
     return (
-      <div className="scene-in mt-20 text-center">
-        <div className="mx-auto mb-8 flex w-fit gap-2" aria-hidden>
-          {[0, 1, 2].map((i) => <span key={i} className="h-3 w-3 animate-bounce rounded-full bg-spot" style={{ animationDelay: `${i * 150}ms` }} />)}
-        </div>
-        <p className="font-display text-3xl">Waiting for your teacher to start the lesson…</p>
-        <p className="mt-3 text-mist">Class {code} · {connected ? "connected, you'll see it the moment it starts" : "connecting"}</p>
+      <div className="grid justify-items-center py-8 text-center">
+        <GrainView figure={FIGURES.sphere} clarity={0.12} live count={4500} className="aspect-square w-[min(340px,76vw)]" />
+        <h1 className="mt-4 !text-[clamp(1.8rem,3.4vw,2.8rem)]">Waiting for your teacher to start</h1>
+        <p className="lead mt-3">{connected ? "The lesson opens here by itself." : "Connecting to the class."}</p>
       </div>
     );
   }
@@ -141,136 +142,82 @@ export default function StudentView({ params }: { params: Promise<{ code: string
   const score = results.filter((p) => p.correct).length;
 
   return (
-    <div className="space-y-8">
-      <div className="flex flex-wrap items-center justify-between gap-3 text-sm text-mist">
-        <p className="flex items-center gap-2">
-          <span className={`h-2 w-2 rounded-full ${connected ? "live-dot bg-good text-good" : "bg-warn"}`} />
-          {lesson.topic} · class {code} · {connected ? "live" : "reconnecting…"}
-        </p>
-        <div className="flex items-center gap-2">
-          <span className="rounded-full border border-line px-3 py-1">👋 {name}</span>
-          <span key={score} className="pop rounded-full border border-spot/50 bg-spot/10 px-3 py-1 font-semibold text-paper tabular-nums">
-            ⭐ {score}/{results.length}
-          </span>
-        </div>
+    <div className="pb-8">
+      <div className="flex flex-wrap items-center justify-between gap-x-5 gap-y-1 py-2 text-[15px] text-soft">
+        <p className="flex items-center gap-2"><span className={`h-2.5 w-2.5 rounded-full ${connected ? "bg-good" : "bg-[var(--g-haldi)]"}`} aria-hidden />{connected ? "Live" : "Reconnecting"}, {lesson.topic}</p>
+        <p>{name}{results.length > 0 && <>, <b className="text-ink tabular-nums">{score} of {results.length}</b> right</>}</p>
       </div>
 
-      <SceneView scene={current} index={idx} total={lesson.scenes.length} />
+      <SceneView scene={current}>
+        <button type="button" onClick={toggleLost} aria-pressed={!!lost[idx]} className="btn-2 rise mt-6" style={{ "--i": 5 } as React.CSSProperties}>{lost[idx] ? "Your teacher knows. Tap to undo" : "I'm lost here"}</button>
+      </SceneView>
 
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div className="flex flex-wrap gap-2 text-sm">
-          <Link href={`/class/${code}/story`} className="press rounded-full border border-line px-4 py-2 text-mist hover:border-spot hover:text-paper">
-            ▶ Replay as a story
-          </Link>
-          <Link href={`/class/${code}/revise`} className="press rounded-full border border-line px-4 py-2 text-mist hover:border-spot hover:text-paper">
-            🧠 Revise this lesson
-          </Link>
-          <Link href={`/class/${code}/handout`} className="press rounded-full border border-line px-4 py-2 text-mist hover:border-spot hover:text-paper">
-            🖨 Handout
-          </Link>
-        </div>
-        <button onClick={toggleLost} aria-pressed={!!lost[idx]}
-          className={`press rounded-full border px-4 py-2 text-sm ${lost[idx] ? "border-warn bg-warn/15 text-paper" : "border-line text-mist hover:border-warn hover:text-paper"}`}>
-          {lost[idx] ? "😕 Marked as lost · tap to undo" : "😕 I'm lost on this scene"}
-        </button>
-      </div>
-
-      <section className="rounded-2xl border border-line bg-panel p-5">
-        <h3 className="font-semibold">Checkpoint</h3>
-        {current.mcqs.map((q, qi) => {
-          const p = picked[`${idx}-${qi}`];
-          return (
-            <div key={`${idx}-${qi}`} className="mt-4">
-              <p>{q.question}</p>
-              <div className="mt-2 grid gap-2 sm:grid-cols-2">
-                {q.options.map((o, oi) => {
-                  const chosen = p?.choice === oi;
-                  const revealed = p?.correct !== undefined;
-                  const tone = !p ? "border-line hover:border-spot hover:bg-spot/5"
-                    : !revealed ? (chosen ? "border-spot" : "border-line opacity-60")
-                    : oi === q.answer_index ? "border-good bg-good/10"
-                    : chosen ? "border-red-400 bg-red-400/10" : "border-line opacity-50";
-                  const anim = revealed && chosen ? (p.correct ? "pop" : "shake") : "";
-                  return (
-                    <button key={oi} onClick={() => answer(qi, oi)} disabled={!!p}
-                      className={`press flex items-center gap-3 rounded-lg border px-4 py-2.5 text-left text-sm ${tone} ${anim}`}>
-                      <span className={`grid h-6 w-6 shrink-0 place-items-center rounded-md text-xs font-bold ${revealed && oi === q.answer_index ? "bg-good text-ink" : "bg-line"}`}>
-                        {revealed && oi === q.answer_index ? "✓" : "ABCD"[oi]}
-                      </span>
-                      {o}
-                      {p && !revealed && chosen && <Spinner className="ml-auto" />}
-                    </button>
-                  );
-                })}
+      <div className="mt-12 grid gap-x-20 gap-y-12 border-t border-line pt-9 lg:grid-cols-2">
+        <section aria-label="Questions" className="space-y-10">
+          {current.mcqs.map((q, qi) => {
+            const p = picked[`${idx}-${qi}`];
+            return (
+              <div key={`${idx}-${qi}`}>
+                <h3 className="!text-[clamp(1.25rem,1.8vw,1.5rem)]">{q.question}</h3>
+                <Options options={q.options} picked={p?.choice ?? null} answer={p?.correct !== undefined ? q.answer_index : null} onPick={(oi) => answer(qi, oi)} waiting={<Spinner />} />
+                {p && p.correct === undefined && !connected && <p className="mt-3 text-warn" role="status">No connection. Your answer will be sent when it&apos;s back.</p>}
+                {p?.correct !== undefined && <p className="rise mt-4" role="status"><b className="block text-[1.1rem]">{p.correct ? "That's right" : "Not this time"}</b>{q.why}{!p.correct && " This question will come back in your plan."}</p>}
               </div>
-              {p && p.correct === undefined && !connected && <p className="mt-2 text-sm text-warn" role="status">No connection. Your answer will be sent when it&apos;s back.</p>}
-              {p?.correct !== undefined && (
-                <p className={`fade-up mt-2 text-sm ${p.correct ? "text-good" : "text-mist"}`}>
-                  {p.correct ? "Correct! " : "Not quite. "}{q.why}
-                </p>
-              )}
-            </div>
-          );
-        })}
-      </section>
+            );
+          })}
+        </section>
+
+        <div className="space-y-12">
+          <ExplainBox code={code} scene={idx} />
+          <section>
+            <h3 className="!text-[1.45rem]">Ask a question</h3>
+            <p className="mt-1 text-soft">Answered from your teacher&apos;s notes.</p>
+            <form onSubmit={ask} className="mt-4 flex gap-2">
+              <input value={question} onChange={(e) => setQuestion(e.target.value)} minLength={3} maxLength={500} required placeholder="What don't you get?" aria-label="Your question" className="field min-w-0 flex-1" />
+              <button disabled={asking || question.trim().length < 3} className="btn min-w-20 !px-5">{asking ? <Spinner /> : "Ask"}</button>
+            </form>
+            {error && <p className="mt-2 text-bad" role="alert">{error}</p>}
+            <ul aria-live="polite">
+              {asked.map((a, i) => (
+                <li key={asked.length - i} className="rise border-b border-line py-5 last:border-0">
+                  <p className="text-soft">{a.question}</p>
+                  <p className="mt-1.5">{a.reply.answer}</p>
+                  {a.reply.sources.length > 0 && (
+                    <details className="text-[15px] text-soft">
+                      <summary className="cursor-pointer select-none py-2.5 hover:text-ink">From the notes ({a.reply.sources.length})</summary>
+                      <ol className="space-y-2">{a.reply.sources.map((s) => <li key={s.position}>{s.text}…</li>)}</ol>
+                    </details>
+                  )}
+                </li>
+              ))}
+            </ul>
+          </section>
+        </div>
+      </div>
 
       {idx === lesson.scenes.length - 1 && results.length > 0 && (
-        <section className="fade-up flex flex-wrap items-center justify-between gap-4 rounded-2xl border border-spot/50 bg-spot/10 p-5">
-          <p className="text-lg">
-            {score === results.length ? "All right so far. Keep it that way with a short plan."
-              : `You missed ${results.length - score}. ${results.length - score === 1 ? "It's" : "They're"} already in your revision plan.`}
+        <section className="rise mt-12 flex flex-wrap items-center justify-between gap-5 rounded-[20px] bg-raise p-6 sm:p-8">
+          <p className="text-xl font-semibold tracking-tight">
+            {score === results.length ? "All right so far. A few questions a day will keep it that way."
+              : `You missed ${results.length - score}. ${results.length - score === 1 ? "It's" : "They're"} already in your plan.`}
           </p>
-          <Link href="/me" className="press rounded-full bg-spot px-6 py-3 font-semibold text-ink hover:bg-paper">See my plan</Link>
+          <Link href="/me" className="btn">See my plan</Link>
         </section>
       )}
 
-      <ExplainBox code={code} scene={idx} />
-
-      <section className="grid gap-6 lg:grid-cols-2 [&>*]:min-w-0">
-        <form onSubmit={ask} className="rounded-2xl border border-line bg-panel p-5">
-          <h3 className="font-semibold">Ask a doubt</h3>
-          <p className="text-xs text-mist">Answered only from your teacher&apos;s notes, with sources.</p>
-          <div className="mt-3 flex gap-2">
-            <input value={question} onChange={(e) => setQuestion(e.target.value)} minLength={3} maxLength={500} required
-              placeholder="e.g. Why does the rate stop increasing?" aria-label="Your doubt"
-              className="min-w-0 flex-1 rounded-lg border border-line bg-ink px-3 py-2 outline-none transition-colors focus:border-spot" />
-            <button disabled={asking || question.trim().length < 3}
-              className="press flex min-w-16 items-center justify-center rounded-full bg-spot px-4 font-semibold text-ink hover:bg-paper disabled:opacity-50">
-              {asking ? <Spinner className="border-ink border-t-transparent" /> : "Ask"}
-            </button>
-          </div>
-          {error && <p className="mt-2 text-sm text-red-400" role="alert">{error}</p>}
-          {asking && <div className="mt-4 space-y-2"><div className="shimmer h-3 w-11/12" /><div className="shimmer h-3 w-3/4" /></div>}
-          <ul className="mt-4 max-h-96 space-y-4 overflow-y-auto pr-1">
-            {asked.map((a, i) => (
-              <li key={asked.length - i} className="fade-up space-y-2 rounded-xl border border-line bg-ink/40 p-3 text-sm">
-                <p className="font-semibold">Q: {a.question}</p>
-                <p className="leading-relaxed">{a.reply.answer}</p>
-                <details className="text-mist">
-                  <summary className="cursor-pointer select-none hover:text-paper">Sources from the notes ({a.reply.sources.length})</summary>
-                  <ol className="mt-2 list-decimal space-y-2 pl-5">
-                    {a.reply.sources.map((s) => <li key={s.position}>{s.text}…</li>)}
-                  </ol>
-                </details>
-              </li>
-            ))}
-          </ul>
-        </form>
-        <div className="rounded-2xl border border-line bg-panel p-5">
-          <h3 className="font-semibold">Your notes for this lesson</h3>
-          <ul className="mt-3 space-y-2 text-sm text-[#e6d8c3]">
-            {lesson.summary_notes.map((n, i) => (
-              <li key={i} className="fade-up flex gap-2" style={{ "--i": i } as React.CSSProperties}><span className="text-spot">▸</span>{n}</li>
-            ))}
-          </ul>
+      <section className="mt-12 grid gap-x-20 gap-y-8 border-t border-line pt-9 lg:grid-cols-[1.6fr_1fr]">
+        <div>
+          <h3 className="!text-[1.45rem]">Notes for this lesson</h3>
+          <ul className="mt-2">{lesson.summary_notes.map((n, i) => <li key={i} className="border-b border-line py-3 last:border-0">{n}</li>)}</ul>
+        </div>
+        <div className="flex flex-wrap content-start gap-2.5 lg:flex-col">
+          <Link href={`/class/${code}/story`} className="btn-2"><Icon name="play" />Hear it as a story</Link>
+          <Link href={`/class/${code}/revise`} className="btn-2"><Icon name="again" />Revise this lesson</Link>
+          <Link href={`/class/${code}/handout`} className="btn-2"><Icon name="print" />Print it</Link>
         </div>
       </section>
 
-      {toast && (
-        <div role="status" className="fade-up fixed bottom-6 left-1/2 z-40 -translate-x-1/2 rounded-full border border-spot/50 bg-panel px-5 py-2.5 text-sm shadow-2xl">
-          {toast}
-        </div>
-      )}
+      {toast && <div role="status" className="rise fixed inset-x-0 bottom-6 z-40 mx-auto w-fit max-w-[90vw] rounded-[14px] bg-ink px-5 py-3 text-center font-medium text-page">{toast}</div>}
     </div>
   );
 }
