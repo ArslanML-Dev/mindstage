@@ -3,7 +3,7 @@ import re
 from datetime import datetime
 from typing import Annotated, Literal
 
-from pydantic import BaseModel, Field, field_validator, model_validator
+from pydantic import BaseModel, BeforeValidator, Field, field_validator, model_validator
 
 Short = Annotated[str, Field(min_length=1, max_length=160)]
 
@@ -134,8 +134,46 @@ class TimelineVisual(BaseModel):
     events: Annotated[list[TimelineEvent], Field(min_length=3, max_length=6)]
 
 
+def _onto_sheet(v):
+    """A point a little over the edge is still a good drawing, so bring it back instead of refusing the lesson."""
+    return v if not isinstance(v, (int, float)) else 0 if v < 0 else 100 if v > 100 else v
+
+
+Percent = Annotated[float, BeforeValidator(_onto_sheet), Field(ge=0, le=100)]
+
+
+class Shape(BaseModel):
+    """One shape on a 100 x 100 sheet, x to the right and y down."""
+    kind: Literal["circle", "line", "area", "dots"]
+    points: Annotated[list[Annotated[list[Percent], Field(min_length=2, max_length=2)]], Field(min_length=1, max_length=40)]
+    r: Annotated[float, Field(gt=0, le=50)] = 4       # circle and dots
+    ry: Annotated[float, Field(gt=0, le=50)] | None = None  # makes a circle an ellipse
+    width: Annotated[float, Field(gt=0, le=14)] = 2   # line
+    curved: bool = True
+    outline: bool = False
+
+    @model_validator(mode="after")
+    def enough_points(self):
+        need = {"circle": 1, "dots": 1, "line": 2, "area": 3}[self.kind]
+        if len(self.points) < need:
+            raise ValueError(f"a {self.kind} needs at least {need} points")
+        return self
+
+
+class DrawingPart(BaseModel):
+    name: Annotated[str, Field(min_length=1, max_length=28)]
+    colour: Literal["yellow", "blue", "pink", "purple", "green", "grey"] = "grey"
+    shapes: Annotated[list[Shape], Field(min_length=1, max_length=16)]
+
+
+class DrawingVisual(BaseModel):
+    """A thing with a shape (a leaf, a heart, a circuit): named parts the browser draws in coloured grains."""
+    type: Literal["drawing"]
+    parts: Annotated[list[DrawingPart], Field(min_length=2, max_length=8)]
+
+
 Visual = Annotated[FlowchartVisual | ChartVisual | KeyFactsVisual | SliderVisual | CycleVisual | CompareVisual
-                   | TimelineVisual, Field(discriminator="type")]
+                   | TimelineVisual | DrawingVisual, Field(discriminator="type")]
 
 
 class MCQ(BaseModel):
@@ -328,6 +366,7 @@ class PlanCard(BaseModel):
     mcq: MCQ
     story: str
     analogy: str
+    visual: Visual | None = None
 
 
 class StudentConcept(BaseModel):
@@ -337,6 +376,7 @@ class StudentConcept(BaseModel):
     status: Literal["shaky", "building", "solid"]
     missed: bool
     lost: bool
+    visual: Visual | None = None  # the picture from class, shown as clear as the topic is
 
 
 class LessonProgress(BaseModel):
@@ -385,6 +425,7 @@ class TopicRow(BaseModel):
     before: int
     after: int
     classes: list[ClassTopic]
+    visual: Visual | None = None
 
 
 class StudentRow(BaseModel):

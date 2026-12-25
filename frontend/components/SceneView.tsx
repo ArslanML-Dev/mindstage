@@ -1,28 +1,36 @@
+"use client";
+import { useMemo, useState } from "react";
 import Visual from "./Visual";
 import type { Scene } from "@/lib/api";
+import { inkOf, pictureOf, wordsOf } from "@/lib/visualFigure";
 
-export default function SceneView({ scene, index, total }: { scene: Scene; index: number; total: number }) {
+const LINKED = ["drawing", "flowchart", "cycle", "compare", "timeline"]; // pictures whose parts the story can name
+
+/** One idea: its picture, and the words that explain it. A word and its part share a colour, and touching either shows both. */
+export default function SceneView({ scene, big = false, children }: { scene: Scene; big?: boolean; children?: React.ReactNode }) {
+  return <Idea key={scene.title} scene={scene} big={big}>{children}</Idea>;
+}
+
+function Idea({ scene, big, children }: { scene: Scene; big: boolean; children?: React.ReactNode }) {
+  const [focus, setFocus] = useState(-1);
+  const { words, colours } = useMemo(() => {
+    const pic = pictureOf(scene.visual);
+    return { words: wordsOf(scene.story, LINKED.includes(scene.visual.type) ? pic.names : []), colours: pic.figure.parts.map((p) => p.colour) };
+  }, [scene]);
+  const flip = (part: number) => setFocus(focus === part ? -1 : part);
   return (
-    <article key={index} className="scene-in space-y-6">
-      <div className="flex gap-1.5" aria-hidden>
-        {Array.from({ length: total }, (_, i) => (
-          <span key={i} className={`h-1 flex-1 rounded-full transition-colors duration-500 ${i <= index ? "bg-spot" : "bg-line"}`} />
-        ))}
-      </div>
-      <div className="grid gap-8 lg:grid-cols-[1fr_1.3fr]">
-        <div>
-          <p className="eyebrow">Scene {index + 1} of {total}</p>
-          <h2 className="mt-2 font-display text-4xl leading-tight">{scene.title}</h2>
-          <p className="fade-up mt-5 text-lg leading-relaxed text-[#efe3cf]" style={{ "--i": 1 } as React.CSSProperties}>{scene.story}</p>
-          {scene.analogy && (
-            <p className="fade-up mt-5 border-l-2 border-spot pl-4 italic text-mist" style={{ "--i": 3 } as React.CSSProperties}>
-              Think of it like this: {scene.analogy}
-            </p>
-          )}
-        </div>
-        <div className="rounded-2xl border border-line bg-panel/60 p-5 shadow-[0_20px_60px_-30px_rgb(242_181_68/0.4)]">
-          <Visual v={scene.visual} />
-        </div>
+    <article className={`idea idea-${scene.visual.type} ${big ? "idea-big" : ""}`}>
+      <div className="idea-pic"><Visual v={scene.visual} focus={focus} onFocus={setFocus} /></div>
+      <div className="idea-words">
+        <h2 className="focus-in">{scene.title}</h2>
+        <p className="say rise" style={{ "--i": 2 } as React.CSSProperties}>
+          {words.map((w, i) => w.part === undefined ? w.text : (
+            <span key={i} role="button" tabIndex={0} aria-pressed={focus === w.part} className="word" style={{ "--c": inkOf(colours[w.part]) } as React.CSSProperties} onClick={() => flip(w.part!)}
+              onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); e.stopPropagation(); flip(w.part!); } }}>{w.text}</span>
+          ))}
+        </p>
+        {scene.analogy && <p className="like rise" style={{ "--i": 4 } as React.CSSProperties}>{scene.analogy}</p>}
+        {children}
       </div>
     </article>
   );

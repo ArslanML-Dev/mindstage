@@ -42,25 +42,21 @@ function JoinForm() {
   }
 
   return (
-    <form onSubmit={join} className={`scene-in mx-auto mt-10 max-w-md space-y-4 rounded-2xl border border-line bg-panel p-8 ${error ? "shake" : ""}`}>
-      <h1 className="font-display text-3xl">Join a class</h1>
-      <p className="text-sm text-mist">Enter the 6-character code on your teacher&apos;s screen.</p>
+    <form onSubmit={join} className="mx-auto max-w-md space-y-4 py-6 sm:py-12">
+      <h1>Join your class</h1>
+      <p className="lead">Type the code your teacher shows you.</p>
       <input value={code} onChange={(e) => setCode(e.target.value.toUpperCase().replace(/[^A-Z0-9]/g, ""))}
-        placeholder="CODE" maxLength={6} required autoFocus aria-label="Class code" autoComplete="off"
-        className="w-full rounded-lg border border-line bg-ink px-4 py-3 text-center font-mono text-3xl uppercase tracking-[0.4em] outline-none transition-colors focus:border-spot" />
+        placeholder="Class code" maxLength={6} required autoFocus aria-label="Class code" autoComplete="off" autoCapitalize="characters" spellCheck={false}
+        className={`field text-center ${code ? "!text-[2.1rem] font-semibold tracking-[.2em]" : "!text-[1.3rem]"} !min-h-[76px]`} />
       {account ? (
-        <p className="flex min-h-12 flex-wrap items-center justify-between gap-x-3 text-mist">
-          <span>Joining as <b className="text-paper">{account.name}</b></span>
-          <button type="button" onClick={() => signOut().catch((e: Error) => setError(e.message))} className="py-3 text-sm underline underline-offset-4 hover:text-paper">Not you? Sign out</button>
+        <p className="flex min-h-12 flex-wrap items-center justify-between gap-x-3 text-soft">
+          <span>Joining as <b className="text-ink">{account.name}</b></span>
+          <button type="button" onClick={() => signOut().catch((e: Error) => setError(e.message))} className="link min-h-11">Not you? Sign out</button>
         </p>
-      ) : <input value={name} onChange={(e) => setName(e.target.value)} placeholder="Your name" maxLength={40} required aria-label="Your name"
-        className="w-full rounded-lg border border-line bg-ink px-4 py-3 outline-none transition-colors focus:border-spot" />}
-      <button disabled={busy || code.length < 6}
-        className="press flex w-full items-center justify-center gap-2 rounded-full bg-spot py-3 font-semibold text-ink hover:bg-paper disabled:opacity-50">
-        {busy ? <><Spinner className="border-ink border-t-transparent" /> Joining…</> : "Join"}
-      </button>
-      {error && <p className="text-sm text-red-400" role="alert">{error}</p>}
-      <p className="text-xs text-mist">{account ? "Your answers are saved to your account." : <>No account needed. Use the same name on this device and your progress follows you, or <Link href="/signin" className="text-spot underline underline-offset-4">sign in</Link> to have it everywhere.</>}{" "}
+      ) : <input value={name} onChange={(e) => setName(e.target.value)} placeholder="Your name" maxLength={40} required aria-label="Your name" className="field" />}
+      <button disabled={busy || code.length < 6} className="btn w-full">{busy ? <><Spinner /> Joining</> : "Join"}</button>
+      {error && <p className="text-bad" role="alert">{error}</p>}
+      <p className="text-[15px] text-soft">{account ? "Your answers are saved to your account." : <>No account needed. Use the same name on this device and your progress follows you, or <Link href="/signin" className="link">sign in</Link> to have it everywhere.</>}{" "}
         Your teacher sees your name and answers.</p>
     </form>
   );

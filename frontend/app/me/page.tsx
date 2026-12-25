@@ -3,9 +3,9 @@ import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
 import CopyButton from "@/components/CopyButton";
 import GainBar, { GainLegend } from "@/components/GainBar";
-import LightRig from "@/components/LightRig";
 import MistakeCoach from "@/components/MistakeCoach";
 import QuizCard from "@/components/QuizCard";
+import TopicPicture from "@/components/TopicPicture";
 import { useAccount } from "@/lib/account";
 import { api, sendReview, type PlanCard, type Progress } from "@/lib/api";
 import { shuffledOrder } from "@/lib/revise";
@@ -57,67 +57,51 @@ export default function MyProgress() {
     return <Welcome onCode={(name, key) => { adoptKey(name, key); setWho({ name, key }); load(key); }} />;
   }
   if (error) {
-    return (
-      <div className="mt-20 text-center">
-        <p role="alert">{error}</p>
-        <button onClick={() => who && load(who.key)} className="press mt-5 rounded-full bg-spot px-6 py-3 font-semibold text-ink">Try again</button>
-      </div>
-    );
+    return <div className="mt-20 text-center"><p role="alert">{error}</p><button onClick={() => who && load(who.key)} className="btn mt-5">Try again</button></div>;
   }
-  if (!data) return <div className="mx-auto max-w-3xl space-y-4 py-6" aria-label="Loading your progress"><div className="shimmer h-40" /><div className="shimmer h-56" /></div>;
+  if (!data) return <div className="grid gap-8 py-10 md:grid-cols-2" role="status" aria-label="Loading your progress"><div className="shimmer h-56" /><div className="shimmer h-56" /></div>;
 
   const count = (r: PlanCard["reason"]) => data.due.filter((c) => c.reason === r).length;
-  const why = [count("missed") && `${count("missed")} you got wrong`, count("lost") && `${count("lost")} from a scene you were lost on`,
+  const why = [count("missed") && `${count("missed")} you got wrong`, count("lost") && `${count("lost")} from a part you were lost on`,
     count("due") && `${count("due")} due for a refresh`].filter(Boolean).join(", ");
   const n = data.due.length;
 
+  const next = data.due[0], weakest = data.concepts[0];
+
   return (
-    <div className="mx-auto max-w-3xl space-y-14 py-6">
+    <div className="space-y-16 pb-8 pt-2">
       {sample && <SampleNote />}
-      <section className="scene-in">
-        <p className="eyebrow">{sample ? "Sample progress" : `${data.name || who?.name}'s progress`}</p>
-        {n > 0 ? (
-          <>
-            <h1 className="mt-4 text-5xl leading-[1.02] sm:text-6xl">Today, <em className="gilded pr-2">{plural(n, "question")}.</em></h1>
-            <p className="mt-4 max-w-xl text-lg text-mist">
-              {why[0].toUpperCase() + why.slice(1)}. {data.due_total > n && `${data.due_total - n} more can wait for the next round.`}
-            </p>
-            <button onClick={() => setSession(data.due)}
-              className="press mt-7 rounded-full bg-spot px-8 py-3.5 text-lg font-semibold text-ink hover:bg-paper">Start revising</button>
-          </>
-        ) : (
-          <>
-            <h1 className="mt-4 text-5xl leading-[1.02] sm:text-6xl">{data.concepts.length ? "You're done for today." : "Nothing here yet."}</h1>
-            <p className="mt-4 max-w-xl text-lg text-mist">
-              {data.next_due ? `Your next question comes back ${dayText(data.next_due)}. The gap is what makes it stick.`
-                : "Answer the checkpoints in your next class. Whatever you miss turns into a short plan on this page."}
-            </p>
-            {!data.concepts.length && <Link href="/join" className="press mt-7 inline-block rounded-full bg-spot px-8 py-3.5 text-lg font-semibold text-ink hover:bg-paper">Join a class</Link>}
-          </>
-        )}
+      <section className="grid items-center gap-6 md:grid-cols-[1fr_minmax(0,420px)] md:gap-20">
+        <div>
+          {n > 0 ? (
+            <>
+              <h1>{plural(n, "question")} today</h1>
+              <p className="lead mb-7 mt-5 max-w-[32em]">{why[0].toUpperCase() + why.slice(1)}. {data.due_total > n && `${data.due_total - n} more can wait for the next round.`}</p>
+              <button onClick={() => setSession(data.due)} className="btn">Start</button>
+            </>
+          ) : (
+            <>
+              <h1>{data.concepts.length ? "Done for today" : "Nothing here yet"}</h1>
+              <p className="lead mb-7 mt-5 max-w-[32em]">
+                {data.next_due ? `Your next question comes back ${dayText(data.next_due)}. The gap is what makes it stick.`
+                  : "Answer the questions in your next class. Whatever you miss turns into a short plan on this page."}
+              </p>
+              {!data.concepts.length && <Link href="/join" className="btn">Join a class</Link>}
+            </>
+          )}
+        </div>
+        <TopicPicture name={next?.concept ?? weakest?.concept ?? "progress"} visual={next?.visual ?? weakest?.visual} clarity={next ? 0.2 : weakest ? CLARITY[weakest.status] : 0.1} count={4200} className="max-md:order-first max-md:mx-auto max-md:max-w-[300px]" />
       </section>
 
-      {data.concepts.length > 0 && (
-        <section>
-          <h2 className="text-3xl">Your stage</h2>
-          <p className="mt-2 max-w-xl text-mist">Every topic is a light. It comes up when you answer from memory, days apart, and goes dark when you miss.</p>
-          <LightRig concepts={data.concepts} />
-        </section>
-      )}
+      {data.concepts.length > 0 && <Topics concepts={data.concepts} />}
 
       {data.lessons.length > 0 && (
-        <section>
-          <div className="flex flex-wrap items-end justify-between gap-3">
-            <h2 className="text-3xl">How far you&apos;ve come</h2>
-            <GainLegend />
-          </div>
-          <ul className="mt-6 space-y-6">
+        <section className="grid gap-8 md:grid-cols-[1fr_1.6fr] md:gap-20">
+          <div><h2 className="mb-4">How far you&apos;ve come</h2><GainLegend /></div>
+          <ul className="space-y-7">
             {data.lessons.map((l, i) => (
               <li key={i}>
-                <p className="mb-2 flex justify-between gap-3">
-                  <span>{l.topic}</span>
-                  <span className="shrink-0 text-sm text-mist">{shortDate(l.taught_at)}</span>
-                </p>
+                <p className="mb-2 flex justify-between gap-3"><b className="font-semibold">{l.topic}</b><span className="shrink-0 text-soft">{shortDate(l.taught_at)}</span></p>
                 <GainBar before={l.first_right} after={l.now_right} total={l.questions} />
               </li>
             ))}
@@ -125,9 +109,33 @@ export default function MyProgress() {
         </section>
       )}
 
-      {who?.key === ACCOUNT && <p className="border-t border-line pt-6 text-sm text-mist">Saved to your account. <Link href="/account" className="text-spot underline underline-offset-4">Password, devices and your data</Link></p>}
+      {who?.key === ACCOUNT && <p className="border-t border-line pt-6 text-soft">Saved to your account. <Link href="/account" className="link">Password, devices and your data</Link></p>}
       {who?.key && who.key !== ACCOUNT && <YourData who={who} onForgotten={() => { dropKey(who.name); setData(null); setWho({ name: who.name, key: "" }); }} />}
     </div>
+  );
+}
+
+const CLARITY = { shaky: 0.22, building: 0.52, solid: 1 } as const;
+const FIRST = 10;
+
+/** Every topic as its picture from class. It sharpens as the topic sticks, so the page shows what they know. */
+function Topics({ concepts }: { concepts: Progress["concepts"] }) {
+  const [all, setAll] = useState(false);
+  const note = (c: Progress["concepts"][number]) => (c.status === "solid" ? "You know this" : c.status === "building" ? "Getting clearer" : c.lost && !c.missed ? "You were lost here" : "Work on this");
+  return (
+    <section>
+      <h2>What&apos;s clear, and what isn&apos;t yet</h2>
+      <ul className="mt-6 grid grid-cols-2 gap-x-5 gap-y-8 sm:grid-cols-3 lg:grid-cols-5 lg:gap-x-9">
+        {(all ? concepts : concepts.slice(0, FIRST)).map((c, i) => (
+          <li key={i}>
+            <TopicPicture name={c.concept} visual={c.visual} clarity={CLARITY[c.status]} count={1500} label={`${c.concept}: ${note(c)}`} />
+            <b className="mt-2 block font-semibold leading-tight">{c.concept}</b>
+            <span className="text-[15px] text-soft">{note(c)}</span>
+          </li>
+        ))}
+      </ul>
+      {concepts.length > FIRST && <button onClick={() => setAll(!all)} className="link mt-5 min-h-11">{all ? "Show fewer" : `Show all ${concepts.length} topics`}</button>}
+    </section>
   );
 }
 
@@ -141,13 +149,13 @@ function dayText(iso: string): string {
 
 function SampleNote() {
   return (
-    <p className="rounded-xl border border-line bg-panel px-4 py-3 text-sm text-mist">
-      This is a sample with a made-up student. <Link href="/join" className="text-spot underline underline-offset-4">Join a class</Link> to get your own.
+    <p className="text-soft">
+      This is a sample with a made-up student. <Link href="/join" className="link">Join a class</Link> to get your own.
     </p>
   );
 }
 
-/** Runs through today's cards. A missed card shows the scene it came from and returns two cards later. */
+/** Runs through today's cards. A missed card shows the lesson it came from and returns two cards later. */
 function Session({ cards, who, onDone }: { cards: PlanCard[]; who: { name: string; key: string } | null; onDone: () => void }) {
   const [queue, setQueue] = useState(cards);
   const [order, setOrder] = useState(() => shuffledOrder(4));
@@ -190,48 +198,38 @@ function Session({ cards, who, onDone }: { cards: PlanCard[]; who: { name: strin
   }
 
   if (!card) {
+    const last = cards.find((c) => c.concept === missed[0]) ?? cards[0];
     return (
-      <div className="scene-in mx-auto mt-16 max-w-xl text-center">
-        <h1 className="gilded text-5xl sm:text-6xl">Take a bow.</h1>
-        <p className="mt-5 text-lg text-mist">
-          {missed.length ? `You got every card right in the end. ${missed.join(", ")} took more than one try, so expect to see ${missed.length > 1 ? "them" : "it"} again soon.`
+      <div className="grid justify-items-center gap-4 pb-10 pt-2 text-center">
+        <TopicPicture name={last.concept} visual={last.visual} start={0.2} clarity={1} count={4200} className="max-w-[min(400px,80vw)]" />
+        <h1 className="!text-[clamp(2rem,3.4vw,3rem)]">Clearer than when you started</h1>
+        <p className="lead max-w-xl">
+          {missed.length ? `You got every question right in the end. ${missed.join(", ")} took more than one try, so expect to see ${missed.length > 1 ? "them" : "it"} again soon.`
             : `All ${cards.length} right the first time.`}
         </p>
-        <button onClick={onDone} autoFocus className="press mt-8 rounded-full bg-spot px-7 py-3 font-semibold text-ink hover:bg-paper">See my progress</button>
+        <button onClick={onDone} autoFocus className="btn mt-2">See my progress</button>
       </div>
     );
   }
   const right = picked === card.mcq.answer_index;
   return (
-    <div className="mx-auto max-w-2xl space-y-5 py-4">
-      <div className="flex items-center justify-between gap-4 text-sm text-mist">
+    <div className="pb-8">
+      <div className="flex items-center justify-between gap-4 text-soft">
         <p aria-live="polite">{left} left</p>
-        <button onClick={onDone} className="press min-h-11 px-2 hover:text-paper">Stop for now</button>
+        <button onClick={onDone} className="link min-h-11">Stop for now</button>
       </div>
-      <div className="h-1.5 overflow-hidden rounded-full bg-line" aria-hidden>
-        <div className="h-full bg-spot transition-[width] duration-500" style={{ width: `${((cards.length - left) / cards.length) * 100}%` }} />
+      <div className="grid items-center gap-6 md:grid-cols-2 md:gap-20">
+        <TopicPicture key={step} name={card.concept} visual={card.visual} start={0.2} clarity={picked === null ? 0.35 : right ? 1 : 0.35} count={4200} className="max-md:mx-auto max-md:max-w-[min(240px,60vw)]" />
+        <QuizCard key={`q${step}`} topic={card.concept} q={card.mcq} order={order} picked={picked} onPick={pick}>
+          <p><b className="block text-[1.2rem]">{right ? "That's right" : "Not this time"}</b>{card.mcq.why}</p>
+          {!right && <div className="rounded-[20px] bg-raise p-5"><p>{card.story}</p>{card.analogy && <p className="mt-2 text-soft">{card.analogy}</p>}</div>}
+          {!right && who && <MistakeCoach card={card} choice={picked!} />}
+          {saveError ? (
+            <p className="text-warn" role="alert">This answer wasn&apos;t saved. {saveError}{" "}<button onClick={() => save(card, picked!)} className="underline underline-offset-4">Save it again</button></p>
+          ) : right && back !== null && back > 0 && <p className="text-soft">It comes back in {plural(back, "day")}.</p>}
+          <button onClick={next} autoFocus className="btn">{queue.length === 1 && right ? "Finish" : "Next question"}</button>
+        </QuizCard>
       </div>
-      <QuizCard key={step} eyebrow={card.concept} q={card.mcq} order={order} picked={picked} onPick={pick}>
-        <p className={right ? "text-good" : ""}>{right ? "Right. " : "Not this time. "}{card.mcq.why}</p>
-        {!right && (
-          <div className="rounded-xl bg-ink/60 p-4 text-[15px] leading-relaxed">
-            <p>{card.story}</p>
-            {card.analogy && <p className="mt-2 italic text-mist">{card.analogy}</p>}
-          </div>
-        )}
-        {!right && who && <MistakeCoach card={card} choice={picked!} />}
-        {saveError ? (
-          <p className="text-sm text-warn" role="alert">
-            This answer wasn&apos;t saved. {saveError}{" "}
-            <button onClick={() => save(card, picked!)} className="underline underline-offset-4">Save it again</button>
-          </p>
-        ) : right && back !== null && back > 0 && (
-          <p className="text-sm text-mist">Back in {plural(back, "day")}.</p>
-        )}
-        <button onClick={next} autoFocus className="press rounded-full bg-spot px-6 py-3 font-semibold text-ink hover:bg-paper">
-          {queue.length === 1 && right ? "Finish" : "Next question"}
-        </button>
-      </QuizCard>
     </div>
   );
 }
@@ -257,28 +255,25 @@ function Welcome({ onCode }: { onCode: (name: string, key: string) => void }) {
   }
 
   return (
-    <div className="scene-in mx-auto max-w-xl py-10">
-      <h1 className="text-5xl leading-[1.02] sm:text-6xl">Turn what you missed into <em className="gilded pr-2">what you know.</em></h1>
-      <p className="mt-5 text-lg text-mist">
-        Join a class and answer the checkpoints. The questions you miss come back here as a short plan, and return until they stick.
-      </p>
-      <div className="mt-8 flex flex-wrap gap-3">
-        <Link href="/join" className="press rounded-full bg-spot px-7 py-3.5 text-lg font-semibold text-ink hover:bg-paper">Join a class</Link>
-        <Link href="/signin?next=/me" className="press rounded-full border border-line px-6 py-3.5 font-semibold hover:border-spot">Sign in</Link>
-        <a href="/me?sample" className="press rounded-full border border-line px-6 py-3.5 font-semibold hover:border-spot">See a sample</a>
-      </div>
-      <form onSubmit={submit} className="mt-14 border-t border-line pt-6">
-        <label htmlFor="progress-code" className="font-semibold">Have a progress code?</label>
-        <p className="mt-1 text-sm text-mist">It&apos;s on My progress on your other device, if you use MindStage without an account.</p>
-        <div className="mt-3 flex flex-col gap-3 sm:flex-row">
-          <input id="progress-code" value={showCode(code)} onChange={(e) => setCode(cleanCode(e.target.value))} autoComplete="off" spellCheck={false}
-            placeholder="ABCDE-FGHJK-LMNPQ-RSTUV"
-            className="min-w-0 flex-1 rounded-lg border border-line bg-ink px-4 py-3 font-mono outline-none focus:border-spot" />
-          <button disabled={busy || code.length < 20} className="press rounded-full border border-spot px-6 py-3 font-semibold text-spot hover:bg-spot hover:text-ink disabled:opacity-50">
-            {busy ? "Opening…" : "Open it"}
-          </button>
+    <div className="grid gap-10 py-8 md:grid-cols-[1fr_minmax(0,420px)] md:gap-20">
+      <div>
+        <h1>What you missed becomes what you know</h1>
+        <p className="lead mt-5 max-w-[34em]">Join a class and answer its questions. The ones you miss come back here a few at a time, until they stick.</p>
+        <div className="mt-8 flex flex-wrap gap-3">
+          <Link href="/join" className="btn">Join a class</Link>
+          <Link href="/signin?next=/me" className="btn-2">Sign in</Link>
+          <a href="/me?sample" className="btn-2">See a sample</a>
         </div>
-        {error && <p className="mt-3 text-sm text-red-400" role="alert">{error}</p>}
+      </div>
+      <TopicPicture name="osmosis" clarity={0.5} count={4200} className="max-md:hidden" />
+      <form onSubmit={submit} className="max-w-xl border-t border-line pt-6">
+        <label htmlFor="progress-code" className="text-lg font-semibold">Have a progress code?</label>
+        <p className="mt-1 text-soft">It&apos;s on the Progress page of your other device, if you use MindStage without an account.</p>
+        <div className="mt-4 flex flex-col gap-2 sm:flex-row">
+          <input id="progress-code" value={showCode(code)} onChange={(e) => setCode(cleanCode(e.target.value))} autoComplete="off" spellCheck={false} placeholder="ABCDE-FGHJK-LMNPQ-RSTUV" className="field min-w-0 flex-1 tabular-nums" />
+          <button disabled={busy || code.length < 20} className="btn-2">{busy ? "Opening" : "Open it"}</button>
+        </div>
+        {error && <p className="mt-3 text-sm text-bad" role="alert">{error}</p>}
       </form>
     </div>
   );
@@ -300,33 +295,33 @@ function YourData({ who, onForgotten }: { who: { name: string; key: string }; on
   }
 
   return (
-    <section className="border-t border-line pt-6 text-sm text-mist">
-      <h2 className="text-xl text-paper">Your data</h2>
+    <section className="border-t border-line pt-6 text-soft">
+      <h2 className="!text-xl text-ink">Your data</h2>
       <p className="mt-2 max-w-xl">
         You&apos;re not signed in, so this browser holds a private code that opens your progress. Your teachers see your name, your
         answers and which topics you revised in their own classes, never the code.
       </p>
       <p className="mt-2 max-w-xl">
-        <Link href="/signin?new&next=/me" className="text-spot underline underline-offset-4">Create an account</Link> to keep your progress if this phone is lost or its browser is cleared.
+        <Link href="/signin?new&next=/me" className="link">Create an account</Link> to keep your progress if this phone is lost or its browser is cleared.
       </p>
       <div className="mt-4 flex flex-wrap items-center gap-3">
         {show ? (
-          <><code className="rounded-lg bg-panel px-3 py-2 font-mono text-paper">{showCode(who.key)}</code><CopyButton text={showCode(who.key)} label="Copy code" /></>
+          <><code className="rounded-lg bg-raise px-3 py-2 tabular-nums text-ink">{showCode(who.key)}</code><CopyButton text={showCode(who.key)} label="Copy code" /></>
         ) : (
-          <button onClick={() => setShow(true)} className="press rounded-full border border-line px-4 py-2.5 text-paper hover:border-spot">Use on another device</button>
+          <button onClick={() => setShow(true)} className="btn-2 btn-small text-ink">Use on another device</button>
         )}
-        {!sure && <button onClick={() => setSure(true)} className="press px-2 py-2.5 underline underline-offset-4 hover:text-paper">Delete my progress</button>}
+        {!sure && <button onClick={() => setSure(true)} className="min-h-11 px-2 underline underline-offset-4 hover:text-ink">Delete my progress</button>}
       </div>
       {show && <p className="mt-2">Anyone with this code can open your progress, so don&apos;t post it.</p>}
       {sure && (
-        <div className="mt-4 rounded-xl border border-line bg-panel p-4">
-          <p className="text-paper">Delete your progress for good?</p>
+        <div className="mt-4 rounded-[20px] bg-raise p-5">
+          <p className="text-ink">Delete your progress for good?</p>
           <p className="mt-1">Your revision history goes, and your name comes off your class answers. This can&apos;t be undone.</p>
           <div className="mt-3 flex flex-wrap gap-3">
-            <button onClick={forget} className="press rounded-full bg-red-400 px-5 py-2.5 font-semibold text-ink">Delete it</button>
-            <button onClick={() => setSure(false)} className="press rounded-full border border-line px-5 py-2.5 text-paper">Keep it</button>
+            <button onClick={forget} className="btn-2 btn-small !border-bad text-bad">Delete it</button>
+            <button onClick={() => setSure(false)} className="btn-2 btn-small text-ink">Keep it</button>
           </div>
-          {error && <p className="mt-3 text-red-400" role="alert">{error}</p>}
+          {error && <p className="mt-3 text-bad" role="alert">{error}</p>}
         </div>
       )}
     </section>

@@ -11,7 +11,7 @@ from app.schemas import Lesson, is_safe_formula
 def test_demo_lesson_is_valid():
     lesson = Lesson.model_validate(DEMO_LESSON)
     assert len(lesson.scenes) == 6
-    assert {s.visual.type for s in lesson.scenes} == {"flowchart", "keyfacts", "slider", "chart", "cycle", "compare"}
+    assert {s.visual.type for s in lesson.scenes} == {"drawing", "keyfacts", "slider", "chart", "cycle", "compare"}
 
 
 def test_parse_lesson_accepts_code_fenced_json():
@@ -43,9 +43,11 @@ def test_chart_needs_matching_labels_and_values():
 
 def test_flowchart_drops_edges_to_unknown_nodes():
     data = copy.deepcopy(DEMO_LESSON)
-    data["scenes"][0]["visual"]["edges"].append({"from": "sun", "to": "ghost"})
+    data["scenes"][0]["visual"] = {
+        "type": "flowchart", "nodes": [{"id": "sun", "label": "Sunlight"}, {"id": "leaf", "label": "Leaf"}],
+        "edges": [{"from": "sun", "to": "leaf"}, {"from": "sun", "to": "ghost"}]}
     lesson = Lesson.model_validate(data)
-    assert all(e.target != "ghost" for e in lesson.scenes[0].visual.edges)
+    assert [e.target for e in lesson.scenes[0].visual.edges] == ["leaf"]
 
 
 def test_chunks_overlap():
@@ -99,3 +101,18 @@ def test_new_theory_visuals_validate():
     with pytest.raises(ValidationError):
         Scene.model_validate({"title": "t", "story": "s", "mcqs": [mcq],
                               "visual": {"type": "cycle", "steps": [{"label": "only one"}]}})
+
+
+def test_drawing_keeps_points_on_the_sheet_and_needs_real_shapes():
+    def lesson_with(shape):
+        lesson = copy.deepcopy(DEMO_LESSON)
+        lesson["scenes"][0]["visual"] = {"type": "drawing", "parts": [
+            {"name": "Leaf", "colour": "green", "shapes": [shape]},
+            {"name": "Water", "colour": "blue", "shapes": [{"kind": "dots", "points": [[10, 10]]}]}]}
+        return lesson
+    ok = Lesson.model_validate(lesson_with({"kind": "area", "points": [[-4, 5], [50, 108], [90, 20]]}))
+    assert ok.scenes[0].visual.parts[0].shapes[0].points == [[0, 5], [50, 100], [90, 20]]
+    for bad in ({"kind": "area", "points": [[1, 1], [2, 2]]}, {"kind": "star", "points": [[1, 1]]},
+                {"kind": "circle", "points": [[1]]}, {"kind": "line", "points": [[1, 1], [float("nan"), 2]]}):
+        with pytest.raises(ValidationError):
+            Lesson.model_validate(lesson_with(bad))

@@ -3,6 +3,8 @@ import Link from "next/link";
 import { use, useEffect, useMemo, useState } from "react";
 import { BOX_DAYS, cardsOf, dueCards, grade, loadDeck, nextDueText, saveDeck, shuffledOrder, type Card, type Deck } from "@/lib/revise";
 import QuizCard from "@/components/QuizCard";
+import TopicPicture from "@/components/TopicPicture";
+import { Spinner } from "@/components/GenerateProgress";
 import { api, sendReview, type MCQ } from "@/lib/api";
 import { useAccount } from "@/lib/account";
 import { currentName, existingKey } from "@/lib/student";
@@ -53,8 +55,8 @@ export default function Revise({ params }: { params: Promise<{ code: string }> }
     }
   }
 
-  if (error) return <p className="mt-20 text-center text-mist">{error} <Link href={`/class/${code}`} className="text-spot underline">Back to class</Link></p>;
-  if (!lesson || !queue) return <p className="mt-20 text-center text-mist">Loading your revision deck…</p>;
+  if (error) return <p className="mt-20 text-center text-soft">{error} <Link href={`/class/${code}`} className="link">Back to class</Link></p>;
+  if (!lesson || !queue) return <div className="grid gap-10 py-10 md:grid-cols-2" role="status" aria-label="Opening your questions"><div className="shimmer aspect-square" /><div className="shimmer h-72 self-center" /></div>;
 
   const mastered = cards.filter((c) => (deck[c.id]?.box ?? 0) >= 3).length;
   const card = queue[0];
@@ -87,73 +89,56 @@ export default function Revise({ params }: { params: Promise<{ code: string }> }
     setDone(done + 1);
   }
 
+  const sc = card && !card.mcq ? lesson.scenes[card.scene] : null;
+  const q = card && mcqOf(card);
+  const right = !!q && picked === q.answer_index;
+  const known = cards.length ? mastered / cards.length : 0;
+
   return (
-    <div className="mx-auto max-w-2xl space-y-6">
-      <div className="flex flex-wrap items-center justify-between gap-3 text-sm text-mist">
-        <p>🧠 Revise · {lesson.topic}</p>
-        <Link href={`/class/${code}`} className="hover:text-paper">← Back to class</Link>
+    <div className="pb-8">
+      <div className="flex flex-wrap items-center justify-between gap-x-5 text-soft">
+        <p>Revising {lesson.topic}. You know <b className="text-ink tabular-nums">{mastered} of {cards.length}</b></p>
+        <Link href={`/class/${code}`} className="link inline-block py-2.5">Back to the class</Link>
       </div>
 
-      <div className="rounded-2xl border border-line bg-panel/60 p-4">
-        <div className="flex justify-between text-sm">
-          <span>Mastered <b className="text-paper">{mastered}</b> of {cards.length}</span>
-          <span className="text-mist">{done} answered this session</span>
-        </div>
-        <div className="mt-2 flex gap-1" aria-hidden>
-          {cards.map((c) => (
-            <span key={c.id} className={`h-1.5 flex-1 rounded-full ${(deck[c.id]?.box ?? 0) >= 3 ? "bg-good" : deck[c.id] ? "bg-spot" : "bg-line"}`} />
-          ))}
-        </div>
-      </div>
-
-      {card ? (() => {
-        const sc = card.mcq ? null : lesson.scenes[card.scene];
-        const q = mcqOf(card);
-        return (
-          <QuizCard key={`${card.id}-${done}`} eyebrow={sc ? `Scene ${card.scene + 1} · ${sc.title}` : "✦ AI challenge round"}
-            q={q} order={order} picked={picked} onPick={choose}>
-            <p className={picked === q.answer_index ? "text-good" : "text-mist"}>
-              {picked === q.answer_index
-                ? `Right. This card comes back in ${BOX_DAYS[deck[card.id].box]} day${BOX_DAYS[deck[card.id].box] === 1 ? "" : "s"}.`
-                : "Not this time. You'll see it again in a moment."}{" "}{q.why}
-            </p>
-            {picked !== q.answer_index && sc?.analogy && (
-              <p className="border-l-2 border-spot pl-3 text-sm italic text-mist">Hint from the lesson: {sc.analogy}</p>
-            )}
-            <button onClick={nextCard} autoFocus className="press rounded-full bg-spot px-5 py-2 font-semibold text-ink hover:bg-paper">
-              Next card →
-            </button>
+      {card && q ? (
+        <div className="mt-4 grid items-center gap-6 md:grid-cols-2 md:gap-20">
+          <TopicPicture key={done} name={sc?.title ?? lesson.topic} visual={sc?.visual} start={0.2} clarity={right ? 1 : 0.35} count={4200} className="max-md:mx-auto max-md:max-w-[min(240px,60vw)]" />
+          <QuizCard key={`${card.id}-${done}`} topic={sc ? sc.title : "A harder question"} q={q} order={order} picked={picked} onPick={choose}>
+            <p><b className="block text-[1.2rem]">{right ? "That's right" : "Not this time"}</b>{q.why}</p>
+            {!right && sc?.analogy && <p className="text-soft">{sc.analogy}</p>}
+            <p className="text-soft">{right ? `It comes back in ${BOX_DAYS[deck[card.id].box]} day${BOX_DAYS[deck[card.id].box] === 1 ? "" : "s"}.` : "You'll see it again in a moment."}</p>
+            <button onClick={nextCard} autoFocus className="btn">Next question</button>
           </QuizCard>
-        );
-      })() : (
-        <section className="scene-in rounded-2xl border border-line bg-panel p-8 text-center">
-          <p className="font-display text-3xl">All caught up 🎉</p>
-          <p className="mt-2 text-mist">
-            {nextDueText(deck, cards) ? `Your next cards are due ${nextDueText(deck, cards)}.` : "Every card is done for now."}
-            {" "}Coming back after a gap is what makes it stick.
-          </p>
-          <div className="mt-5 flex justify-center gap-3">
-            <Link href={`/class/${code}/story`} className="press rounded-full border border-line px-4 py-2 hover:border-spot">▶ Replay the story</Link>
-            <button onClick={() => { setQueue([...cards]); setDone(0); }} className="press rounded-full border border-line px-4 py-2 hover:border-spot">
-              Practise all again
-            </button>
+        </div>
+      ) : (
+        <div className="mt-4 grid items-center gap-6 md:grid-cols-2 md:gap-20">
+          <TopicPicture name={lesson.scenes[0].title} visual={lesson.scenes[0].visual} start={0.2} clarity={Math.max(0.6, known)} count={4200} className="max-md:mx-auto max-md:max-w-[300px]" />
+          <div>
+            <h1>All done for now</h1>
+            <p className="lead mt-4">
+              {nextDueText(deck, cards) ? `Your next questions come back ${nextDueText(deck, cards)}.` : "Every question is answered."}
+              {" "}Coming back after a gap is what makes it stick.
+            </p>
+            <div className="mt-7 flex flex-wrap gap-3">
+              <button onClick={() => { setQueue([...cards]); setDone(0); }} className="btn">Go through them all again</button>
+              <Link href={`/class/${code}/story`} className="btn-2">Hear it as a story</Link>
+            </div>
           </div>
-        </section>
-      )}
-      {!extra.length && (
-        <div className="flex flex-wrap items-center gap-3 rounded-2xl border border-dashed border-line p-4">
-          <button onClick={startChallenge} disabled={loadingChallenge}
-            className="press rounded-full border border-spot px-4 py-2 text-sm text-spot hover:bg-spot hover:text-ink disabled:opacity-50">
-            {loadingChallenge ? "Writing new questions…" : "✦ Challenge round"}
-          </button>
-          <p className="text-sm text-mist">Four new, harder questions written by Gemini from your teacher&apos;s notes.</p>
-          {challengeMsg && <p className="w-full text-sm text-warn" role="status">{challengeMsg}</p>}
         </div>
       )}
-      {unsaved && <p className="text-sm text-warn" role="status">Some answers couldn&apos;t reach the server, so they won&apos;t show in My progress.</p>}
-      <p className="text-xs text-mist">
-        If you joined this class, your teacher can see which topics you revised. All your lessons are in <Link href="/me" className="text-spot underline underline-offset-4">My progress</Link>.
-      </p>
+
+      <div className="mt-14 space-y-3 border-t border-line pt-6 text-soft">
+        {!extra.length && (
+          <div className="flex flex-wrap items-center gap-x-5 gap-y-3">
+            <button onClick={startChallenge} disabled={loadingChallenge} className="btn-2 text-ink">{loadingChallenge ? <><Spinner /> Writing new questions</> : "Give me harder questions"}</button>
+            <p>Four new ones, written from your teacher&apos;s notes.</p>
+            {challengeMsg && <p className="w-full text-warn" role="status">{challengeMsg}</p>}
+          </div>
+        )}
+        {unsaved && <p className="text-warn" role="status">Some answers couldn&apos;t reach the server, so they won&apos;t show in your progress.</p>}
+        <p>If you joined this class, your teacher can see which topics you revised. <Link href="/me" className="link">See all your progress</Link></p>
+      </div>
     </div>
   );
 }

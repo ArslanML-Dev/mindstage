@@ -1,0 +1,41 @@
+import { useRouter } from "next/navigation";
+import { useState } from "react";
+import { api, type LessonOut } from "./api";
+import { rememberClass } from "./classes";
+
+export type LessonFrom = { topic: string; notes?: string; file?: File | null; website?: string };
+
+/** Makes a class, has its lesson written from a topic or notes, then opens it on the board. */
+export function useMakeLesson() {
+  const router = useRouter();
+  const [making, setMaking] = useState(""); // the name of the lesson being made
+  const [error, setError] = useState("");
+
+  async function make({ topic, notes = "", file = null, website = "" }: LessonFrom) {
+    const name = topic.trim() || file?.name.replace(/\.[^.]+$/, "") || "Today's class";
+    if (topic.trim().length < 3 && notes.trim().length < 40 && !file) {
+      setError("Type a topic, or add your own notes.");
+      return;
+    }
+    setMaking(name);
+    setError("");
+    try {
+      const room = await api<{ code: string; teacher_token: string }>("/api/classrooms", {
+        method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ title: name.slice(0, 120), website }), retries: 2,
+      });
+      rememberClass(room.code, name, room.teacher_token);
+      const form = new FormData();
+      form.append("topic", topic.trim().slice(0, 120));
+      form.append("notes", notes);
+      if (file) form.append("file", file);
+      await api<LessonOut>(`/api/classrooms/${room.code}/lesson`, {
+        method: "POST", headers: { "x-teacher-token": room.teacher_token }, body: form, timeoutMs: 180_000,
+      });
+      router.push(`/board/${room.code}`);
+    } catch (e) {
+      setError((e as Error).message);
+      setMaking("");
+    }
+  }
+  return { making, error, make };
+}

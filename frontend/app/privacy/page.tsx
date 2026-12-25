@@ -27,15 +27,15 @@ const PARTS: [string, string[]][] = [
 export default function Privacy() {
   return (
     <div className="mx-auto max-w-2xl py-4 sm:py-10">
-      <h1 className="text-4xl sm:text-6xl">What we keep</h1>
-      <p className="mt-4 text-lg text-mist">MindStage stores what a class needs to work, and nothing to sell or advertise with.</p>
+      <h1>What we keep</h1>
+      <p className="lead mt-4">MindStage stores what a class needs to work, and nothing to sell or advertise with.</p>
       {PARTS.map(([title, points]) => (
         <section key={title} className="mt-10 border-t border-line pt-6">
-          <h2 className="text-2xl">{title}</h2>
-          <ul className="mt-3 space-y-3 text-mist">{points.map((p) => <li key={p}>{p}</li>)}</ul>
+          <h2>{title}</h2>
+          <ul className="mt-3 space-y-3 text-soft">{points.map((p) => <li key={p}>{p}</li>)}</ul>
         </section>
       ))}
-      <p className="mt-10"><Link href="/account" className="text-spot underline underline-offset-4">Your account</Link></p>
+      <p className="mt-10"><Link href="/account" className="link">Your account</Link></p>
     </div>
   );
 }

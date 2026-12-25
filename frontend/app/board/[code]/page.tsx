@@ -3,7 +3,8 @@ import Link from "next/link";
 import { use, useCallback, useEffect, useRef, useState } from "react";
 import { Spinner } from "@/components/GenerateProgress";
 import QRCode from "@/components/QRCode";
-import Visual from "@/components/Visual";
+import Icon, { type IconName } from "@/components/Icon";
+import SceneView from "@/components/SceneView";
 import { useAccount } from "@/lib/account";
 import { api, type AskOut } from "@/lib/api";
 import { classKey } from "@/lib/classes";
@@ -18,9 +19,9 @@ type Recognition = {
 type RecognitionCtor = new () => Recognition;
 
 /**
- * Smartboard presenter: one scene at a time, big enough for the back row. Keyboard (or a clicker) moves the
- * scenes, the board narrates, notes build up on the side like chalk, and the room can ask the board a doubt
- * out loud. If any students did join online, they follow the same scene.
+ * The classroom board: one idea at a time, big enough for the back row. Keyboard (or a clicker) moves on, the
+ * board can read aloud, notes build up as the lesson goes, and the room can ask it a doubt out loud. If any
+ * students did join online, they follow the same idea.
  */
 export default function Board({ params }: { params: Promise<{ code: string }> }) {
   const { code } = use(params);
@@ -28,9 +29,9 @@ export default function Board({ params }: { params: Promise<{ code: string }> })
   const [scene, setScene] = useState(0);
   const account = useAccount();
   const [token, setToken] = useState<string | null>(null);
-  const [showNotes, setShowNotes] = useState(true);
+  const [showNotes, setShowNotes] = useState(false);
   const [showQR, setShowQR] = useState(false);
-  const [spot, setSpot] = useState(false);
+  const [pointing, setPointing] = useState(false);
   const [speaking, setSpeaking] = useState(false);
   const [askOpen, setAskOpen] = useState(false);
   const [question, setQuestion] = useState("");
@@ -40,7 +41,7 @@ export default function Board({ params }: { params: Promise<{ code: string }> })
   const [askError, setAskError] = useState("");
   const [origin, setOrigin] = useState("");
   const stage = useRef<HTMLDivElement>(null);
-  const light = useRef<HTMLDivElement>(null);
+  const dot = useRef<HTMLDivElement>(null);
   const rec = useRef<Recognition | null>(null);
 
   useEffect(() => { setToken(classKey(code)); setOrigin(window.location.origin); }, [code, account?.email]);
@@ -61,7 +62,7 @@ export default function Board({ params }: { params: Promise<{ code: string }> })
     if (!data || !("speechSynthesis" in window)) return;
     if (speaking) return stopSpeaking();
     const s = data.lesson.scenes[scene];
-    const u = new SpeechSynthesisUtterance(`${s.title}. ${s.story} ${s.analogy ? "Think of it like this: " + s.analogy : ""}`);
+    const u = new SpeechSynthesisUtterance(`${s.title}. ${s.story} ${s.analogy}`);
     u.lang = "en-IN";
     u.onend = () => setSpeaking(false);
     window.speechSynthesis.cancel();
@@ -77,27 +78,27 @@ export default function Board({ params }: { params: Promise<{ code: string }> })
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      if (["INPUT", "TEXTAREA", "SELECT"].includes((e.target as HTMLElement).tagName)) return;
+      if (["INPUT", "TEXTAREA", "SELECT"].includes((e.target as HTMLElement).tagName)) { if (e.key === "Escape") setAskOpen(false); return; }
       const k = e.key.toLowerCase();
       if (["arrowright", " ", "pagedown"].includes(k)) { e.preventDefault(); goto(scene + 1); }
       else if (["arrowleft", "pageup"].includes(k)) { e.preventDefault(); goto(scene - 1); }
       else if (k === "f") toggleFullscreen();
-      else if (k === "n") setShowNotes((v) => !v);
-      else if (k === "l") setSpot((v) => !v);
-      else if (k === "q") setShowQR((v) => !v);
-      else if (k === "?" || k === "a") { e.preventDefault(); setAskOpen(true); }
-      else if (k === "escape") { setAskOpen(false); setShowQR(false); }
+      else if (k === "n") { setShowNotes((v) => !v); setAskOpen(false); setShowQR(false); }
+      else if (k === "l") setPointing((v) => !v);
+      else if (k === "q") { setShowQR((v) => !v); setAskOpen(false); setShowNotes(false); }
+      else if (k === "?" || k === "a") { e.preventDefault(); setAskOpen(true); setShowNotes(false); setShowQR(false); }
+      else if (k === "escape") { setAskOpen(false); setShowQR(false); setShowNotes(false); }
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
   }, [goto, scene]);
 
-  // The spotlight pointer follows the mouse or pen without re-rendering React on every move.
-  function moveLight(e: React.PointerEvent) {
-    if (!spot || !light.current) return;
+  // The pointer follows the mouse or pen without re-rendering React on every move.
+  function movePointer(e: React.PointerEvent) {
+    if (!pointing || !dot.current) return;
     const r = stage.current!.getBoundingClientRect();
-    light.current.style.setProperty("--x", `${e.clientX - r.left}px`);
-    light.current.style.setProperty("--y", `${e.clientY - r.top}px`);
+    dot.current.style.setProperty("--x", `${e.clientX - r.left}px`);
+    dot.current.style.setProperty("--y", `${e.clientY - r.top}px`);
   }
 
   async function ask(q: string) {
@@ -141,152 +142,118 @@ export default function Board({ params }: { params: Promise<{ code: string }> })
     return (
       <div className="mt-20 text-center">
         <p role="alert">{error}</p>
-        <button onClick={() => window.location.reload()} className="press mt-5 rounded-full bg-spot px-6 py-3 font-semibold text-ink">Try again</button>
+        <button onClick={() => window.location.reload()} className="btn mt-5">Try again</button>
       </div>
     );
   }
   const noClass = error.startsWith("No class"); // a mistyped or deleted code, not a class waiting for its lesson
   if (error) {
     return (
-      <div className="scene-in mx-auto max-w-xl py-10">
-        <h1 className="text-4xl sm:text-5xl">{noClass ? `There's no class ${code}.` : "There's nothing to present yet."}</h1>
-        <p className="mt-4 text-lg text-mist">
-          {noClass ? "Check the code, or start from a topic and get a lesson in about a minute." : token !== null ? "This class has no lesson. Add your notes to it, or start from a topic and get a lesson in about a minute." : "This class has no lesson. If it's yours, sign in to add its lesson. Or start one of your own from any topic."}
+      <div className="mx-auto max-w-xl py-14">
+        <h1>{noClass ? `There's no class ${code}` : "There's no lesson here yet"}</h1>
+        <p className="lead mt-4">
+          {noClass ? "Check the code, or start from a topic." : token !== null ? "Add your notes to this class, or start from a topic." : "If this class is yours, sign in to add its lesson. Or start one of your own from any topic."}
         </p>
         <div className="mt-8 flex flex-wrap gap-3">
-          {noClass ? null : token !== null ? <Link href={`/teach/${code}`} className="press rounded-full bg-spot px-7 py-3.5 font-semibold text-ink hover:bg-paper">Add notes to class {code}</Link>
-            : <Link href={`/signin?next=/board/${code}`} className="press rounded-full bg-spot px-7 py-3.5 font-semibold text-ink hover:bg-paper">Sign in</Link>}
-          <Link href="/board" className="press rounded-full border border-line px-6 py-3.5 font-semibold hover:border-spot">Start from a topic</Link>
+          {noClass ? null : token !== null ? <Link href={`/teach/${code}`} className="btn">Add notes to class {code}</Link>
+            : <Link href={`/signin?next=/board/${code}`} className="btn">Sign in</Link>}
+          <Link href="/board" className={noClass ? "btn" : "btn-2"}>Start from a topic</Link>
         </div>
       </div>
     );
   }
-  if (!data) return <div className="mt-10 space-y-4"><div className="shimmer h-16 w-2/3" /><div className="shimmer h-[60vh]" /></div>;
+  if (!data) return <div className="grid gap-10 py-8 md:grid-cols-2" role="status" aria-label="Opening the lesson"><div className="shimmer h-[56vh]" /><div className="space-y-4 self-center"><div className="shimmer h-16" /><div className="shimmer h-40" /></div></div>;
 
   const { lesson } = data;
-  const s = lesson.scenes[scene];
+  const s = lesson.scenes[Math.min(scene, total - 1)];
   const notesShown = Math.max(1, Math.ceil(((scene + 1) / total) * lesson.summary_notes.length));
   const joinUrl = `${origin}/class/${code}`;
+  const only = (panel: "ask" | "notes" | "join") => { setAskOpen(panel === "ask" && !askOpen); setShowNotes(panel === "notes" && !showNotes); setShowQR(panel === "join" && !showQR); };
+  const tools: [string, IconName, boolean, () => void, string][] = [
+    [speaking ? "Stop" : "Listen", speaking ? "stop" : "sound", speaking, narrate, "Read this aloud"],
+    ["Ask", "ask", askOpen, () => only("ask"), "Ask the board a question (A)"],
+    ["Notes", "notes", showNotes, () => only("notes"), "Class notes so far (N)"],
+    ["Point", "point", pointing, () => setPointing(!pointing), "A big pointer the back row can see (L)"],
+    ["Join code", "join", showQR, () => only("join"), "Let students follow on their phones (Q)"],
+    ["Full screen", "full", false, toggleFullscreen, "Full screen (F)"],
+  ];
 
   return (
-    <div ref={stage} onPointerMove={moveLight}
-      className="board relative left-1/2 flex min-h-[calc(100vh-7rem)] w-[calc(100vw-1.5rem)] max-w-[1800px] -translate-x-1/2 flex-col overflow-hidden rounded-3xl border border-line bg-ink">
-      <div className="board-beams pointer-events-none absolute inset-0" aria-hidden />
-      {spot && <div ref={light} className="board-light pointer-events-none absolute inset-0 z-20" aria-hidden />}
-
-      <header className="relative z-10 flex flex-wrap items-center gap-3 border-b border-line/70 px-6 py-3">
-        <p className="eyebrow text-spot">On stage</p>
-        <p className="min-w-0 flex-1 truncate font-display text-lg italic">{lesson.topic}</p>
-        <div className="flex flex-wrap items-center gap-1.5 text-sm">
-          {[
-            [speaking ? "■ Stop" : "🔊 Narrate", narrate, "Read this scene aloud"],
-            ["🎤 Ask the board", () => setAskOpen(true), "Ask a doubt (A)"],
-            [showNotes ? "Hide notes" : "📝 Notes", () => setShowNotes(!showNotes), "Board notes (N)"],
-            [spot ? "Spotlight on" : "🔦 Spotlight", () => setSpot(!spot), "Spotlight pointer (L)"],
-            ["⛶", toggleFullscreen, "Full screen (F)"],
-          ].map(([label, fn, title]) => (
-            <button key={title as string} onClick={fn as () => void} title={title as string}
-              className="press rounded-full border border-line px-3 py-1.5 text-mist hover:border-spot hover:text-paper">
-              {label as string}
-            </button>
+    <div ref={stage} onPointerMove={movePointer} className="board bleed !px-0">
+      <header className="flex items-center justify-between gap-3 px-[clamp(20px,3vw,56px)] py-1.5">
+        <p className="min-w-0 truncate text-[1.05rem] max-sm:hidden">{lesson.topic}</p>
+        <div className="flex gap-0.5 max-sm:w-full max-sm:justify-between">
+          {tools.map(([label, icon, on, run, title]) => (
+            <button key={title} type="button" onClick={run} title={title} aria-label={label} aria-pressed={on} className={`tool ${label === "Point" ? "max-md:hidden" : ""}`}><Icon name={icon} /><span className="hidden lg:inline">{label}</span></button>
           ))}
-          <button onClick={() => setShowQR(!showQR)} title="Let students join online (Q)"
-            className="press rounded-full border border-line px-3 py-1.5 text-mist hover:border-spot hover:text-paper">Online join</button>
         </div>
       </header>
 
-      <div className={`relative z-10 grid flex-1 gap-8 p-6 sm:p-10 ${showNotes ? "xl:grid-cols-[1fr_320px]" : ""}`}>
-        <article key={scene} className="scene-in flex flex-col gap-8">
-          <div>
-            <p className="eyebrow">Scene {scene + 1} of {total}</p>
-            <h2 className="gilded mt-3 font-display text-5xl leading-[1.05] sm:text-6xl 2xl:text-7xl">{s.title}</h2>
-          </div>
-          <div className={`grid items-start gap-10 ${showNotes ? "2xl:grid-cols-[minmax(0,0.9fr)_minmax(0,1.3fr)]" : "xl:grid-cols-[minmax(0,0.9fr)_minmax(0,1.3fr)]"}`}>
-            <div className="space-y-6">
-              <p className="fade-up text-2xl leading-relaxed text-[#efe3cf] 2xl:text-[1.7rem]" style={{ "--i": 1 } as React.CSSProperties}>{s.story}</p>
-              {s.analogy && (
-                <p className="fade-up border-l-4 border-spot pl-5 text-xl italic text-mist" style={{ "--i": 3 } as React.CSSProperties}>
-                  Think of it like this: {s.analogy}
-                </p>
-              )}
-            </div>
-            <div className="board-visual rounded-3xl border border-line bg-panel/70 p-6 text-lg">
-              <Visual v={s.visual} />
-            </div>
-          </div>
-        </article>
+      <div className="grid items-center px-[clamp(20px,3vw,56px)] py-3 [&>.idea-drawing]:self-stretch"><SceneView scene={s} big /></div>
 
-        {showNotes && (
-          <aside className="chalkboard rounded-3xl p-6" aria-label="Board notes">
-            <p className="eyebrow text-mist">Board notes</p>
-            <ol className="mt-4 space-y-3">
-              {lesson.summary_notes.slice(0, notesShown).map((n, i) => (
-                <li key={i} className={`chalk text-[1.05rem] leading-snug ${i === notesShown - 1 ? "chalk-new" : ""}`}>
-                  <span className="mr-2 font-mono text-spot">{i + 1}.</span>{n}
-                </li>
-              ))}
-            </ol>
-            <Link href={`/class/${code}/handout`} target="_blank"
-              className="mt-6 inline-block text-sm text-mist underline decoration-line underline-offset-4 hover:text-paper">
-              Print the full notes for the class
-            </Link>
-          </aside>
-        )}
-      </div>
-
-      <footer className="relative z-10 flex items-center gap-4 border-t border-line/70 px-6 py-3">
-        <button onClick={() => goto(scene - 1)} disabled={scene === 0} aria-label="Previous scene"
-          className="press rounded-full border border-line px-4 py-2 disabled:opacity-30">←</button>
-        <div className="flex flex-1 gap-1.5">
+      <footer className="sticky bottom-0 z-10 flex items-center gap-3 border-t border-line bg-page px-[clamp(20px,3vw,56px)] pb-[calc(10px+env(safe-area-inset-bottom))] pt-2.5 sm:gap-5">
+        <button type="button" onClick={() => goto(scene - 1)} disabled={scene === 0} aria-label="Previous idea" className="icon-btn"><Icon name="back" /></button>
+        <ol className="flex flex-1 gap-2">
           {lesson.scenes.map((sc, i) => (
-            <button key={i} onClick={() => goto(i)} aria-label={`Scene ${i + 1}: ${sc.title}`}
-              className={`h-1.5 flex-1 rounded-full transition-colors duration-500 ${i <= scene ? "bg-spot" : "bg-line hover:bg-mist/40"}`} />
+            <li key={i} className="flex-1">
+              <button type="button" onClick={() => goto(i)} aria-label={`Idea ${i + 1}: ${sc.title}`} aria-current={i === scene ? "step" : undefined} className={`flex min-h-11 w-full flex-col justify-start pt-1 text-left text-[15px] leading-tight ${i === scene ? "font-semibold" : "text-soft"}`}>
+                <span className={`block h-1.5 w-full rounded-full transition-colors duration-300 ${i <= scene ? "bg-main" : "bg-line"}`} />
+                <span className="mt-2 hidden xl:line-clamp-2">{sc.title}</span>
+              </button>
+            </li>
           ))}
-        </div>
-        <button onClick={() => goto(scene + 1)} disabled={scene + 1 >= total} aria-label="Next scene"
-          className="press rounded-full bg-spot px-5 py-2 font-semibold text-ink hover:bg-paper disabled:opacity-30">Next →</button>
-        <p className="hidden font-mono text-xs text-mist lg:block">← → move · F full screen · A ask · N notes · L spotlight</p>
+        </ol>
+        {scene + 1 < total ? <button type="button" onClick={() => goto(scene + 1)} className="btn">Next<Icon name="fwd" /></button> : <Link href="/board" className="btn-2">New lesson</Link>}
       </footer>
 
-      {askOpen && (
-        <div className="absolute inset-0 z-30 grid place-items-center bg-ink/80 p-6 backdrop-blur-sm" role="dialog" aria-label="Ask the board"
-          onClick={(e) => { if (e.target === e.currentTarget) setAskOpen(false); }}>
-          <div className="pop w-full max-w-3xl rounded-3xl border border-line bg-panel p-8">
-            <p className="eyebrow text-spot">A question from the room</p>
-            <form onSubmit={(e) => { e.preventDefault(); ask(question); }} className="mt-4 flex gap-3">
-              <input value={question} onChange={(e) => setQuestion(e.target.value)} autoFocus maxLength={500}
-                placeholder="Why do leaves change colour in autumn?" aria-label="Question"
-                className="min-w-0 flex-1 rounded-2xl border border-line bg-ink px-5 py-4 text-2xl outline-none focus:border-spot" />
-              <button type="button" onClick={listen} aria-pressed={listening} title="Speak the question"
-                className={`press rounded-2xl border px-5 text-2xl ${listening ? "listening border-spot text-spot" : "border-line"}`}>🎤</button>
-              <button disabled={asking} className="press rounded-2xl bg-spot px-6 font-semibold text-ink disabled:opacity-60">Ask</button>
-            </form>
-            {listening && <p className="mt-3 text-sm text-spot">Listening… speak, then pause.</p>}
-            {asking && <p className="mt-6 flex items-center gap-3 text-mist"><Spinner /> Looking it up in today&apos;s notes…</p>}
-            {askError && <p className="mt-4 text-red-400" role="alert">{askError}</p>}
-            {answer && (
-              <div className="fade-up mt-6 space-y-4">
-                <p className="text-2xl leading-relaxed">{answer.answer}</p>
-                {answer.sources.length > 0 && (
-                  <details className="text-sm text-mist">
-                    <summary className="cursor-pointer">From the notes ({answer.sources.length} passages)</summary>
-                    <ol className="mt-2 space-y-2">
-                      {answer.sources.map((src) => <li key={src.position}>[{src.position + 1}] {src.text}…</li>)}
-                    </ol>
-                  </details>
+      {pointing && <div ref={dot} className="pointer-events-none absolute left-0 top-0 z-20 hidden h-[clamp(28px,2.6vw,56px)] w-[clamp(28px,2.6vw,56px)] rounded-full border-4 border-page bg-main md:block" style={{ transform: "translate(calc(var(--x, 50vw) - 50%), calc(var(--y, 40vh) - 50%))" }} aria-hidden />}
+
+      {(askOpen || showNotes || showQR) && (
+        <aside className={`rise fixed inset-x-0 bottom-0 z-30 max-h-[78svh] overflow-y-auto rounded-t-[20px] border-t-[1.5px] border-line bg-page p-6 pb-[calc(24px+env(safe-area-inset-bottom))] sm:absolute sm:inset-x-auto sm:bottom-24 sm:right-[clamp(12px,3vw,56px)] sm:rounded-[20px] sm:border-[1.5px] sm:pb-6 sm:shadow-[0_18px_50px_#1f162826] ${askOpen ? "sm:w-[min(680px,60vw)]" : "sm:w-[min(460px,60vw)]"}`}
+          role="dialog" aria-label={askOpen ? "Ask the board" : showNotes ? "Class notes" : "Join code"}>
+          <button type="button" onClick={() => { setAskOpen(false); setShowNotes(false); setShowQR(false); }} aria-label="Close" className="icon-btn absolute right-3 top-3"><Icon name="close" /></button>
+          {askOpen && (
+            <>
+              <h3 className="!text-[1.45rem]">Ask about this lesson</h3>
+              <form onSubmit={(e) => { e.preventDefault(); void ask(question); }} className="mt-4 flex gap-2">
+                <input value={question} onChange={(e) => setQuestion(e.target.value)} autoFocus maxLength={500} placeholder="Type or say a question" aria-label="Question" className="field min-w-0 flex-1 !text-[1.15rem]" />
+                <button type="button" onClick={listen} aria-pressed={listening} aria-label={listening ? "Stop listening" : "Say the question"} title="Say the question" className={`btn-2 !px-3.5 ${listening ? "listening" : ""}`}><Icon name="mic" /></button>
+                <button disabled={asking} className="btn !px-5">Ask</button>
+              </form>
+              <div aria-live="polite">
+                {listening && <p className="mt-3 text-soft">Listening. Speak, then pause.</p>}
+                {asking && <p className="mt-5 flex items-center gap-3 text-soft"><Spinner /> Looking in today&apos;s notes</p>}
+                {askError && <p className="mt-4 text-bad" role="alert">{askError}</p>}
+                {answer && (
+                  <div className="rise mt-5">
+                    <p className="text-[clamp(1.2rem,1.5vw,1.8rem)] leading-normal">{answer.answer}</p>
+                    {answer.sources.length > 0 && (
+                      <details className="mt-3 text-soft">
+                        <summary className="cursor-pointer py-2.5">From the class notes ({answer.sources.length})</summary>
+                        <ol className="space-y-2">{answer.sources.map((src) => <li key={src.position}>{src.text}…</li>)}</ol>
+                      </details>
+                    )}
+                  </div>
                 )}
               </div>
-            )}
-          </div>
-        </div>
-      )}
-
-      {showQR && (
-        <div className="pop absolute bottom-20 right-6 z-30 rounded-3xl border border-line bg-panel p-5 text-center shadow-2xl">
-          {origin && <QRCode text={joinUrl} size={200} label={`QR code to join this class at ${joinUrl}`} />}
-          <p className="mt-3 text-sm text-mist">Scan to follow on a phone or laptop</p>
-          <p className="font-mono text-lg tracking-[0.3em]">{code}</p>
-        </div>
+            </>
+          )}
+          {showNotes && (
+            <>
+              <h3 className="!text-[1.45rem]">Class notes so far</h3>
+              <ol className="mt-3 text-[1.08rem] leading-snug">{lesson.summary_notes.slice(0, notesShown).map((n, i) => <li key={i} className="border-t border-line py-3 first:border-0">{n}</li>)}</ol>
+              <Link href={`/class/${code}/handout`} target="_blank" className="btn-2 btn-small mt-3"><Icon name="print" />Print the notes</Link>
+            </>
+          )}
+          {showQR && (
+            <div className="grid justify-items-center text-center">
+              <h3 className="!text-[1.45rem]">Follow on your phone</h3>
+              <div className="mt-4">{origin && <QRCode text={joinUrl} size={220} label={`QR code to join this class at ${joinUrl}`} />}</div>
+              <p className="mt-4 text-soft">Scan it, or open {origin.replace(/^https?:\/\//, "")}/join and type</p>
+              <p className="text-[2.6rem] font-semibold leading-tight tracking-[.1em]">{code}</p>
+            </div>
+          )}
+        </aside>
       )}
     </div>
   );

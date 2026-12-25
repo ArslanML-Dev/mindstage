@@ -1,259 +1,256 @@
 "use client";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import GrainView from "./GrainView";
 import type { Visual as V } from "@/lib/api";
+import { densities, type Figure } from "@/lib/grains";
+import { chainFigure, evalFormula, flowRows, inkOf, pictureOf, pigment } from "@/lib/visualFigure";
 
-const SAFE = /^(\s*(Math\.(sin|cos|tan|sqrt|pow|PI|abs|log|exp)|x|\d+(\.\d+)?|[+\-*/(),]))+\s*$/;
+/** focus: the part brought forward (-1 for none). onFocus: the class touched a part. `v` must keep its identity between renders. */
+type Props<T extends V["type"]> = { v: Extract<V, { type: T }>; focus: number; onFocus: (part: number) => void };
+const css = (vars: Record<string, string | number>) => vars as React.CSSProperties;
+/** The drawn sheet and its box must agree, so heights are set in em: text and picture grow together on a board. */
+const tone = (i: number) => css({ "--c": inkOf(pigment(i)) });
+const pressed = (focus: number, i: number) => ({ "aria-pressed": focus === i, className: `part ${focus >= 0 && focus !== i ? "opacity-40" : ""}` });
 
-function evalFormula(formula: string, x: number): number | null {
-  if (!SAFE.test(formula)) return null; // the server already validated this; checked again here
-  try {
-    const v = new Function("x", `return (${formula});`)(x) as number;
-    return Number.isFinite(v) ? v : null;
-  } catch {
-    return null;
-  }
+/** Width and height of an element in px, kept up to date. */
+function useBox<T extends HTMLElement>() {
+  const ref = useRef<T>(null), [box, setBox] = useState<[number, number] | null>(null);
+  useLayoutEffect(() => {
+    const el = ref.current!, read = () => setBox((b) => (b && b[0] === el.clientWidth && b[1] === el.clientHeight ? b : [el.clientWidth, el.clientHeight]));
+    read();
+    const o = new ResizeObserver(read);
+    o.observe(el);
+    return () => o.disconnect();
+  }, []);
+  return [ref, box] as const;
 }
 
-function Flowchart({ v }: { v: Extract<V, { type: "flowchart" }> }) {
-  const layout = useMemo(() => {
-    const level: Record<string, number> = {};
-    const incoming = new Set(v.edges.map((e) => e.to));
-    const queue = v.nodes.filter((n) => !incoming.has(n.id)).map((n) => n.id);
-    if (!queue.length && v.nodes[0]) queue.push(v.nodes[0].id);
-    queue.forEach((id) => (level[id] = 0));
-    for (let i = 0; i < queue.length; i++) {
-      for (const e of v.edges.filter((e) => e.from === queue[i])) {
-        if (level[e.to] === undefined) { level[e.to] = level[queue[i]] + 1; queue.push(e.to); }
-      }
+/** Finds a spot for each label beside its part, where it covers the least of the other parts and no other label. */
+function placeLabels(figure: Figure, sizes: [number, number][], side: number, room: [number, number]): [number, number][] {
+  const maps = densities(figure), res = Math.sqrt(maps[0].length), unit = 100 / res, px = side / 100;
+  const [left, top] = [(room[0] - side) / 2 / px, (room[1] - side) / 2 / px]; // space around the sheet, in sheet units
+  const taken: number[][] = [];
+  const over = (a: number[], b: number[]) => Math.max(0, Math.min(a[2], b[2]) - Math.max(a[0], b[0])) * Math.max(0, Math.min(a[3], b[3]) - Math.max(a[1], b[1]));
+  return maps.map((own, p) => {
+    let x0 = 100, y0 = 100, x1 = 0, y1 = 0, sx = 0, sy = 0, sum = 0;
+    for (let i = 0; i < own.length; i += 3) {
+      if (own[i] < 0.15) continue;
+      const x = (i % res) * unit, y = Math.floor(i / res) * unit;
+      x0 = Math.min(x0, x); x1 = Math.max(x1, x); y0 = Math.min(y0, y); y1 = Math.max(y1, y); sx += x * own[i]; sy += y * own[i]; sum += own[i];
     }
-    v.nodes.forEach((n) => (level[n.id] ??= 0));
-    const cols: Record<number, string[]> = {};
-    v.nodes.forEach((n) => (cols[level[n.id]] ||= []).push(n.id));
-    const ncols = Math.max(...Object.keys(cols).map(Number)) + 1;
-    const W = 760, colW = W / ncols, boxW = Math.min(170, colW - 30), boxH = 46;
-    const maxRows = Math.max(...Object.values(cols).map((c) => c.length));
-    const H = Math.max(160, maxRows * 78 + 20);
-    const pos: Record<string, { x: number; y: number }> = {};
-    Object.entries(cols).forEach(([c, ids]) =>
-      ids.forEach((id, r) => {
-        pos[id] = { x: Number(c) * colW + (colW - boxW) / 2, y: (H / (ids.length + 1)) * (r + 1) - boxH / 2 };
-      }));
-    return { pos, W, H, boxW, boxH };
-  }, [v]);
-  const { pos, W, H, boxW, boxH } = layout;
-  return (
-    <svg viewBox={`0 0 ${W} ${H}`} className="w-full">
-      <defs>
-        <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto">
-          <path d="M0,0 L10,5 L0,10 z" fill="#f2b544" />
-        </marker>
-      </defs>
-      {v.edges.map((e, i) => {
-        const a = pos[e.from], b = pos[e.to];
-        if (!a || !b) return null;
-        const x1 = a.x + boxW, y1 = a.y + boxH / 2, x2 = b.x, y2 = b.y + boxH / 2;
-        const back = x2 <= x1;
-        const d = back
-          ? `M${a.x + boxW / 2},${a.y + boxH} C${a.x + boxW / 2},${a.y + boxH + 40} ${b.x + boxW / 2},${b.y + boxH + 40} ${b.x + boxW / 2},${b.y + boxH}`
-          : `M${x1},${y1} C${(x1 + x2) / 2},${y1} ${(x1 + x2) / 2},${y2} ${x2 - 2},${y2}`;
-        return (
-          <g key={i}>
-            <path d={d} fill="none" stroke="#f2b544" strokeWidth="1.6" markerEnd="url(#arrow)" opacity="0.85"
-              className="draw" style={{ "--i": i } as React.CSSProperties} />
-            {e.label && (
-              <text x={(x1 + x2) / 2} y={(y1 + y2) / 2 - 6} fill="#c9b8a8" fontSize="12" textAnchor="middle">{e.label}</text>
-            )}
-          </g>
-        );
-      })}
-      {v.nodes.map((n, i) => (
-        <g key={n.id} className="fade-up" style={{ "--i": i } as React.CSSProperties}>
-          <rect x={pos[n.id].x} y={pos[n.id].y} width={boxW} height={boxH} rx="10" fill="#1d1114" stroke="#4a2a30" />
-          <text x={pos[n.id].x + boxW / 2} y={pos[n.id].y + boxH / 2 + 5} fill="#f6eddc" fontSize="14" textAnchor="middle">
-            {n.label}
-          </text>
-        </g>
-      ))}
-    </svg>
-  );
+    if (!sum) [x0, x1, y0, y1, sx, sy, sum] = [45, 55, 45, 55, 50, 50, 1];
+    const w = sizes[p][0] / px / 2, h = sizes[p][1] / px / 2, cx = sx / sum, cy = sy / sum;
+    const spots = [[cx, y0 - h], [cx, y1 + h], [x1 + w, cy], [x0 - w, cy], [x1 - w, y1 + h], [x0 + w, y1 + h], [x1 - w, y0 - h], [x0 + w, y0 - h], [cx, cy], [cx, y1 - h], [cx, y0 + h], [cx, cy - 2.4 * h], [cx, cy + 2.4 * h]];
+    let best = spots[0], least = Infinity;
+    spots.forEach(([X, Y], order) => {
+      const x = Math.max(w - left, Math.min(100 + left - w, X)), y = Math.max(h - top, Math.min(100 + top - h, Y)), r = [x - w, y - h, x + w, y + h];
+      let cost = order * 0.6 + Math.hypot(x - cx, y - cy) * 0.25;
+      for (const t of taken) cost += over(r, t) * 4;
+      for (let gx = r[0]; gx < r[2]; gx += 2.5) for (let gy = r[1]; gy < r[3]; gy += 2.5) {
+        if (gx < 0 || gy < 0 || gx >= 100 || gy >= 100) continue;
+        const at = Math.floor(gy / unit) * res + Math.floor(gx / unit);
+        maps.forEach((m, q) => { cost += m[at] * (q === p ? 0.35 : 1.3); });
+      }
+      if (cost < least) { least = cost; best = [x, y]; }
+    });
+    taken.push([best[0] - w, best[1] - h, best[0] + w, best[1] + h]);
+    return [(best[0] + left) * px, (best[1] + top) * px];
+  });
 }
 
-function Chart({ v }: { v: Extract<V, { type: "chart" }> }) {
-  const W = 760, H = 280, pad = 40, max = Math.max(...v.values, 0) || 1;
-  const step = (W - pad * 2) / v.values.length;
-  const y = (val: number) => H - pad - (val / max) * (H - pad * 2);
+function Drawing({ v, focus, onFocus }: Props<"drawing">) {
+  const pic = useMemo(() => pictureOf(v), [v]), [ref, box] = useBox<HTMLDivElement>(), labels = useRef<HTMLDivElement>(null);
+  const [at, setAt] = useState<[number, number][]>([]);
+  // Leaves a margin for labels, so they stay beside the drawing instead of on it.
+  const frame = useMemo(() => (w: number, h: number): [number, number, number] => { const s = Math.min(w * 0.94, h * 0.9); return [(w - s) / 2, (h - s) / 2, s]; }, []);
+  useEffect(() => {
+    if (!box) return;
+    const place = () => { if (labels.current) setAt(placeLabels(pic.figure, [...labels.current.children].map((b) => [(b as HTMLElement).offsetWidth, (b as HTMLElement).offsetHeight * 0.75]), frame(...box)[2], box)); };
+    place();
+    void document.fonts?.ready.then(place);
+  }, [pic, box, frame]);
   return (
-    <figure>
-      {v.title && <figcaption className="mb-2 text-sm text-mist">{v.title}</figcaption>}
-      <svg viewBox={`0 0 ${W} ${H}`} className="w-full">
-        <line x1={pad} y1={H - pad} x2={W - pad} y2={H - pad} stroke="#4a2a30" />
-        {v.chart_type === "line" ? (
-          <polyline fill="none" stroke="#f2b544" strokeWidth="3" className="draw" strokeLinejoin="round"
-            points={v.values.map((val, i) => `${pad + step * i + step / 2},${y(val)}`).join(" ")} />
-        ) : (
-          v.values.map((val, i) => (
-            <rect key={i} x={pad + step * i + step * 0.2} y={y(val)} width={step * 0.6} height={H - pad - y(val)}
-              rx="6" fill="#f2b544" opacity="0.9" className="grow-y" style={{ "--i": i } as React.CSSProperties}>
-              <title>{`${v.labels[i]}: ${val}${v.unit}`}</title>
-            </rect>
-          ))
-        )}
-        {v.values.map((val, i) => (
-          <g key={i} className="fade-up" style={{ "--i": i + 3 } as React.CSSProperties}>
-            <text x={pad + step * i + step / 2} y={y(val) - 8} fill="#f6eddc" fontSize="13" textAnchor="middle">
-              {val}{v.unit}
-            </text>
-            <text x={pad + step * i + step / 2} y={H - pad + 20} fill="#c9b8a8" fontSize="12" textAnchor="middle">
-              {v.labels[i]}
-            </text>
-          </g>
+    <div ref={ref} className="drawing relative">
+      <GrainView figure={pic.figure} focus={focus} count={12000} box={frame} className="absolute inset-0 h-full w-full" label={`A drawing of ${pic.names.join(", ")}`} />
+      <div ref={labels}>
+        {v.parts.map((p, i) => (
+          <button key={i} type="button" onClick={() => onFocus(focus === i ? -1 : i)} {...pressed(focus, i)}
+            style={{ ...css({ "--c": `var(--t-${pic.figure.parts[i].colour})` }), position: "absolute", left: at[i]?.[0] ?? 0, top: at[i]?.[1] ?? 0, translate: "-50% -50%", visibility: at[i] ? "visible" : "hidden" }}>{p.name}</button>
         ))}
-      </svg>
-    </figure>
-  );
-}
-
-function Slider({ v }: { v: Extract<V, { type: "slider" }> }) {
-  const [x, setX] = useState(v.value);
-  const result = evalFormula(v.formula, x);
-  const share = result === null ? 0 : Math.max(0, Math.min(1, result / (Math.abs(evalFormula(v.formula, v.max) ?? 1) || 1)));
-  return (
-    <div className="space-y-5">
-      <label className="block text-sm text-mist">
-        {v.label}: <span className="font-semibold text-paper tabular-nums">{Number(x.toFixed(2))}{v.unit}</span>
-        <span className="ml-2 text-xs text-spot">← drag me</span>
-        <input type="range" min={v.min} max={v.max} step={(v.max - v.min) / 100} value={x}
-          onChange={(e) => setX(Number(e.target.value))} className="mt-2 w-full accent-[#f2b544]" />
-      </label>
-      <div>
-        <div className="mb-1 text-sm text-mist">{v.result_label}</div>
-        <div className="h-6 overflow-hidden rounded-full bg-line">
-          <div className="h-full rounded-full bg-gradient-to-r from-spot/70 to-spot transition-[width] duration-200" style={{ width: `${share * 100}%` }} />
-        </div>
-        <div className="mt-2 font-display text-3xl tabular-nums">
-          {result === null ? "—" : result.toFixed(1)}{v.result_unit}
-        </div>
       </div>
     </div>
   );
 }
 
-/** A loop drawn as a ring: a spotlight travels round it, and the lit step's detail shows in the middle. */
-function Cycle({ v }: { v: Extract<V, { type: "cycle" }> }) {
-  const n = v.steps.length, R = 150, C = 210;
-  const [lit, setLit] = useState(0);
-  const [held, setHeld] = useState(false);
-  useEffect(() => {
-    if (held || window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
-    const id = setInterval(() => setLit((i) => (i + 1) % n), 2600);
-    return () => clearInterval(id);
-  }, [n, held]);
-  const at = (i: number) => {
-    const a = (i / n) * Math.PI * 2 - Math.PI / 2;
-    return { x: C + R * Math.cos(a), y: C + R * Math.sin(a), a };
-  };
-  const step = v.steps[lit];
+function Flowchart({ v, focus, onFocus }: Props<"flowchart">) {
+  const rows = useMemo(() => flowRows(v), [v]), [ref, box] = useBox<HTMLDivElement>();
+  const h = box ? Math.round((box[1] / box[0]) * 20) * 5 : 0, pic = useMemo(() => (h ? pictureOf(v, h) : null), [v, h]);
   return (
-    <figure className="grid items-center gap-6 md:grid-cols-[minmax(0,420px)_1fr]">
-      <svg viewBox="0 0 420 420" className="mx-auto w-full max-w-[420px]" role="img"
-        aria-label={`${v.title || "Cycle"}: ${v.steps.map((s) => s.label).join(", then ")}, then back to the start`}>
-        <defs>
-          <radialGradient id="cy-glow"><stop offset="0" stopColor="#f2b544" stopOpacity="0.9" /><stop offset="1" stopColor="#f2b544" stopOpacity="0" /></radialGradient>
-        </defs>
-        <circle cx={C} cy={C} r={R} fill="none" stroke="#3b2328" strokeWidth="2" />
-        <circle cx={C} cy={C} r={R} fill="none" stroke="#f2b544" strokeWidth="2.5" strokeDasharray="6 10"
-          className="cycle-spin" opacity="0.7" />
-        {v.steps.map((s, i) => {
-          const p = at(i), on = i === lit;
-          return (
-            <g key={i} onMouseEnter={() => { setHeld(true); setLit(i); }} onMouseLeave={() => setHeld(false)}
-              onClick={() => { setHeld(true); setLit(i); }} className="cursor-pointer">
-              {on && <circle cx={p.x} cy={p.y} r="46" fill="url(#cy-glow)" />}
-              <circle cx={p.x} cy={p.y} r="26" fill={on ? "#f2b544" : "#1d1114"} stroke="#f2b544" strokeWidth="2"
-                style={{ transition: "fill 400ms" }} />
-              <text x={p.x} y={p.y + 6} textAnchor="middle" fontSize="17" fontWeight="700"
-                fill={on ? "#110a0b" : "#f2b544"}>{i + 1}</text>
-            </g>
-          );
-        })}
-        <text x={C} y={C - 8} textAnchor="middle" fontSize="20" fill="#f6eddc" fontFamily="var(--font-fraunces)">
-          {step.label.length > 22 ? step.label.slice(0, 21) + "…" : step.label}
-        </text>
-        <text x={C} y={C + 18} textAnchor="middle" fontSize="12" fill="#c9b8a8" letterSpacing="2">
-          {`STEP ${lit + 1} OF ${n}`}
-        </text>
-      </svg>
-      <ol className="space-y-2">
-        {v.title && <li className="eyebrow text-spot">{v.title}</li>}
-        {v.steps.map((s, i) => (
-          <li key={i}>
-            <button type="button" onClick={() => { setHeld(true); setLit(i); }}
-              className={`w-full rounded-xl border px-4 py-3 text-left transition-all duration-300 ${i === lit ? "border-spot bg-spot/10 translate-x-1" : "border-line bg-panel/60 opacity-70 hover:opacity-100"}`}>
-              <span className="font-mono text-xs text-spot">{String(i + 1).padStart(2, "0")}</span>{" "}
-              <span className="font-semibold">{s.label}</span>
-              {s.detail && <span className="block text-sm text-mist">{s.detail}</span>}
+    <div ref={ref} className="relative" style={{ height: `${rows.length * 7.6}em` }}>
+      {pic && <GrainView figure={pic.figure} focus={focus} count={7000} className="absolute inset-0 h-full w-full" />}
+      {pic?.labels.map(({ part, x, y }) => (
+        <button key={part} type="button" onClick={() => onFocus(focus === part ? -1 : part)} {...pressed(focus, part)}
+          style={{ ...tone(part), position: "absolute", left: `${x}%`, top: `${(y / h) * 100}%`, translate: "-50% 0", width: `${100 / rows.find((r) => r.includes(part))!.length - 2}%` }}>{v.nodes[part].label}</button>
+      ))}
+      <ul className="sr-only">{v.edges.map((e, i) => <li key={i}>{name(v, e.from)} leads to {name(v, e.to)}{e.label && ` (${e.label})`}</li>)}</ul>
+    </div>
+  );
+}
+const name = (v: Extract<V, { type: "flowchart" }>, id: string) => v.nodes.find((n) => n.id === id)?.label;
+
+/** Steps down the page: a ball for each, joined, with the words beside it. */
+function Chain({ rows, focus, onFocus }: { rows: { head: string; body?: string }[]; focus: number; onFocus: (i: number) => void }) {
+  const figure = useMemo(() => chainFigure(rows.length, 100), [rows.length]);
+  return (
+    <div className="grid grid-cols-[5em_1fr] gap-x-[0.8em]" style={{ height: `${rows.length * 5}em` }}>
+      <GrainView figure={figure} focus={focus} count={Math.min(6000, rows.length * 1100)} className="h-full w-full" />
+      <ol className="grid h-full" style={{ gridTemplateRows: `repeat(${rows.length}, minmax(0, 1fr))` }}>
+        {rows.map((r, i) => (
+          <li key={i} className="flex items-center">
+            <button type="button" onClick={() => onFocus(focus === i ? -1 : i)} aria-pressed={focus === i} className={`w-full text-left leading-snug transition-opacity ${focus >= 0 && focus !== i ? "opacity-40" : ""}`}>
+              <span className="block font-semibold" style={{ color: inkOf(pigment(i)) }}>{r.head}</span>{r.body && <span className="block">{r.body}</span>}
             </button>
           </li>
         ))}
       </ol>
+    </div>
+  );
+}
+
+function Bars({ v }: { v: Extract<V, { type: "chart" }> }) {
+  const pic = useMemo(() => pictureOf(v), [v]);
+  const max = Math.max(...v.values, 0) || 1;
+  return (
+    <figure>
+      {v.title && <figcaption className="mb-[0.8em] text-soft">{v.title}</figcaption>}
+      <ul className="space-y-[0.9em]">
+        {v.values.map((val, i) => <Bar key={i} label={v.labels[i]} value={`${val.toLocaleString()}${unit(v.unit)}`} share={Math.max(0, val) / max} colour={pic.figure.parts[i].colour} />)}
+      </ul>
+    </figure>
+  );
+}
+const unit = (u: string) => (u && !u.startsWith(" ") && /^[a-z]{2,}/i.test(u) ? ` ${u}` : u);
+
+/** One bar of grains, filled to its share. */
+function Bar({ label, value, share, colour }: { label: string; value: string; share: number; colour: Figure["parts"][number]["colour"] }) {
+  const [ref, box] = useBox<HTMLDivElement>(), h = box ? Math.max(2, Math.round((box[1] / box[0]) * 200) / 2) : 0;
+  const figure = useMemo((): Figure => ({ id: `bar/${colour}/${share}/${h}`, h: h || 4, parts: [{ name: label, colour, draw: (c) => { c.fillStyle = "#000"; c.fillRect(0, h * 0.06, Math.max(0.6, share * 100), h * 0.88); } }] }), [colour, share, h, label]);
+  return (
+    <li>
+      <p className="flex justify-between gap-3"><span>{label}</span><b className="tabular-nums" style={{ color: inkOf(colour) }}>{value}</b></p>
+      <div ref={ref} className="mt-[0.3em] h-[2.4em]">{h > 0 && <GrainView figure={figure} start={0.2} count={Math.round(400 + 1500 * share)} className="h-full w-full" />}</div>
+    </li>
+  );
+}
+
+function Line({ v }: { v: Extract<V, { type: "chart" }> }) {
+  const h = 60, pic = useMemo(() => pictureOf(v, h), [v]), many = v.labels.length > 5;
+  return (
+    <figure>
+      {v.title && <figcaption className="mb-[2em] text-soft">{v.title}</figcaption>}
+      <div className="mx-[1.4em]">
+        <div className="relative aspect-[5/3]">
+          <GrainView figure={pic.figure} count={7000} className="absolute inset-0 h-full w-full" />
+          {pic.labels.map(({ x, y }, i) => (
+            <span key={i} className={`absolute -translate-x-1/2 font-semibold tabular-nums ${many && i % 2 ? "max-sm:hidden" : ""}`} style={{ left: `${x}%`, top: `calc(${(y / h) * 100}% - 2em)` }}>{v.values[i].toLocaleString()}{i === v.values.length - 1 ? unit(v.unit) : ""}</span>
+          ))}
+        </div>
+        <div className="relative mt-[0.4em] h-[2.8em] text-[0.88em] text-soft">
+          {v.labels.map((l, i) => <span key={i} className={`absolute -translate-x-1/2 text-center leading-tight ${many && i % 2 ? "max-sm:hidden" : ""}`} style={{ left: `${pic.labels[i].x}%`, maxWidth: "6em" }}>{l}</span>)}
+        </div>
+      </div>
     </figure>
   );
 }
 
-function Compare({ v }: { v: Extract<V, { type: "compare" }> }) {
-  const side = (s: typeof v.left, from: "left" | "right") => (
-    <div className={`rounded-2xl border border-line bg-panel/70 p-5 ${from === "left" ? "slide-l" : "slide-r"}`}>
-      <h4 className="font-display text-2xl text-spot">{s.title}</h4>
-      <ul className="mt-3 space-y-2">
-        {s.points.map((p, i) => (
-          <li key={i} className="fade-up flex gap-2" style={{ "--i": i + 2 } as React.CSSProperties}>
-            <span className="text-spot" aria-hidden>✦</span>{p}
+function Slider({ v }: { v: Extract<V, { type: "slider" }> }) {
+  const h = 58, pic = useMemo(() => pictureOf(v, h), [v]), [x, setX] = useState(v.value), result = evalFormula(v.formula, x), at = ((x - v.min) / (v.max - v.min)) * 100;
+  return (
+    <div>
+      <p className="text-soft">{v.result_label}</p>
+      <output className="block text-[2.2em] font-semibold leading-tight tracking-tight tabular-nums" style={{ color: "var(--t-mor)" }}>{result === null ? "–" : Number(result.toFixed(1)).toLocaleString()}{unit(v.result_unit)}</output>
+      <GrainView figure={pic.figure} limit={at} count={8000} className="mt-[0.6em] aspect-[100/58] w-full" />
+      <label className="mt-[0.2em] block">
+        <input type="range" min={v.min} max={v.max} step={(v.max - v.min) / 100} value={x} onChange={(e) => setX(Number(e.target.value))} style={css({ "--at": `${at}%` })} />
+        <span className="flex justify-between gap-3"><span className="font-medium">{v.label}</span><b className="tabular-nums">{Number(x.toFixed(2)).toLocaleString()}{unit(v.unit)}</b></span>
+      </label>
+    </div>
+  );
+}
+
+/** A loop: the steps light up in turn until someone picks one. */
+function Cycle({ v, focus, onFocus }: Props<"cycle">) {
+  const pic = useMemo(() => pictureOf(v), [v]), n = v.steps.length, [turn, setTurn] = useState(0), on = focus >= 0 && focus < n ? focus : turn, step = v.steps[on];
+  useEffect(() => {
+    if (focus >= 0 || window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    const id = setInterval(() => setTurn((i) => (i + 1) % n), 3200);
+    return () => clearInterval(id);
+  }, [n, focus]);
+  return (
+    <figure className="relative mx-auto aspect-square w-full max-w-[34em]" aria-label={`${v.title || "A cycle"}: ${v.steps.map((s) => s.label).join(", then ")}, then back to the start`}>
+      <GrainView figure={pic.figure} focus={focus} count={8000} className="h-full w-full" />
+      <div className="pointer-events-none absolute left-1/2 top-1/2 w-[48%] -translate-x-1/2 -translate-y-1/2 text-center leading-tight">
+        <p key={on} className="rise"><b className="block text-[1.15em]" style={{ color: inkOf(pigment(on)) }}>{step.label}</b>{step.detail && <span className="mt-[0.4em] block text-[0.92em]">{step.detail}</span>}</p>
+      </div>
+      {v.steps.map((s, i) => {
+        const a = (i / n) * Math.PI * 2 - Math.PI / 2;
+        return <button key={i} type="button" aria-label={`${i + 1}. ${s.label}`} aria-pressed={focus === i} onClick={() => onFocus(focus === i ? -1 : i)}
+          className={`absolute grid h-[2.9em] w-[2.9em] -translate-x-1/2 -translate-y-1/2 place-items-center rounded-full border-2 font-bold transition-colors ${i === on ? "border-current" : "border-transparent"}`}
+          style={{ left: `${50 + Math.cos(a) * 36}%`, top: `${50 + Math.sin(a) * 36}%`, color: inkOf(pigment(i)) }}><span className="grid h-[1.6em] w-[1.6em] place-items-center rounded-full bg-page">{i + 1}</span></button>;
+      })}
+    </figure>
+  );
+}
+
+function Compare({ v, focus, onFocus }: Props<"compare">) {
+  const pic = useMemo(() => pictureOf(v, 46), [v]);
+  return (
+    <div>
+      <GrainView figure={pic.figure} focus={focus} count={6000} className="mx-auto aspect-[100/46] w-full max-w-[34em]" />
+      <div className="mt-[1em] grid grid-cols-2 gap-[1.6em]">
+        {[v.left, v.right].map((s, i) => (
+          <div key={i} className={`transition-opacity ${focus >= 0 && focus !== i ? "opacity-40" : ""}`}>
+            <button type="button" aria-pressed={focus === i} onClick={() => onFocus(focus === i ? -1 : i)} className="min-h-11 text-left text-[1.2em] font-semibold leading-tight" style={{ color: `var(--t-${i ? "rani" : "mor"})` }}>{s.title}</button>
+            <ul className="mt-[0.4em]">{s.points.map((p, j) => <li key={j} className="border-t border-line py-[0.5em] leading-snug">{p}</li>)}</ul>
+          </div>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+function KeyFacts({ v, focus, onFocus }: Props<"keyfacts">) {
+  const pic = useMemo(() => pictureOf(v), [v]);
+  return (
+    <div className="facts grid items-center gap-[1.6em]">
+      <GrainView figure={pic.figure} focus={focus} count={6500} className="mx-auto aspect-square w-full max-w-[20em]" />
+      <ul>
+        {v.facts.map((f, i) => (
+          <li key={i} className="border-t border-line first:border-0">
+            <button type="button" aria-pressed={focus === i} onClick={() => onFocus(focus === i ? -1 : i)} className={`flex w-full items-baseline gap-[0.7em] py-[0.65em] text-left leading-snug transition-opacity ${focus >= 0 && focus !== i ? "opacity-40" : ""}`}>
+              <span className="h-[0.7em] w-[0.7em] shrink-0 rounded-full" style={{ background: `var(--g-${pigment(i)})` }} aria-hidden />{f.text}
+            </button>
           </li>
         ))}
       </ul>
     </div>
   );
-  return (
-    <div className="relative grid gap-4 md:grid-cols-2">
-      {side(v.left, "left")}
-      {side(v.right, "right")}
-      <span className="pop absolute left-1/2 top-1/2 hidden h-14 w-14 -translate-x-1/2 -translate-y-1/2 place-items-center rounded-full border-2 border-spot bg-ink font-display text-lg italic text-spot md:grid"
-        aria-hidden>vs</span>
-    </div>
-  );
 }
 
-function Timeline({ v }: { v: Extract<V, { type: "timeline" }> }) {
-  return (
-    <ol className="relative grid gap-6 border-l-2 border-line pl-6 md:grid-flow-col md:auto-cols-fr md:border-l-0 md:border-t-2 md:pl-0 md:pt-6">
-      <span className="timeline-fill absolute -left-[2px] top-0 w-[2px] bg-spot md:left-0 md:-top-[2px] md:h-[2px]" aria-hidden />
-      {v.events.map((e, i) => (
-        <li key={i} className="fade-up relative" style={{ "--i": i * 2 } as React.CSSProperties}>
-          <span className="absolute -left-[33px] top-1 h-4 w-4 rounded-full border-2 border-spot bg-ink md:-top-[33px] md:left-0" aria-hidden />
-          <p className="font-mono text-sm text-spot">{e.when}</p>
-          <p className="mt-1">{e.label}</p>
-        </li>
-      ))}
-    </ol>
-  );
-}
-
-export default function Visual({ v }: { v: V }) {
-  if (v.type === "flowchart") return <Flowchart v={v} />;
-  if (v.type === "cycle") return <Cycle v={v} />;
-  if (v.type === "compare") return <Compare v={v} />;
-  if (v.type === "timeline") return <Timeline v={v} />;
-  if (v.type === "chart") return <Chart v={v} />;
+/** The picture for one idea. Without `focus` it looks after its own chosen part. */
+export default function Visual({ v, focus, onFocus }: { v: V; focus?: number; onFocus?: (part: number) => void }) {
+  const [own, setOwn] = useState(-1), part = { focus: focus ?? own, onFocus: onFocus ?? setOwn };
+  if (v.type === "drawing") return <Drawing v={v} {...part} />;
+  if (v.type === "flowchart") {
+    const rows = flowRows(v);
+    // One thing after another reads better as steps with the words beside them.
+    return rows.length > 2 && rows.every((r, i) => r.length === 1 && r[0] === i) ? <Chain rows={v.nodes.map((n) => ({ head: n.label }))} {...part} /> : <Flowchart v={v} {...part} />;
+  }
+  if (v.type === "cycle") return <Cycle v={v} {...part} />;
+  if (v.type === "compare") return <Compare v={v} {...part} />;
+  if (v.type === "timeline") return <Chain rows={v.events.map((e) => ({ head: e.when, body: e.label }))} {...part} />;
+  if (v.type === "chart") return v.chart_type === "line" ? <Line v={v} /> : <Bars v={v} />;
   if (v.type === "slider") return <Slider v={v} />;
-  return (
-    <ul className="grid gap-3 sm:grid-cols-2">
-      {v.facts.map((f, i) => (
-        <li key={i} className="fade-up card-hover flex items-center gap-3 rounded-xl border border-line bg-panel p-4"
-          style={{ "--i": i } as React.CSSProperties}>
-          <span className="text-2xl" aria-hidden>{f.emoji}</span>
-          <span>{f.text}</span>
-        </li>
-      ))}
-    </ul>
-  );
+  if (v.type === "keyfacts") return <KeyFacts v={v} {...part} />;
+  return null; // a newer kind of picture than this page knows
 }

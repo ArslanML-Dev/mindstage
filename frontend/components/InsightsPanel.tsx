@@ -3,7 +3,7 @@ import { useState } from "react";
 import { Spinner } from "./GenerateProgress";
 import { api, type InsightsOut } from "@/lib/api";
 
-/** GenAI: one click turns the class's quiz answers, doubts and "I'm lost" signals into a re-teach plan. */
+/** One click turns the class's answers, questions and "I'm lost" signals into a re-teach plan. */
 export default function InsightsPanel({ code, token }: { code: string; token: string }) {
   const [data, setData] = useState<InsightsOut | null>(null);
   const [busy, setBusy] = useState(false);
@@ -23,89 +23,28 @@ export default function InsightsPanel({ code, token }: { code: string; token: st
 
   const ins = data?.insights;
   return (
-    <section className="rounded-2xl border border-spot/40 bg-gradient-to-br from-spot/10 via-panel to-panel p-6">
-      <div className="flex flex-wrap items-start justify-between gap-4">
-        <div>
-          <p className="eyebrow">AI teaching assistant</p>
-          <h3 className="mt-1 text-2xl">After-class insights</h3>
-          <p className="mt-1 max-w-xl text-sm text-mist">
-            Gemini reads every checkpoint answer, doubt and &ldquo;I&apos;m lost&rdquo; signal from this class and tells you what to re-teach.
-          </p>
-        </div>
-        <button onClick={run} disabled={busy}
-          className="press inline-flex items-center gap-2 rounded-full bg-spot px-5 py-2.5 font-semibold text-ink hover:bg-paper disabled:opacity-60">
-          {busy ? <><Spinner className="border-ink border-t-transparent" /> Analysing…</> : data ? "↻ Refresh insights" : "✨ Generate insights"}
-        </button>
-      </div>
-      {error && <p className="mt-4 text-sm text-red-400">{error}</p>}
-      {busy && !data && (
-        <div className="mt-6 grid gap-3 sm:grid-cols-3">
-          {[0, 1, 2].map((i) => <div key={i} className="shimmer h-20" />)}
-        </div>
-      )}
+    <section>
+      <h2 className="!text-[1.6rem]">After the class</h2>
+      <p className="mt-1 text-soft">What to go over again, from this class&apos;s answers, questions and “I&apos;m lost” taps.</p>
+      <button onClick={run} disabled={busy} className="btn-2 mt-4">{busy ? <><Spinner /> Reading the answers</> : data ? "Update it" : "Look at how it went"}</button>
+      {error && <p className="mt-3 text-bad" role="alert">{error}</p>}
       {data && ins && (
-        <div className={`mt-6 space-y-6 ${busy ? "opacity-60" : ""}`}>
-          <div className="grid gap-3 sm:grid-cols-3">
-            <Stat label="Class accuracy" value={data.accuracy === null ? "—" : `${Math.round(data.accuracy * 100)}%`} i={0} />
-            <Stat label="Checkpoint answers" value={String(data.answers)} i={1} />
-            <Stat label="Students who answered" value={String(data.students)} i={2} />
+        <div className={`rise mt-6 space-y-6 ${busy ? "opacity-60" : ""}`}>
+          <div>
+            <p className="text-[1.25rem] font-semibold leading-snug tracking-tight">{ins.headline}</p>
+            <p className="mt-2 text-soft">{data.accuracy === null ? "No answers yet." : `${Math.round(data.accuracy * 100)}% right, from ${data.answers} answers by ${data.students} student${data.students === 1 ? "" : "s"}.`}</p>
           </div>
-          <p className="fade-up font-display text-xl leading-snug">{ins.headline}</p>
-          <div className="grid gap-5 lg:grid-cols-2">
-            {ins.struggled.length > 0 && (
-              <Block title="Where they struggled" tone="text-warn">
-                {ins.struggled.map((s, i) => (
-                  <li key={i} className="fade-up rounded-xl border border-line bg-ink/50 p-3" style={{ "--i": i } as React.CSSProperties}>
-                    <p className="font-semibold">{s.concept}</p>
-                    {s.evidence && <p className="mt-1 text-sm text-mist">{s.evidence}</p>}
-                    {s.fix && <p className="mt-1 text-sm"><span className="text-spot">Fix:</span> {s.fix}</p>}
-                  </li>
-                ))}
-              </Block>
-            )}
-            <Block title="Plan for next class" tone="text-spot">
-              {ins.next_class.map((a, i) => (
-                <li key={i} className="fade-up flex gap-3 rounded-xl border border-line bg-ink/50 p-3" style={{ "--i": i } as React.CSSProperties}>
-                  <span className="font-display font-bold text-spot">{i + 1}</span><span>{a}</span>
-                </li>
-              ))}
-            </Block>
-            {ins.went_well.length > 0 && (
-              <Block title="What landed" tone="text-good">
-                {ins.went_well.map((w, i) => <li key={i} className="fade-up text-sm" style={{ "--i": i } as React.CSSProperties}>✓ {w}</li>)}
-              </Block>
-            )}
-            {ins.doubt_themes.length > 0 && (
-              <Block title="What they asked about" tone="text-mist">
-                {ins.doubt_themes.map((d, i) => (
-                  <li key={i} className="fade-up flex justify-between gap-3 text-sm" style={{ "--i": i } as React.CSSProperties}>
-                    <span>{d.theme}</span><span className="text-mist">×{d.count}</span>
-                  </li>
-                ))}
-              </Block>
-            )}
-          </div>
-          <p className="text-xs text-mist">Engine: {data.engine}{data.engine === "demo" ? " (rule-based stand-in; add GEMINI_API_KEY for the AI report)" : ""}</p>
+          {ins.struggled.length > 0 && <Block title="Where they struggled">{ins.struggled.map((s, i) => <li key={i}><b>{s.concept}</b>{s.evidence && <span className="block text-soft">{s.evidence}</span>}{s.fix && <span className="block">{s.fix}</span>}</li>)}</Block>}
+          <Block title="Next class">{ins.next_class.map((a, i) => <li key={i}>{a}</li>)}</Block>
+          {ins.went_well.length > 0 && <Block title="What they understood">{ins.went_well.map((w, i) => <li key={i}>{w}</li>)}</Block>}
+          {ins.doubt_themes.length > 0 && <Block title="What they asked about">{ins.doubt_themes.map((d, i) => <li key={i}>{d.theme} <span className="text-soft">({d.count})</span></li>)}</Block>}
+          {data.engine === "demo" && <p className="text-[15px] text-soft">Worked out from the answers alone, without AI.</p>}
         </div>
       )}
     </section>
   );
 }
 
-function Stat({ label, value, i }: { label: string; value: string; i: number }) {
-  return (
-    <div className="fade-up rounded-xl border border-line bg-ink/50 p-4" style={{ "--i": i } as React.CSSProperties}>
-      <p className="font-display text-3xl font-bold tabular-nums">{value}</p>
-      <p className="text-xs text-mist">{label}</p>
-    </div>
-  );
-}
-
-function Block({ title, tone, children }: { title: string; tone: string; children: React.ReactNode }) {
-  return (
-    <div>
-      <h4 className={`mb-2 text-sm font-semibold uppercase tracking-wider ${tone}`}>{title}</h4>
-      <ul className="space-y-2">{children}</ul>
-    </div>
-  );
+function Block({ title, children }: { title: string; children: React.ReactNode }) {
+  return <div><h3>{title}</h3><ul className="mt-1 [&>li]:border-b [&>li]:border-line [&>li]:py-3 [&>li:last-child]:border-0">{children}</ul></div>;
 }

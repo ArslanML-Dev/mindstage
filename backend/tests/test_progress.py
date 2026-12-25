@@ -77,6 +77,9 @@ def test_loop_from_class_to_plan_to_progress(client):
     assert plan["name"] == "Aman" and plan["due_total"] == total
     assert {c["reason"] for c in plan["due"]} == {"missed"}
     assert plan["lessons"][0]["first_right"] == 0
+    # The picture from class travels with the question and the topic.
+    assert plan["due"][0]["visual"] == lesson["scenes"][plan["due"][0]["scene"]]["visual"]
+    assert all(c["visual"]["type"] for c in plan["concepts"])
     # Sara got everything right, so only the scene she was lost on is due today.
     assert {(c["scene"], c["reason"]) for c in me(client, SARA)["due"]} == {(1, "lost")}
 
@@ -93,7 +96,7 @@ def test_loop_from_class_to_plan_to_progress(client):
     assert [(s["name"], s["status"]) for s in view["students"]] == [("Aman", "help"), ("Sara", "ok")]
     assert view["students"][0]["revised"] == 1 and view["students"][0]["now_right"] == 1
     revised = next(t for t in view["topics"] if t["revised"])
-    assert (revised["before"], revised["after"]) == (0, 1)
+    assert (revised["before"], revised["after"]) == (0, 1) and revised["visual"]["type"]
 
 
 def test_same_topic_lines_up_across_classes(client):

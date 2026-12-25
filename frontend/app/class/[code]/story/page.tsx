@@ -1,6 +1,7 @@
 "use client";
 import Link from "next/link";
 import { use, useCallback, useEffect, useRef, useState } from "react";
+import Icon from "@/components/Icon";
 import SceneView from "@/components/SceneView";
 import { api, type NarrationOut } from "@/lib/api";
 import { useLesson } from "@/lib/useLesson";
@@ -76,54 +77,42 @@ export default function StoryMode({ params }: { params: Promise<{ code: string }
     if (await loadLines(l)) setLang(l);
   }
 
-  if (error) return <p className="mt-20 text-center text-mist">{error} <Link href={`/class/${code}`} className="text-spot underline">Back to class</Link></p>;
-  if (!data) return <p className="mt-20 text-center text-mist">Loading the story…</p>;
+  if (error) return <p className="mt-20 text-center text-soft">{error} <Link href={`/class/${code}`} className="link">Back to class</Link></p>;
+  if (!data) return <div className="grid gap-10 py-10 md:grid-cols-2" role="status" aria-label="Opening the story"><div className="shimmer aspect-square" /><div className="shimmer h-72 self-center" /></div>;
   const current = data.lesson.scenes[scene];
 
   return (
-    <div className="space-y-6">
-      <div className="flex flex-wrap items-center justify-between gap-3 text-sm text-mist">
-        <p>📖 Story mode · {data.lesson.topic}</p>
-        <Link href={`/class/${code}`} className="hover:text-paper">← Back to the live class</Link>
+    <div>
+      <div className="flex flex-wrap items-center justify-between gap-x-5 text-soft">
+        <p>{data.lesson.topic}, read aloud</p>
+        <Link href={`/class/${code}`} className="link inline-block py-2.5">Back to the class</Link>
       </div>
 
-      <SceneView scene={current} index={scene} total={total} />
+      <div className="py-4"><SceneView scene={current}>
+        {playing && lines[lang][scene] && lang === "hi" && <p lang="hi" className="rise mt-5 text-soft" aria-live="polite">{lines.hi[scene]}</p>}
+      </SceneView></div>
+      {!canSpeak && <p className="mt-4 text-soft">This browser can&apos;t speak, so the story moves on after a reading pause instead.</p>}
+      {note && <p className="mt-4 text-warn" role="status">{note}</p>}
 
-      <div className="flex flex-wrap items-center gap-3 rounded-2xl border border-line bg-panel p-4">
-        <button onClick={() => setScene(Math.max(0, scene - 1))} disabled={scene === 0} aria-label="Previous scene"
-          className="press rounded-full border border-line px-4 py-2 disabled:opacity-40">←</button>
-        <button onClick={() => setPlaying(!playing)} disabled={!lines[lang].length}
-          className="press min-w-32 rounded-full bg-spot px-5 py-2 font-semibold text-ink hover:bg-paper disabled:opacity-50">
-          {playing ? "❚❚ Pause" : scene + 1 === total && !playing && scene > 0 ? "↺ Play again" : "▶ Play story"}
+      <div className="sticky bottom-0 z-10 mt-8 flex flex-wrap items-center gap-x-4 gap-y-3 border-t border-line bg-page pb-[calc(12px+env(safe-area-inset-bottom))] pt-3">
+        <button onClick={() => setScene(Math.max(0, scene - 1))} disabled={scene === 0} aria-label="Previous idea" className="icon-btn"><Icon name="back" /></button>
+        <button onClick={() => { if (!playing && scene + 1 === total && scene > 0) setScene(0); setPlaying(!playing); }} disabled={!lines[lang].length} className="btn min-w-36">
+          <Icon name={playing ? "pause" : "play"} />{playing ? "Pause" : scene + 1 === total && scene > 0 ? "Play again" : "Play"}
         </button>
-        <button onClick={() => setScene(Math.min(total - 1, scene + 1))} disabled={scene + 1 >= total} aria-label="Next scene"
-          className="press rounded-full border border-line px-4 py-2 disabled:opacity-40">→</button>
-
-        <div className="ml-auto flex flex-wrap items-center gap-3">
-          <div role="group" aria-label="Narration language" className="flex overflow-hidden rounded-full border border-line">
-            {(["en", "hi"] as Lang[]).map((l) => (
-              <button key={l} onClick={() => switchLang(l)} aria-pressed={lang === l}
-                className={`px-3 py-1.5 ${lang === l ? "bg-spot text-ink" : "text-mist hover:text-paper"}`}>
-                {l === "en" ? "English" : "हिंदी"}
-              </button>
-            ))}
-          </div>
-          <label className="flex items-center gap-2 text-sm text-mist">
-            Speed
-            <select value={rate} onChange={(e) => setRate(Number(e.target.value))}
-              className="rounded-md border border-line bg-ink px-2 py-1">
-              {[0.8, 1, 1.2, 1.4].map((r) => <option key={r} value={r}>{r}×</option>)}
-            </select>
-          </label>
+        <button onClick={() => setScene(Math.min(total - 1, scene + 1))} disabled={scene + 1 >= total} aria-label="Next idea" className="icon-btn"><Icon name="fwd" /></button>
+        <ol className="flex min-w-24 flex-1 gap-1.5 max-sm:order-last max-sm:basis-full" aria-label={`Idea ${scene + 1} of ${total}`}>
+          {data.lesson.scenes.map((_, i) => <li key={i} className={`h-1.5 flex-1 rounded-full ${i <= scene ? "bg-main" : "bg-line"}`} />)}
+        </ol>
+        <div role="group" aria-label="Language" className="flex gap-1.5">
+          {(["en", "hi"] as Lang[]).map((l) => <button key={l} onClick={() => switchLang(l)} aria-pressed={lang === l} lang={l} className="chip">{l === "en" ? "English" : "हिंदी"}</button>)}
         </div>
+        <label className="flex items-center gap-2 text-soft">
+          Speed
+          <select value={rate} onChange={(e) => setRate(Number(e.target.value))} className="min-h-11 rounded-xl border-[1.5px] border-line bg-page px-2 text-ink">
+            {[0.8, 1, 1.2, 1.4].map((r) => <option key={r} value={r}>{r}×</option>)}
+          </select>
+        </label>
       </div>
-      {!canSpeak && <p className="text-sm text-mist">This browser can&apos;t speak, so the story moves on after a reading pause instead.</p>}
-      {note && <p className="text-sm text-warn" role="status">{note}</p>}
-      {playing && lines[lang][scene] && (
-        <p className="fade-up rounded-xl border border-line bg-ink/40 p-4 text-sm leading-relaxed text-mist" aria-live="polite">
-          {lines[lang][scene]}
-        </p>
-      )}
     </div>
   );
 }

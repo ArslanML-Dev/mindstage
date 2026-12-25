@@ -8,7 +8,7 @@ import { api, tokenKey } from "@/lib/api";
 import { accountClasses, forgetClass, savedClasses, type SavedClass } from "@/lib/classes";
 import { dropKey, studentsHere } from "@/lib/student";
 
-const quiet = "press min-h-12 rounded-full border border-line px-5 font-semibold hover:border-spot disabled:opacity-50";
+const quiet = "btn-2 btn-small";
 const count = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
 
 export default function AccountPage() {
@@ -19,7 +19,7 @@ export default function AccountPage() {
   if (!account) return <div className="shimmer mx-auto mt-6 h-64 max-w-2xl" aria-label="Loading your account" />;
   const leave = () => { setLeaving(true); router.replace("/"); };
   return (
-    <div className="scene-in mx-auto max-w-2xl py-4 sm:py-10">
+    <div className="mx-auto max-w-2xl py-4 sm:py-10">
       <NameLine account={account} />
       <OnThisDevice account={account} />
       <Security />
@@ -45,17 +45,17 @@ function NameLine({ account }: { account: Account }) {
   }
   return (
     <header>
-      <h1 className="break-words text-4xl sm:text-6xl">{account.name}</h1>
-      <p className="mt-3 break-all text-mist">{account.email}</p>
+      <h1 className="break-words">{account.name}</h1>
+      <p className="mt-3 break-all text-soft">{account.email}</p>
       {editing ? (
         <form onSubmit={save} className="mt-5 max-w-sm space-y-3">
           <Field label="Your name" hint="Teachers see this next to your answers." value={name} onChange={setName} maxLength={40} required autoComplete="name" />
           <Submit busy={busy} disabled={!name.trim()}>Save name</Submit>
-          {error && <p className="text-sm text-red-400" role="alert">{error}</p>}
+          {error && <p className="text-[15px] text-bad" role="alert">{error}</p>}
         </form>
       ) : (
         <div className="mt-6 flex flex-wrap gap-3">
-          <Link href={homeFor(account)} className="press inline-flex min-h-12 items-center rounded-full bg-spot px-7 font-semibold text-ink hover:bg-paper">{account.role === "teacher" ? "My classes" : "My progress"}</Link>
+          <Link href={homeFor(account)} className="btn">{account.role === "teacher" ? "My classes" : "My progress"}</Link>
           <button onClick={() => { setName(account.name); setEditing(true); }} className={quiet}>Change name</button>
         </div>
       )}
@@ -101,31 +101,31 @@ function OnThisDevice({ account }: { account: Account }) {
 
   if (!classes.length && !people.length && !note) return null;
   return (
-    <section className="mt-10 rounded-2xl border border-spot/40 bg-spot/5 p-5 sm:p-7">
-      <h2 className="text-2xl">Made on this device before you signed in</h2>
-      {(classes.length > 0 || people.length > 0) && <p className="mt-2 text-mist">Move it to your account to open it anywhere. After that, only you can.</p>}
+    <section className="mt-10 rounded-[20px] bg-raise p-5 sm:p-7">
+      <h2 >Made on this device before you signed in</h2>
+      {(classes.length > 0 || people.length > 0) && <p className="mt-2 text-soft">Move it to your account to open it anywhere. After that, only you can.</p>}
       <ul className="mt-4 divide-y divide-line">
         {classes.length > 0 && (
           <li className="flex flex-wrap items-center justify-between gap-3 py-4">
             <div className="min-w-0">
               <p className="font-semibold">{count(classes.length, "class", "classes")}</p>
-              <p className="text-sm text-mist">{classes.slice(0, 3).map((c) => c.title).join(", ")}{classes.length > 3 ? "…" : ""}</p>
+              <p className="text-[15px] text-soft">{classes.slice(0, 3).map((c) => c.title).join(", ")}{classes.length > 3 ? "" : ""}</p>
             </div>
-            <button disabled={!!busy} onClick={moveClasses} className={quiet}>{busy === "classes" ? "Moving…" : "Move to my account"}</button>
+            <button disabled={!!busy} onClick={moveClasses} className={quiet}>{busy === "classes" ? "Moving" : "Move to my account"}</button>
           </li>
         )}
         {people.map((p) => (
           <li key={p.key} className="flex flex-wrap items-center justify-between gap-3 py-4">
             <div className="min-w-0">
               <p className="font-semibold">Progress saved as “<span className="capitalize">{p.name}</span>”</p>
-              <p className="text-sm text-mist">Only if this is you. It becomes {account.name}&apos;s.</p>
+              <p className="text-[15px] text-soft">Only if this is you. It becomes {account.name}&apos;s.</p>
             </div>
-            <button disabled={!!busy} onClick={() => movePerson(p)} className={quiet}>{busy === p.key ? "Moving…" : "This is me"}</button>
+            <button disabled={!!busy} onClick={() => movePerson(p)} className={quiet}>{busy === p.key ? "Moving" : "This is me"}</button>
           </li>
         ))}
       </ul>
       {note && <p className="mt-3 text-good" role="status">{note}</p>}
-      {error && <p className="mt-3 text-sm text-red-400" role="alert">{error}</p>}
+      {error && <p className="mt-3 text-[15px] text-bad" role="alert">{error}</p>}
     </section>
   );
 }
@@ -135,12 +135,12 @@ function Row({ title, about, action, open, onToggle, children }: { title: string
     <div className="border-t border-line py-5">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="min-w-0 flex-1 basis-60">
-          <h3 className="font-sans text-base font-semibold tracking-normal">{title}</h3>
-          <p className="mt-0.5 text-sm text-mist">{about}</p>
+          <h3 className="!text-[1.05rem]">{title}</h3>
+          <p className="mt-0.5 text-[15px] text-soft">{about}</p>
         </div>
         <button onClick={onToggle} aria-expanded={open} className={quiet}>{open ? "Cancel" : action}</button>
       </div>
-      {open && <div className="fade-up mt-5 max-w-md">{children}</div>}
+      {open && <div className="rise mt-5 max-w-md">{children}</div>}
     </div>
   );
 }
@@ -165,11 +165,11 @@ function Security() {
     try { await work(); } catch (e) { setError((e as Error).message); }
     setBusy(false);
   }
-  const problem = error && <p className="text-sm text-red-400" role="alert">{error}</p>;
+  const problem = error && <p className="text-[15px] text-bad" role="alert">{error}</p>;
 
   return (
     <section className="mt-12">
-      <h2 className="mb-4 text-2xl">Signing in</h2>
+      <h2 className="mb-4">Signing in</h2>
       <Row title="Password" about="Changing it signs you out everywhere else." action="Change" open={open === "password"} onToggle={() => toggle("password")}>
         <form className="space-y-4" onSubmit={(e) => { e.preventDefault(); void run(async () => { await changePassword(password, fresh); setOpen(""); setNote("Password changed. Other devices are signed out."); }); }}>
           <Field label="Current password" type="password" value={password} onChange={setPassword} autoComplete="current-password" required maxLength={128} />
@@ -189,8 +189,8 @@ function Security() {
       </Row>
       <div className="flex flex-wrap items-center justify-between gap-3 border-y border-line py-5">
         <div className="min-w-0 flex-1 basis-60">
-          <h3 className="font-sans text-base font-semibold tracking-normal">Other devices</h3>
-          <p className="mt-0.5 text-sm text-mist">Left yourself signed in on a school computer?</p>
+          <h3 className="!text-[1.05rem]">Other devices</h3>
+          <p className="mt-0.5 text-[15px] text-soft">Left yourself signed in on a school computer?</p>
         </div>
         <button disabled={busy} className={quiet} onClick={() => run(async () => {
           const n = (await signOutOthers()).signed_out;
@@ -216,7 +216,7 @@ function DeleteAccount({ onGone }: { onGone: () => void }) {
   }
   return (
     <section className="mt-12">
-      <h2 className="mb-4 text-2xl">Your data</h2>
+      <h2 className="mb-4">Your data</h2>
       <Row title="Delete account" about="Read what we keep on the privacy page." action="Delete" open={open} onToggle={() => { setOpen(!open); setPassword(""); setError(""); }}>
         <form onSubmit={remove} className="space-y-4">
           <p>
@@ -224,8 +224,8 @@ function DeleteAccount({ onGone }: { onGone: () => void }) {
             history. Answers you gave in other classes stay in their totals without your name. It can&apos;t be undone.
           </p>
           <Field label="Your password" type="password" value={password} onChange={setPassword} autoComplete="current-password" required maxLength={128} />
-          {error && <p className="text-sm text-red-400" role="alert">{error}</p>}
-          <button disabled={busy || !password} className="press min-h-12 rounded-full bg-red-400 px-6 font-semibold text-ink disabled:opacity-50">{busy ? "Deleting…" : "Delete everything"}</button>
+          {error && <p className="text-[15px] text-bad" role="alert">{error}</p>}
+          <button disabled={busy || !password} className="btn-2 !border-bad text-bad">{busy ? "Deleting" : "Delete everything"}</button>
         </form>
       </Row>
     </section>
@@ -237,8 +237,8 @@ function SignOutRow({ onOut }: { onOut: () => void }) {
   return (
     <div className="flex flex-wrap items-center gap-4 border-t border-line pt-6">
       <button className={quiet} onClick={() => signOut().then(onOut).catch((e: Error) => setError(e.message))}>Sign out</button>
-      <Link href="/privacy" className="py-3 text-sm text-mist underline underline-offset-4 hover:text-paper">What we keep</Link>
-      {error && <p className="text-sm text-red-400" role="alert">You&apos;re still signed in. {error}</p>}
+      <Link href="/privacy" className="py-3 text-[15px] text-soft underline underline-offset-4 hover:text-ink">What we keep</Link>
+      {error && <p className="text-[15px] text-bad" role="alert">You&apos;re still signed in. {error}</p>}
     </div>
   );
 }
