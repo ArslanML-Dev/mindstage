@@ -109,19 +109,19 @@ def _candidates(primary: str, fallbacks: list[str]) -> list[str]:
     return [primary] + [m for m in fallbacks if m != primary]
 
 
+def _is_timeout(e: Exception) -> bool:
+    """google-genai uses httpx or httpx2, whichever is installed, so match the class by name instead of importing one."""
+    return any(c.__name__ == "TimeoutException" and c.__module__.split(".")[0] in ("httpx", "httpx2") for c in type(e).__mro__)
+
+
 def _call(models: list[str], fn):
     """Run fn(model) on the first model that exists and isn't overloaded. Any Gemini API failure becomes a readable AIError.
     A model that runs out of time gets one replacement, so the wait is at most two time limits."""
-    import httpx
     from google.genai import errors
     last, timeouts = None, 0
     for model in models:
         try:
             return fn(model), model
-        except httpx.TimeoutException as e:
-            timeouts += 1
-            if timeouts == 2:
-                raise AIError("The AI is taking too long right now. Try again in a minute.") from e
         except errors.APIError as e:
             last = e
             if e.code in (404, 500, 503, 504):  # retired or overloaded: try the next model
@@ -131,6 +131,12 @@ def _call(models: list[str], fn):
             if e.code in (400, 401, 403):
                 raise AIError(f"Gemini rejected the request ({e.code}). Check GEMINI_API_KEY on the server.") from e
             raise AIError(f"Gemini error {e.code}: {e.message}") from e
+        except Exception as e:
+            if not _is_timeout(e):
+                raise
+            timeouts += 1
+            if timeouts == 2:
+                raise AIError("The AI is taking too long right now. Try again in a minute.") from e
     if timeouts or (last is not None and last.code != 404):
         raise AIError("Gemini is overloaded right now. Wait a few seconds and click again.") from last
     raise AIError(f"No available Gemini model ({', '.join(models)}): {last}")
