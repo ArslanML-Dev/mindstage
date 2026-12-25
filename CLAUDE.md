@@ -8,9 +8,9 @@ AI classroom: a teacher's notes become a live lesson (Gemini), students follow o
 - Deploy: backend Docker on Render (`render.yaml`), DB on Neon, frontend on Vercel. CI: `.github/workflows/ci.yml`.
 
 ## Key files
-- `backend/app/main.py` routes · `ai.py` Gemini lesson + embeddings · `rag.py` vector search · `live.py` WebSocket rooms · `schemas.py` lesson validation · `notes.py` PDF/DOCX/text parsing · `cache.py` shared AI cache · `security.py` token hashing, headers, body cap · `ratelimit.py` limits + socket token bucket.
+- `backend/app/main.py` routes · `ai.py` Gemini lesson + embeddings · `rag.py` vector search · `live.py` WebSocket rooms · `schemas.py` lesson validation · `notes.py` PDF/DOCX/text parsing · `progress.py` learning loop (Leitner replay, weak topics, who needs help) · `cache.py` shared AI cache · `security.py` token hashing, headers, body cap · `ratelimit.py` limits + socket token bucket.
 - `backend/alembic/` migrations · `backend/tests/` pytest (needs a real Postgres with pgvector).
-- `frontend/app/board` smartboard mode (main mode: topic in, full-screen lesson); `frontend/app/{teach,class,join}` online live class; `class/[code]/{story,revise,handout}` self-paced pages · `frontend/lib/api.ts` REST client · `frontend/lib/useLive.ts` WebSocket hook · `frontend/lib/qr.ts` QR encoder · `frontend/components/` scene and visual renderers.
+- `frontend/app/board` smartboard mode (main mode: topic in, full-screen lesson); `frontend/app/{teach,class,join}` online live class; `frontend/app/me` student plan and progress; `frontend/app/teach/overview` report across classes; `class/[code]/{story,revise,handout}` self-paced pages · `frontend/lib/api.ts` REST client · `frontend/lib/useLive.ts` WebSocket hook · `frontend/lib/qr.ts` QR encoder · `frontend/components/` scene and visual renderers.
 
 ## Commands
 ```bash

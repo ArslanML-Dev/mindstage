@@ -157,3 +157,12 @@ body::before { content: ""; position: fixed; inset: 0; pointer-events: none; z-i
 @keyframes tl-y { from { height: 0; } }
 @keyframes tl-x { from { width: 0; } }
 @keyframes wave { from { transform: scaleY(0.35); } to { transform: scaleY(1); } }
+/* My progress: a pool of light over each topic, as bright as the topic is solid */
+.light-pool { position: absolute; inset: 0 0 -28px; z-index: -1; pointer-events: none; opacity: var(--beam);
+  background: radial-gradient(48% 34% at 50% 66%, rgb(242 181 68 / 0.38), transparent 100%),
+    linear-gradient(rgb(255 243 209 / 0.05), rgb(242 181 68 / 0.30) 62%, transparent 92%);
+  -webkit-mask: conic-gradient(from 162deg at 50% -30%, #0000, #000 9deg 27deg, #0000 36deg) add, radial-gradient(50% 32% at 50% 67%, #000 10%, #0000);
+  mask: conic-gradient(from 162deg at 50% -30%, #0000, #000 9deg 27deg, #0000 36deg) add, radial-gradient(50% 32% at 50% 67%, #000 10%, #0000);
+  animation: light-up 1.1s ease-out both; animation-delay: calc(150ms + var(--i, 0) * 110ms); }
+@keyframes light-up { from { opacity: 0; } to { opacity: var(--beam); } }
+@media (prefers-reduced-motion: reduce) { .light-pool { animation: none; } }

@@ -14,7 +14,7 @@ from fastapi import WebSocket
 from sqlalchemy import delete, func, select
 from sqlalchemy.dialects.postgresql import insert
 
-from .db import LostSignal, SessionLocal
+from .db import Lesson, LostSignal, SessionLocal
 
 MAX_PER_ROOM = 300  # sockets in one class on one instance; more is a flood, not a class
 
@@ -35,29 +35,29 @@ class LiveHub:
         return bool(room) and len(room.teachers) + len(room.students) >= MAX_PER_ROOM
 
     @staticmethod
-    def mark_lost(classroom_id: int, scene: int, name: str, lost: bool) -> int:
+    def mark_lost(classroom_id: int, scene: int, student_id: str, name: str, lost: bool) -> int:
         """Record or clear one student's 'I'm lost' for a scene; returns how many are lost there now."""
         with SessionLocal() as db:
+            lesson_id = db.scalar(select(func.max(Lesson.id)).where(Lesson.classroom_id == classroom_id))
+            if lesson_id is None:
+                return 0
             if lost:
-                db.execute(insert(LostSignal).values(classroom_id=classroom_id, scene=scene, student=name)
+                db.execute(insert(LostSignal).values(classroom_id=classroom_id, lesson_id=lesson_id, scene=scene,
+                                                     student_id=student_id, student=name)
                            .on_conflict_do_nothing(constraint="uq_lost_signal"))
             else:
-                db.execute(delete(LostSignal).where(LostSignal.classroom_id == classroom_id,
-                                                    LostSignal.scene == scene, LostSignal.student == name))
+                db.execute(delete(LostSignal).where(LostSignal.lesson_id == lesson_id, LostSignal.scene == scene,
+                                                    LostSignal.student_id == student_id))
             db.commit()
-            return db.scalar(select(func.count()).where(LostSignal.classroom_id == classroom_id,
+            return db.scalar(select(func.count()).where(LostSignal.lesson_id == lesson_id,
                                                         LostSignal.scene == scene)) or 0
 
     @staticmethod
-    def lost_counts(db, classroom_id: int) -> dict[int, int]:
+    def lost_counts(db, lesson_id: int) -> dict[int, int]:
         """How many students are lost on each scene (scenes with nobody lost are left out)."""
-        rows = db.execute(select(LostSignal.scene, func.count()).where(LostSignal.classroom_id == classroom_id)
+        rows = db.execute(select(LostSignal.scene, func.count()).where(LostSignal.lesson_id == lesson_id)
                           .group_by(LostSignal.scene)).all()
         return {scene: n for scene, n in rows if n}
-
-    @staticmethod
-    def reset_lost(db, classroom_id: int):
-        db.execute(delete(LostSignal).where(LostSignal.classroom_id == classroom_id))
 
     async def join(self, code: str, ws: WebSocket, role: str, name: str = ""):
         async with self.lock:

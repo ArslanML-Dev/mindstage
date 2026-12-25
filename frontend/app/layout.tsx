@@ -1,4 +1,4 @@
-import type { Metadata } from "next";
+import type { Metadata, Viewport } from "next";
 import { Fraunces, IBM_Plex_Mono, Instrument_Sans } from "next/font/google";
 import Link from "next/link";
 import ServerStatus from "@/components/ServerStatus";
@@ -14,6 +14,8 @@ export const metadata: Metadata = {
   description: "Turn teacher notes into live visual lessons synced to every student, with quizzes and doubts answered from the notes.",
 };
 
+export const viewport: Viewport = { themeColor: "#110a0b" };
+
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
     <html lang="en" className={`${fraunces.variable} ${instrument.variable} ${plexMono.variable}`}>
@@ -25,9 +27,10 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
             </Link>
             <div className="flex items-center gap-4 text-[15px] font-medium text-mist sm:gap-6">
               <ServerStatus />
-              <Link href="/board" className="transition-colors hover:text-paper">Smartboard</Link>
+              <Link href="/board" className="hidden transition-colors hover:text-paper sm:inline">Smartboard</Link>
               <Link href="/teach" className="hidden transition-colors hover:text-paper sm:inline">Live class</Link>
-              <Link href="/join" className="transition-colors hover:text-paper">Join a class</Link>
+              <Link href="/join" className="transition-colors hover:text-paper"><span className="sm:hidden">Join</span><span className="hidden sm:inline">Join a class</span></Link>
+              <Link href="/me" className="transition-colors hover:text-paper">My progress</Link>
             </div>
           </nav>
           <div className="marquee-bulbs" aria-hidden />

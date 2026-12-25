@@ -24,7 +24,10 @@ export default function NewBoard() {
   const [website, setWebsite] = useState(""); // honeypot
   const [mine, setMine] = useState<SavedClass[]>([]);
 
-  useEffect(() => setMine(savedClasses().slice(0, 6)), []);
+  useEffect(() => {
+    setMine(savedClasses().slice(0, 6));
+    setTopic((new URLSearchParams(window.location.search).get("topic") ?? "").slice(0, 120)); // from the class report
+  }, []);
 
   async function start(e: React.FormEvent) {
     e.preventDefault();

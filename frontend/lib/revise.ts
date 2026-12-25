@@ -25,10 +25,14 @@ export function saveDeck(code: string, topic: string, deck: Deck) {
   localStorage.setItem(key(code, topic), JSON.stringify(deck));
 }
 
-/** New state for a card after one answer. */
+/**
+ * New state for a card after one answer, by the same rule the server uses (backend/app/progress.py): right first
+ * time starts in box 1, right when due moves up one, right too early changes nothing, wrong goes back to box 0.
+ */
 export function grade(prev: CardState | undefined, correct: boolean, now = Date.now()): CardState {
-  const box = correct ? Math.min((prev?.box ?? -1) + 1, BOX_DAYS.length - 1) : 0;
-  return { box, due: now + BOX_DAYS[box] * DAY, seen: (prev?.seen ?? 0) + 1, right: (prev?.right ?? 0) + (correct ? 1 : 0) };
+  const early = correct && !!prev && now < prev.due;
+  const box = !correct ? 0 : !prev ? 1 : early ? prev.box : Math.min(prev.box + 1, BOX_DAYS.length - 1);
+  return { box, due: early ? prev.due : now + BOX_DAYS[box] * DAY, seen: (prev?.seen ?? 0) + 1, right: (prev?.right ?? 0) + (correct ? 1 : 0) };
 }
 
 /** Cards due now: never seen, or past their due time. Lower boxes (shakier cards) first. */

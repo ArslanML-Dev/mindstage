@@ -120,6 +120,7 @@ export default function TeacherConsole({ params }: { params: Promise<{ code: str
       setScene(0);
       setStats({});
       setLost({});
+      setDoubts([]);
       setConfirmReplace(false);
     } catch (err) {
       setError((err as Error).message);
@@ -314,15 +315,18 @@ export default function TeacherConsole({ params }: { params: Promise<{ code: str
           </section>
 
           <InsightsPanel code={code} token={token} />
+          <p className="text-mist">
+            Teaching more than one class? <Link href="/teach/overview" className="text-spot underline underline-offset-4">See weak topics and who needs help across all of them</Link>.
+          </p>
 
           {confirmReplace ? (
             <div className="flex items-center gap-3 text-sm">
-              <span className="text-mist">Replace this lesson? Students will be moved to the new one.</span>
-              <button onClick={() => setData(null)} className="press rounded-full bg-red-400/90 px-4 py-1.5 font-semibold text-ink">Yes, replace</button>
+              <span className="text-mist">Start a new lesson in this class? Students move to it, and can still revise this one.</span>
+              <button onClick={() => setData(null)} className="press rounded-full bg-red-400/90 px-4 py-1.5 font-semibold text-ink">Yes, start a new one</button>
               <button onClick={() => setConfirmReplace(false)} className="text-mist underline">Cancel</button>
             </div>
           ) : (
-            <button onClick={() => setConfirmReplace(true)} className="text-sm text-mist underline hover:text-paper">Replace with new notes</button>
+            <button onClick={() => setConfirmReplace(true)} className="text-sm text-mist underline hover:text-paper">Teach a new lesson in this class</button>
           )}
         </>
       )}

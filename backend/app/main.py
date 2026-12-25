@@ -10,21 +10,22 @@ from fastapi import (Depends, FastAPI, File, Form, Header, HTTPException, Reques
                      WebSocketDisconnect)
 from fastapi.concurrency import run_in_threadpool
 from fastapi.middleware.cors import CORSMiddleware
-from sqlalchemy import case, func, select
+from sqlalchemy import String, case, cast, delete, func, literal, select, update
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.orm import Session
 
-from . import ai, cache, rag, ratelimit
+from . import ai, cache, progress, rag, ratelimit
 from .config import get_settings
-from .db import Answer, Classroom, Doubt, Lesson, SessionLocal, get_db
+from .db import Answer, Classroom, Doubt, Lesson, LostSignal, Review, SessionLocal, get_db
 from .live import hub
 from .notes import MAX_BYTES, NotesError, extract_text
 from .ratelimit import TokenBucket
 from .schemas import (AskIn, AskOut, ClassroomCreate, ClassroomCreated, ClassroomInfo, ExplainIn, ExplainOut,
-                      InsightsOut, LessonOut, NarrationIn, NarrationOut, Source, CueIn, CueOut, ChallengeOut)
+                      InsightsOut, LessonOut, NarrationIn, NarrationOut, Source, CueIn, CueOut, ChallengeOut,
+                      CoachIn, CoachOut, OverviewIn, OverviewOut, ProgressOut, ReviewIn, ReviewOut)
 from .schemas import Lesson as LessonSchema
 from .security import (HardeningMiddleware, clean_name, client_ip, hash_token, redact_server_logs, request_ip,
-                       token_matches)
+                       student_id_for, token_matches)
 
 redact_server_logs()
 
@@ -34,7 +35,7 @@ app = FastAPI(title="MindStage API", version="1.0.0",
               description="AI classroom: notes → cinematic lessons, live sync, and RAG answers from the notes.")
 ORIGINS = [o.strip() for o in get_settings().cors_origins.split(",") if o.strip()]
 app.add_middleware(CORSMiddleware, allow_origins=ORIGINS, allow_methods=["GET", "POST"],
-                   allow_headers=["Content-Type", "X-Teacher-Token", "If-None-Match"], expose_headers=["ETag"])
+                   allow_headers=["Content-Type", "X-Teacher-Token", "X-Student-Key", "If-None-Match"], expose_headers=["ETag"])
 app.add_middleware(HardeningMiddleware)
 
 CODE_ALPHABET = string.ascii_uppercase.replace("O", "").replace("I", "") + "23456789"
@@ -144,17 +145,15 @@ def create_lesson(code: str, notes: str = Form(""), topic: str = Form("", max_le
         chunks = rag.index_notes(db, room.id, indexed, embedded)
     except (NotesError, ai.AIError) as e:
         raise HTTPException(422, str(e)) from e
-    if room.lesson:
-        db.delete(room.lesson)
-        db.flush()
-    db.add(Lesson(classroom_id=room.id, topic=lesson.topic, content=lesson.model_dump(by_alias=True), engine=engine))
+    # Earlier lessons stay: the newest is the live one, and students keep revising the rest.
+    row = Lesson(classroom_id=room.id, topic=lesson.topic, content=lesson.model_dump(by_alias=True), engine=engine)
+    db.add(row)
     room.current_scene = 0
-    hub.reset_lost(db, room.id)
     db.commit()
     # Tell students already waiting in the room to load the new lesson (no polling needed).
     from_thread.run(hub.to_all, room.code, {"type": "lesson"})
     from_thread.run(hub.to_all, room.code, {"type": "scene", "index": 0})
-    return LessonOut(code=room.code, engine=engine, lesson=lesson, chunks_indexed=chunks)
+    return LessonOut(code=room.code, engine=engine, lesson=lesson, chunks_indexed=chunks, lesson_id=row.id)
 
 
 @app.get("/api/classrooms/{code}/lesson", response_model=LessonOut)
@@ -169,12 +168,12 @@ def get_lesson(code: str, response: Response, if_none_match: str | None = Header
     if if_none_match == etag:
         return Response(status_code=304, headers=headers)
     response.headers.update(headers)
-    return LessonOut(code=room.code, engine=room.lesson.engine,
+    return LessonOut(code=room.code, engine=room.lesson.engine, lesson_id=room.lesson.id,
                      lesson=LessonSchema.model_validate(room.lesson.content))
 
 
 @app.post("/api/classrooms/{code}/ask", response_model=AskOut)
-async def ask(code: str, body: AskIn):
+async def ask(code: str, body: AskIn, x_student_key: str | None = Header(None)):
     ratelimit.check("ask", code.upper())
     student = clean_name(body.student)
 
@@ -190,7 +189,8 @@ async def ask(code: str, body: AskIn):
                 out = AskOut(answer=text, sources=sources).model_dump()
                 if hits:
                     cache.put(db, key, out)
-            db.add(Doubt(classroom_id=room.id, student=student, question=body.question, answer=out["answer"],
+            db.add(Doubt(classroom_id=room.id, lesson_id=room.lesson.id if room.lesson else None,
+                         student_id=student_id_for(x_student_key, room.id, student), student=student, question=body.question, answer=out["answer"],
                          sources=out["sources"]))
             db.commit()
             return room.code, AskOut.model_validate(out)
@@ -238,7 +238,7 @@ def _question_stats(db: Session, room: Classroom) -> list[dict]:
     """Every checkpoint question with its answer counts per option."""
     lesson = LessonSchema.model_validate(room.lesson.content)
     rows = db.execute(select(Answer.scene, Answer.question, Answer.choice, func.count())
-                      .where(Answer.classroom_id == room.id)
+                      .where(Answer.lesson_id == room.lesson.id)
                       .group_by(Answer.scene, Answer.question, Answer.choice)).all()
     counts: dict[tuple[int, int], list[int]] = {}
     for scene, question, choice, n in rows:
@@ -259,15 +259,16 @@ def _question_stats(db: Session, room: Classroom) -> list[dict]:
 def report(code: str, x_teacher_token: str | None = Header(None), db: Session = Depends(get_db)):
     room = get_classroom(code, db)
     require_teacher(room, x_teacher_token)
-    rows = db.execute(select(Answer.student, func.count(), func.sum(case((Answer.correct, 1), else_=0)))
-                      .where(Answer.classroom_id == room.id).group_by(Answer.student)).all()
-    doubts = db.scalars(select(Doubt).where(Doubt.classroom_id == room.id).order_by(Doubt.created_at)).all()
+    lesson_id = room.lesson.id if room.lesson else None
+    rows = db.execute(select(func.max(Answer.student), func.count(), func.sum(case((Answer.correct, 1), else_=0)))
+                      .where(Answer.lesson_id == lesson_id).group_by(Answer.student_id)).all()
+    doubts = db.scalars(select(Doubt).where(Doubt.classroom_id == room.id, Doubt.lesson_id == lesson_id).order_by(Doubt.created_at)).all()
     questions = _question_stats(db, room) if room.lesson else []
     return {"students": [{"name": n, "answered": a, "correct": int(c or 0)} for n, a, c in rows],
             "doubts": [{"student": d.student, "question": d.question, "answer": d.answer} for d in doubts],
             "questions": [{"scene": q["scene"], "question": q["question_index"], "counts": q["counts"]}
                           for q in questions],
-            "lost": {str(k): v for k, v in hub.lost_counts(db, room.id).items()}}
+            "lost": {str(k): v for k, v in (hub.lost_counts(db, lesson_id) if lesson_id else {}).items()}}
 
 
 @app.post("/api/classrooms/{code}/insights", response_model=InsightsOut)
@@ -282,11 +283,11 @@ async def insights(code: str, x_teacher_token: str | None = Header(None)):
             if not room.lesson:
                 raise HTTPException(404, "Generate a lesson first.")
             questions = _question_stats(db, room)
-            doubts = db.scalars(select(Doubt.question).where(Doubt.classroom_id == room.id)
+            doubts = db.scalars(select(Doubt.question).where(Doubt.lesson_id == room.lesson.id)
                                 .order_by(Doubt.created_at)).all()
-            students = db.scalar(select(func.count(func.distinct(Answer.student)))
-                                 .where(Answer.classroom_id == room.id)) or 0
-            lost = hub.lost_counts(db, room.id)
+            students = db.scalar(select(func.count(func.distinct(Answer.student_id)))
+                                 .where(Answer.lesson_id == room.lesson.id)) or 0
+            lost = hub.lost_counts(db, room.lesson.id)
             result, engine = ai.class_insights(room.lesson.topic, questions, lost, list(doubts))
             answers = sum(sum(q["counts"]) for q in questions)
             right = sum(q["counts"][q["answer_index"]] for q in questions)
@@ -386,9 +387,106 @@ async def challenge(code: str):
         raise HTTPException(422, str(e)) from e
 
 
-def _scene_stats(db: Session, room_id: int, scene: int, question: int) -> dict:
+def require_student(key: str | None) -> str:
+    student_id = student_id_for(key)
+    if student_id.startswith("name:"):
+        raise HTTPException(400, "That progress code isn't complete. It has 20 letters and numbers.")
+    return student_id
+
+
+def find_question(db: Session, code: str, lesson_id: int, scene: int, question: int):
+    """A question from any lesson this class was taught, with its scene."""
+    room = get_classroom(code, db)
+    row = db.get(Lesson, lesson_id)
+    if not row or row.classroom_id != room.id:
+        raise HTTPException(404, "That lesson isn't part of this class.")
+    try:
+        sc = LessonSchema.model_validate(row.content).scenes[scene]
+        return sc, sc.mcqs[question]
+    except IndexError as e:
+        raise HTTPException(422, "That question doesn't exist.") from e
+
+
+@app.get("/api/me", response_model=ProgressOut)
+def my_progress(request: Request, x_student_key: str | None = Header(None), db: Session = Depends(get_db)):
+    """What this student should revise now, and how far they have come. The key is the only way in."""
+    ratelimit.check("progress_ip", request_ip(request))
+    student_id = require_student(x_student_key)
+    ratelimit.check("progress", student_id)
+    return progress.student_progress(db, student_id)
+
+
+@app.post("/api/me/forget")
+def forget_me(x_student_key: str | None = Header(None), db: Session = Depends(get_db)):
+    """Cut every link between this student and their data. Revision history is deleted; class answers stay in the
+    class totals, but with no name, and under a fresh random id per class so they can't be joined up again."""
+    student_id = require_student(x_student_key)
+    ratelimit.check("progress", student_id)
+    db.execute(delete(Review).where(Review.student_id == student_id))
+    gone = literal(f"gone:{secrets.token_hex(12)}:")
+    for model in (Answer, Doubt, LostSignal):
+        db.execute(update(model).where(model.student_id == student_id).values(
+            student="Former student", student_id=gone + cast(model.classroom_id, String)))
+    db.commit()
+    return {"status": "forgotten"}
+
+
+@app.post("/api/classrooms/{code}/review", response_model=ReviewOut)
+def review(code: str, body: ReviewIn, x_student_key: str | None = Header(None), db: Session = Depends(get_db)):
+    """Log one revision answer. The server marks it, so progress can't be claimed, only earned."""
+    student_id = require_student(x_student_key)
+    ratelimit.check("review", student_id)
+    ratelimit.check("review_class", code.upper())
+    _, mcq = find_question(db, code, body.lesson_id, body.scene, body.question)
+    correct = mcq.answer_index == body.choice
+    db.add(Review(lesson_id=body.lesson_id, student_id=student_id, student=clean_name(body.student), scene=body.scene,
+                  question=body.question, correct=correct))
+    db.commit()
+    days = progress.days_until_back(db, student_id, body.lesson_id, body.scene, body.question)
+    return ReviewOut(correct=correct, back_in_days=days)
+
+
+@app.post("/api/classrooms/{code}/coach", response_model=CoachOut)
+async def coach(code: str, body: CoachIn):
+    """GenAI: why this wrong option was tempting, plus a new question on the same idea. A question has only three
+    wrong options, so a whole class making mistakes costs at most three calls per question."""
+
+    def work():
+        with SessionLocal() as db:
+            scene, mcq = find_question(db, code, body.lesson_id, body.scene, body.question)
+            if body.choice == mcq.answer_index:
+                raise HTTPException(422, "That answer was right.")
+            key = cache.make_key("coach", body.lesson_id, body.scene, body.question, body.choice)
+            if hit := cache.get(db, key):
+                return CoachOut.model_validate(hit)
+            ratelimit.check("coach", code.upper())
+            result, engine = ai.coach(scene.title, scene.story, scene.analogy, mcq, body.choice)
+            out = CoachOut(engine=engine, **result.model_dump())
+            cache.put(db, key, out.model_dump())
+            return out
+
+    try:
+        return await run_in_threadpool(work)
+    except ai.AIError as e:
+        raise HTTPException(502, str(e)) from e
+
+
+@app.post("/api/overview", response_model=OverviewOut)
+def overview(body: OverviewIn, request: Request, db: Session = Depends(get_db)):
+    """Weak topics and who needs help across a teacher's classes. There is no login: each class is opened by its
+    own teacher key, and a class whose key doesn't match is left out."""
+    ratelimit.check("overview_ip", request_ip(request))
+    keys = {c.code.upper(): c.token for c in body.classes}
+    rooms = [r for r in db.scalars(select(Classroom).where(Classroom.code.in_(keys)))
+             if token_matches(keys[r.code], r.teacher_token)]
+    if not rooms:
+        raise HTTPException(403, "None of these classes could be opened with the keys in this browser.")
+    return progress.teacher_overview(db, rooms)
+
+
+def _scene_stats(db: Session, lesson_id: int, scene: int, question: int) -> dict:
     rows = db.execute(select(Answer.choice, func.count()).where(
-        Answer.classroom_id == room_id, Answer.scene == scene, Answer.question == question)
+        Answer.lesson_id == lesson_id, Answer.scene == scene, Answer.question == question)
         .group_by(Answer.choice)).all()
     counts = [0, 0, 0, 0]
     for choice, n in rows:
@@ -397,7 +495,8 @@ def _scene_stats(db: Session, room_id: int, scene: int, question: int) -> dict:
 
 
 @app.websocket("/ws/{code}")
-async def live(ws: WebSocket, code: str, role: str = "student", name: str = "Student", token: str = ""):
+async def live(ws: WebSocket, code: str, role: str = "student", name: str = "Student", token: str = "",
+               key: str = ""):
     code, name = code.upper(), clean_name(name)
     role = "teacher" if role == "teacher" else "student"
     ip = client_ip(ws.headers, ws.client.host if ws.client else None)
@@ -410,6 +509,7 @@ async def live(ws: WebSocket, code: str, role: str = "student", name: str = "Stu
             await ws.close(code=4403)
             return
         room_id, current = room.id, room.current_scene
+    student_id = student_id_for(key, room_id, name)
     if hub.is_full(code):
         await ws.close(code=4413)
         return
@@ -427,7 +527,7 @@ async def live(ws: WebSocket, code: str, role: str = "student", name: str = "Stu
                     break
                 continue
             try:
-                await _handle(ws, code, room_id, role, name, json.loads(raw))
+                await _handle(ws, code, room_id, role, student_id, name, json.loads(raw))
             except (KeyError, ValueError, TypeError, IndexError, AttributeError):
                 continue  # one malformed message must not drop the live connection
     except WebSocketDisconnect:
@@ -436,7 +536,7 @@ async def live(ws: WebSocket, code: str, role: str = "student", name: str = "Stu
         await hub.leave(code, ws)
 
 
-async def _handle(ws: WebSocket, code: str, room_id: int, role: str, name: str, msg: dict):
+async def _handle(ws: WebSocket, code: str, room_id: int, role: str, student_id: str, name: str, msg: dict):
     """Apply one live message: teacher scene change, student checkpoint answer, or student 'I'm lost'."""
     kind = msg.get("type")
     if role == "teacher" and kind == "goto":
@@ -452,22 +552,23 @@ async def _handle(ws: WebSocket, code: str, room_id: int, role: str, name: str, 
         if min(scene, question, choice) < 0 or choice > 3:
             return
         with SessionLocal() as db:
-            lesson = LessonSchema.model_validate(db.get(Classroom, room_id).lesson.content)
+            row = db.get(Classroom, room_id).lesson
+            lesson = LessonSchema.model_validate(row.content)
             correct = lesson.scenes[scene].mcqs[question].answer_index == choice
             # Only the first answer counts: a refresh or a script can't stuff the live stats.
-            db.execute(insert(Answer).values(classroom_id=room_id, student=name, scene=scene, question=question,
-                                             choice=choice, correct=correct)
+            db.execute(insert(Answer).values(classroom_id=room_id, lesson_id=row.id, student_id=student_id, student=name,
+                                             scene=scene, question=question, choice=choice, correct=correct)
                        .on_conflict_do_nothing(constraint="uq_answer_once"))
             db.commit()
             first = db.execute(select(Answer.choice, Answer.correct).where(
-                Answer.classroom_id == room_id, Answer.student == name, Answer.scene == scene,
+                Answer.lesson_id == row.id, Answer.student_id == student_id, Answer.scene == scene,
                 Answer.question == question)).one()
-            stats = _scene_stats(db, room_id, scene, question)
+            stats = _scene_stats(db, row.id, scene, question)
         await ws.send_json({"type": "answer_result", "scene": scene, "question": question,
                             "choice": first.choice, "correct": first.correct})
         await hub.to_teachers(code, stats)
     elif role == "student" and kind == "lost":
         scene = int(msg["scene"])
         if 0 <= scene < 50:
-            count = hub.mark_lost(room_id, scene, name, bool(msg.get("on", True)))
+            count = hub.mark_lost(room_id, scene, student_id, name, bool(msg.get("on", True)))
             await hub.to_teachers(code, {"type": "lost", "scene": scene, "count": count})
