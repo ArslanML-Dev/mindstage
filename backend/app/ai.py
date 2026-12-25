@@ -6,13 +6,17 @@ hash-based embeddings), so it can be deployed and tested before a key is added.
 """
 import hashlib
 import json
+import logging
 import math
 import re
+import time
 
 from pydantic import ValidationError
 
 from .config import EMBED_DIM, get_settings
 from .schemas import Coach, MCQ, Cue, Insights, Lesson
+
+log = logging.getLogger("uvicorn.error")  # the logger the server already prints
 
 MAX_TRIES = 3
 
@@ -89,11 +93,14 @@ class AIError(Exception):
 TEXT_FALLBACKS = ["gemini-3.8-flash", "gemini-3.6-flash", "gemini-3.5-flash-lite"]
 # Short in-class answers: the fastest model first, because a student is waiting.
 QUICK_MODELS = ["gemini-3.5-flash-lite", "gemini-3.6-flash"]
+# A new lesson: the teacher is waiting in front of a class. The newest model often stalls or is overloaded, so it goes last.
+LESSON_MODELS = ["gemini-3.6-flash", "gemini-3.5-flash-lite"]
 EMBED_FALLBACKS = ["gemini-embedding-001", "gemini-embedding-2-preview"]
 
 
 # Seconds one model gets. Someone is waiting on the short ones mid-class, so they also ask for light thinking.
 QUICK_SECONDS = 20
+LESSON_SECONDS = 45
 LONG_SECONDS = 90
 
 
@@ -122,10 +129,14 @@ def _call(models: list[str], fn):
     from google.genai import errors
     last, timeouts = None, 0
     for model in models:
+        start = time.monotonic()
         try:
-            return fn(model), model
+            out = fn(model)
+            log.info("ai: %s answered in %.1fs", model, time.monotonic() - start)
+            return out, model
         except errors.APIError as e:
             last = e
+            log.warning("ai: %s failed with %s after %.1fs", model, e.code, time.monotonic() - start)
             if e.code in (404, 500, 503, 504):  # retired or overloaded: try the next model
                 continue
             if e.code == 429:
@@ -137,6 +148,7 @@ def _call(models: list[str], fn):
             if not _is_timeout(e):
                 raise
             timeouts += 1
+            log.warning("ai: %s ran out of time after %.1fs", model, time.monotonic() - start)
             if timeouts == 2:
                 raise AIError("The AI is taking too long right now. Try again in a minute.") from e
     if timeouts or (last is not None and last.code != 404):
@@ -160,14 +172,15 @@ def generate_lesson(notes: str, from_topic: bool = False) -> tuple[Lesson, str]:
         return Lesson.model_validate(DEMO_LESSON), "demo"
     from google.genai import types
 
-    client, last_error = _client(), None
+    client, last_error = _client(LESSON_SECONDS), None
     source, rule = (TOPIC_SOURCE, TOPIC_RULE) if from_topic else (NOTES_SOURCE, NOTES_RULE)
     prompt = LESSON_PROMPT.format(source=source.format(notes=notes[:15000]), rule=rule)
-    models = _candidates(s.gemini_model, TEXT_FALLBACKS)
+    models = LESSON_MODELS + [s.gemini_model]
     for _ in range(MAX_TRIES):
         resp, model = _call(models, lambda m: client.models.generate_content(
             model=m, contents=prompt,
-            config=types.GenerateContentConfig(response_mime_type="application/json", temperature=0.6)))
+            config=types.GenerateContentConfig(response_mime_type="application/json", temperature=0.6,
+                                               thinking_config=_light_thinking())))
         models = [model]  # stick with the model that worked
         try:
             return parse_lesson(resp.text), model
