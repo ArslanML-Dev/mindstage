@@ -29,7 +29,7 @@ export default function NewBoard() {
   return (
     <div className="mx-auto max-w-4xl py-8 sm:py-14">
       <h1>What are you teaching today?</h1>
-      <p className="lead mt-4 max-w-2xl">You get a lesson for the classroom board in about half a minute. Students only need to watch.</p>
+      <p className="lead mt-4 max-w-2xl">You get a lesson for the classroom board in under a minute. Students only need to watch.</p>
       <form onSubmit={(e) => { e.preventDefault(); void make({ topic, notes, file, website }); }} className="mt-8">
         <div className="ask-row">
           <input value={topic} onChange={(e) => setTopic(e.target.value)} maxLength={120} autoFocus={!more} placeholder="Type a topic" aria-label="Topic" />

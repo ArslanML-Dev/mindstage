@@ -75,7 +75,7 @@ function Drawing({ v, focus, onFocus }: Props<"drawing">) {
       <div ref={labels}>
         {v.parts.map((p, i) => (
           <button key={i} type="button" onClick={() => onFocus(focus === i ? -1 : i)} {...pressed(focus, i)}
-            style={{ ...css({ "--c": `var(--t-${pic.figure.parts[i].colour})` }), position: "absolute", left: at[i]?.[0] ?? 0, top: at[i]?.[1] ?? 0, translate: "-50% -50%", visibility: at[i] ? "visible" : "hidden" }}>{p.name}</button>
+            style={{ ...css({ "--c": `var(--t-${pic.figure.parts[i].colour})` }), position: "absolute", left: at[i]?.[0] ?? 0, top: at[i]?.[1] ?? 0, translate: "-50% -50%", visibility: at[i] ? "visible" : "hidden" }}>{p.name.replace(/^[a-z](?=[a-z])/, (c) => c.toUpperCase())}</button>
         ))}
       </div>
     </div>
@@ -102,8 +102,8 @@ const name = (v: Extract<V, { type: "flowchart" }>, id: string) => v.nodes.find(
 function Chain({ rows, focus, onFocus }: { rows: { head: string; body?: string }[]; focus: number; onFocus: (i: number) => void }) {
   const figure = useMemo(() => chainFigure(rows.length, 100), [rows.length]);
   return (
-    <div className="grid grid-cols-[5em_1fr] gap-x-[0.8em]" style={{ height: `${rows.length * 5}em` }}>
-      <GrainView figure={figure} focus={focus} count={Math.min(6000, rows.length * 1100)} className="h-full w-full" />
+    <div className="grid grid-cols-[5em_1fr] grid-rows-[minmax(0,1fr)] gap-x-[0.8em]" style={{ height: `${rows.length * 5}em` }}>
+      <div className="relative"><GrainView figure={figure} focus={focus} count={Math.min(6000, rows.length * 1100)} className="absolute inset-0 h-full w-full" /></div>
       <ol className="grid h-full" style={{ gridTemplateRows: `repeat(${rows.length}, minmax(0, 1fr))` }}>
         {rows.map((r, i) => (
           <li key={i} className="flex items-center">
