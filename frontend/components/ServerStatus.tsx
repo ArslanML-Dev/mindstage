@@ -12,7 +12,7 @@ export default function ServerStatus() {
   useEffect(() => {
     let done = false;
     const slow = setTimeout(() => !done && setState("waking"), 2500);
-    api<{ ai: string }>("/api/health", { retries: 6, timeoutMs: 60_000 })
+    api<{ ai: string }>("/api/health", { retries: 6, timeoutMs: 60_000, guest: true })
       .then((h) => setState(h.ai === "gemini" ? "gemini" : "demo"))
       .catch(() => setState("down"))
       .finally(() => { done = true; clearTimeout(slow); });

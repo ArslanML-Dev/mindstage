@@ -364,7 +364,7 @@ class ClassKey(BaseModel):
 
 
 class OverviewIn(BaseModel):
-    classes: Annotated[list[ClassKey], Field(min_length=1, max_length=50)]
+    classes: Annotated[list[ClassKey], Field(max_length=50)] = []  # classes made without an account
 
 
 class ClassTopic(BaseModel):
@@ -417,3 +417,69 @@ class OverviewOut(BaseModel):
     topics: list[TopicRow]
     students: list[StudentRow]
     lessons: list[TaughtLesson]
+
+
+Password = Annotated[str, Field(min_length=8, max_length=128)]
+AnyPassword = Annotated[str, Field(min_length=1, max_length=128)]
+Email = Annotated[str, Field(min_length=3, max_length=254)]
+
+
+class SignUpIn(BaseModel):
+    name: Annotated[str, Field(min_length=1, max_length=40)]
+    email: Email
+    password: Password
+    role: Literal["teacher", "student"]
+    website: str = ""  # honeypot
+
+
+class LoginIn(BaseModel):
+    email: Email
+    password: AnyPassword
+
+
+class ResetIn(BaseModel):
+    email: Email
+    recovery_code: Annotated[str, Field(min_length=1, max_length=40)]
+    new_password: Password
+
+
+class PasswordIn(BaseModel):
+    password: AnyPassword
+
+
+class PasswordChangeIn(PasswordIn):
+    new_password: Password
+
+
+class NameIn(BaseModel):
+    name: Annotated[str, Field(min_length=1, max_length=40)]
+
+
+class AccountOut(BaseModel):
+    name: str
+    email: str
+    role: Literal["teacher", "student"]
+
+
+class SignedIn(BaseModel):
+    account: AccountOut
+    access_token: str
+    expires_in: int
+    recovery_code: str | None = None  # only right after sign-up or a reset
+
+
+class MyClass(BaseModel):
+    code: str
+    title: str
+    created_at: datetime
+    lessons: int
+
+
+class ClaimIn(BaseModel):
+    student_key: Annotated[str, Field(max_length=40)] | None = None
+    classes: Annotated[list[ClassKey], Field(max_length=50)] = []
+
+
+class ClaimOut(BaseModel):
+    classes: int
+    answers: int

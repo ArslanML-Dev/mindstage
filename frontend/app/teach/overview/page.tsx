@@ -3,6 +3,7 @@ import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
 import GainBar, { GainLegend } from "@/components/GainBar";
 import HouseSeats from "@/components/HouseSeats";
+import { useAccount } from "@/lib/account";
 import { api, tokenKey, type Overview, type StudentRow, type TopicRow } from "@/lib/api";
 import { savedClasses } from "@/lib/classes";
 import { SAMPLE_OVERVIEW } from "@/lib/sampleProgress";
@@ -18,6 +19,7 @@ const people = (n: number) => `${n} student${n === 1 ? "" : "s"}`;
 
 /** The teacher's view across every class: what to re-teach first, then who needs help, then lesson by lesson. */
 export default function ClassReport() {
+  const account = useAccount();
   const [data, setData] = useState<Overview | null>(null);
   const [sample, setSample] = useState(false);
   const [error, setError] = useState("");
@@ -26,16 +28,18 @@ export default function ClassReport() {
   const load = useCallback(() => {
     setError("");
     const classes = savedClasses().slice(0, 50).map((c) => ({ code: c.code, token: localStorage.getItem(tokenKey(c.code)) ?? "" }));
-    if (!classes.length) { setData({ classes: 0, topics: [], students: [], lessons: [] }); return; }
+    if (!classes.length && !account) { setData({ classes: 0, topics: [], students: [], lessons: [] }); return; }
     api<Overview>("/api/overview", {
       method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ classes }), retries: 4,
     }).then(setData).catch((e: Error) => setError(e.message));
-  }, []);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- one person, not one object
+  }, [account?.email]);
 
   useEffect(() => {
     if (new URLSearchParams(window.location.search).has("sample")) { setSample(true); setData(SAMPLE_OVERVIEW); return; }
-    load();
-  }, [load]);
+    if (account !== undefined) load();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [load, account === undefined]);
 
   if (error) {
     return (

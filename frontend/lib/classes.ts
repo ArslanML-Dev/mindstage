@@ -1,7 +1,9 @@
-import { tokenKey } from "./api";
+import { useCallback, useEffect, useState } from "react";
+import { currentAccount, useAccount } from "./account";
+import { api, tokenKey } from "./api";
 
-/** A class this browser created. The token lives only here, so "My classes" needs no account or password. */
-export type SavedClass = { code: string; title: string; createdAt: number };
+/** A class made here without an account (its key lives only in this browser), or one the account owns. */
+export type SavedClass = { code: string; title: string; createdAt: number; owned?: boolean };
 const LIST_KEY = "mindstage-my-classes";
 
 export function savedClasses(): SavedClass[] {
@@ -19,7 +21,9 @@ export function savedClasses(): SavedClass[] {
   }
 }
 
+/** Keeps the key of a class made without an account. A class made while signed in has no key: the account opens it. */
 export function rememberClass(code: string, title: string, token: string) {
+  if (!token) return;
   localStorage.setItem(tokenKey(code), token);
   const rest = savedClasses().filter((c) => c.code !== code);
   localStorage.setItem(LIST_KEY, JSON.stringify([{ code, title, createdAt: Date.now() }, ...rest].slice(0, 50)));
@@ -28,4 +32,32 @@ export function rememberClass(code: string, title: string, token: string) {
 export function forgetClass(code: string) {
   localStorage.removeItem(tokenKey(code));
   localStorage.setItem(LIST_KEY, JSON.stringify(savedClasses().filter((c) => c.code !== code)));
+}
+
+/** What opens this class here: its key, "" when the account may own it, or null for someone with neither. */
+export const classKey = (code: string): string | null => localStorage.getItem(tokenKey(code)) ?? (currentAccount() ? "" : null);
+
+type MyClass = { code: string; title: string; created_at: string; lessons: number };
+export const accountClasses = () => api<MyClass[]>("/api/account/classes");
+
+/** Classes from the account and from this browser, newest first. */
+export function useMyClasses() {
+  const account = useAccount();
+  const [mine, setMine] = useState<SavedClass[]>([]);
+  const [error, setError] = useState("");
+  const refresh = useCallback(async () => {
+    const here = savedClasses();
+    setMine(here);
+    setError("");
+    if (!account) return;
+    try {
+      const owned = (await accountClasses()).map((c) => ({ code: c.code, title: c.title, createdAt: Date.parse(c.created_at), owned: true }));
+      setMine([...owned, ...here.filter((c) => !owned.some((o) => o.code === c.code))].sort((a, b) => b.createdAt - a.createdAt));
+    } catch (e) {
+      setError((e as Error).message);
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- one person, not one object
+  }, [account?.email]);
+  useEffect(() => { void refresh(); }, [refresh]);
+  return { account, mine, error, refresh };
 }

@@ -4,7 +4,9 @@ import { use, useCallback, useEffect, useRef, useState } from "react";
 import { Spinner } from "@/components/GenerateProgress";
 import QRCode from "@/components/QRCode";
 import Visual from "@/components/Visual";
-import { api, tokenKey, type AskOut } from "@/lib/api";
+import { useAccount } from "@/lib/account";
+import { api, type AskOut } from "@/lib/api";
+import { classKey } from "@/lib/classes";
 import { useLesson } from "@/lib/useLesson";
 import { useLive } from "@/lib/useLive";
 
@@ -22,8 +24,9 @@ type RecognitionCtor = new () => Recognition;
  */
 export default function Board({ params }: { params: Promise<{ code: string }> }) {
   const { code } = use(params);
-  const { data, error } = useLesson(code);
+  const { data, error, missing } = useLesson(code);
   const [scene, setScene] = useState(0);
+  const account = useAccount();
   const [token, setToken] = useState<string | null>(null);
   const [showNotes, setShowNotes] = useState(true);
   const [showQR, setShowQR] = useState(false);
@@ -40,10 +43,10 @@ export default function Board({ params }: { params: Promise<{ code: string }> })
   const light = useRef<HTMLDivElement>(null);
   const rec = useRef<Recognition | null>(null);
 
-  useEffect(() => { setToken(localStorage.getItem(tokenKey(code))); setOrigin(window.location.origin); }, [code]);
+  useEffect(() => { setToken(classKey(code)); setOrigin(window.location.origin); }, [code, account?.email]);
   const { send } = useLive(code, `role=teacher&token=${encodeURIComponent(token ?? "")}`, (m) => {
     if (m.type === "scene") setScene(m.index);
-  }, !!token);
+  }, token !== null && !!data);
 
   const total = data?.lesson.scenes.length ?? 0;
   const goto = useCallback((i: number) => {
@@ -134,7 +137,30 @@ export default function Board({ params }: { params: Promise<{ code: string }> })
     r.start();
   }
 
-  if (error) return <p className="mt-20 text-center text-mist">{error} <Link href="/board" className="text-spot underline">Start a new board</Link></p>;
+  if (error && !missing) {
+    return (
+      <div className="mt-20 text-center">
+        <p role="alert">{error}</p>
+        <button onClick={() => window.location.reload()} className="press mt-5 rounded-full bg-spot px-6 py-3 font-semibold text-ink">Try again</button>
+      </div>
+    );
+  }
+  const noClass = error.startsWith("No class"); // a mistyped or deleted code, not a class waiting for its lesson
+  if (error) {
+    return (
+      <div className="scene-in mx-auto max-w-xl py-10">
+        <h1 className="text-4xl sm:text-5xl">{noClass ? `There's no class ${code}.` : "There's nothing to present yet."}</h1>
+        <p className="mt-4 text-lg text-mist">
+          {noClass ? "Check the code, or start from a topic and get a lesson in about a minute." : token !== null ? "This class has no lesson. Add your notes to it, or start from a topic and get a lesson in about a minute." : "This class has no lesson. If it's yours, sign in to add its lesson. Or start one of your own from any topic."}
+        </p>
+        <div className="mt-8 flex flex-wrap gap-3">
+          {noClass ? null : token !== null ? <Link href={`/teach/${code}`} className="press rounded-full bg-spot px-7 py-3.5 font-semibold text-ink hover:bg-paper">Add notes to class {code}</Link>
+            : <Link href={`/signin?next=/board/${code}`} className="press rounded-full bg-spot px-7 py-3.5 font-semibold text-ink hover:bg-paper">Sign in</Link>}
+          <Link href="/board" className="press rounded-full border border-line px-6 py-3.5 font-semibold hover:border-spot">Start from a topic</Link>
+        </div>
+      </div>
+    );
+  }
   if (!data) return <div className="mt-10 space-y-4"><div className="shimmer h-16 w-2/3" /><div className="shimmer h-[60vh]" /></div>;
 
   const { lesson } = data;

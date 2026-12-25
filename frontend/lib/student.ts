@@ -1,7 +1,7 @@
 import type { Progress } from "./api";
 
 /**
- * Who a student is, without an account: a random key made in this browser. The server stores only its hash, so
+ * Who a student is until they sign in: a random key made in this browser. The server stores only its hash, so
  * it can join up one student's lessons without knowing who they are. One key per name, because brothers and
  * sisters (and school labs) share devices.
  */
@@ -55,6 +55,9 @@ export function dropKey(name: string) {
   delete all[norm(name)];
   localStorage.setItem(KEYS, JSON.stringify(all));
 }
+
+/** Everyone who has progress in this browser without an account. */
+export const studentsHere = (): { name: string; key: string }[] => Object.entries(keys()).map(([name, key]) => ({ name, key }));
 
 /** The last progress this browser saw, to show while the server answers. */
 export function keptProgress(key: string): Progress | null {

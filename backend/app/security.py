@@ -9,6 +9,7 @@ from starlette.types import ASGIApp, Receive, Scope, Send
 
 MAX_BODY = 11 * 1024 * 1024  # notes upload limit (10 MB) plus form overhead
 _STUDENT_KEY = re.compile(r"^[A-HJ-NP-Z2-9]{20}\Z")
+CODE_LETTERS = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"  # no 0/O or 1/I; the same letters student keys use
 _CONTROL = re.compile(r"[\x00-\x1f\x7f<>]")
 
 HEADERS = [
@@ -30,11 +31,15 @@ def token_matches(token: str | None, stored_hash: str) -> bool:
     return bool(token) and secrets.compare_digest(hash_token(token), stored_hash)
 
 
+def is_student_key(key: str | None) -> bool:
+    return bool(key and _STUDENT_KEY.match(key))
+
+
 def student_id_for(key: str | None, classroom_id: int = 0, name: str = "") -> str:
     """Who an answer belongs to. A student's browser makes a random 100-bit key; only its hash is stored, so the
     database can link one student's lessons without knowing who they are or being able to log in as them.
     Without a valid key the best we have is the name, which only means something inside one class."""
-    if key and _STUDENT_KEY.match(key):
+    if is_student_key(key):
         return hash_token(key)
     return f"name:{classroom_id}:{name.lower()}"
 
@@ -83,7 +88,7 @@ class HardeningMiddleware:
 
 
 class RedactTokens:
-    """Logging filter: teacher and student keys travel in the WebSocket URL, so blank them out of server logs."""
+    """Logging filter: teacher, student and access tokens travel in the WebSocket URL, so blank them out of server logs."""
     _TOKEN = re.compile(r"((?:token|key)=)[^&\s\"]+")
 
     def filter(self, record) -> bool:

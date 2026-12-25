@@ -4,6 +4,7 @@ import { use, useEffect, useMemo, useState } from "react";
 import { BOX_DAYS, cardsOf, dueCards, grade, loadDeck, nextDueText, saveDeck, shuffledOrder, type Card, type Deck } from "@/lib/revise";
 import QuizCard from "@/components/QuizCard";
 import { api, sendReview, type MCQ } from "@/lib/api";
+import { useAccount } from "@/lib/account";
 import { currentName, existingKey } from "@/lib/student";
 import { useLesson } from "@/lib/useLesson";
 
@@ -12,6 +13,7 @@ import { useLesson } from "@/lib/useLesson";
  * session and again tomorrow, a right one waits longer each time (Leitner boxes: 0, 1, 3, 7, 16 days).
  */
 export default function Revise({ params }: { params: Promise<{ code: string }> }) {
+  const account = useAccount();
   const { code } = use(params);
   const { data, error } = useLesson(code);
   const [deck, setDeck] = useState<Deck>({});
@@ -67,8 +69,8 @@ export default function Revise({ params }: { params: Promise<{ code: string }> }
     saveDeck(code, lesson.topic, next);
     // Students who joined a class also have it counted in My progress. Challenge cards aren't part of the lesson.
     const name = currentName(), key = existingKey(name);
-    if (key && data && !card.mcq) {
-      sendReview(code, key, { student: name, lesson_id: data.lesson_id, scene: card.scene, question: card.q, choice: oi })
+    if ((account || key) && data && !card.mcq) {
+      sendReview(code, key, { student: account?.name || name, lesson_id: data.lesson_id, scene: card.scene, question: card.q, choice: oi })
         .catch(() => setUnsaved(true));
     }
   }

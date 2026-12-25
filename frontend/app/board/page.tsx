@@ -4,7 +4,7 @@ import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import GenerateProgress from "@/components/GenerateProgress";
 import { api, type LessonOut } from "@/lib/api";
-import { rememberClass, savedClasses, type SavedClass } from "@/lib/classes";
+import { rememberClass, useMyClasses } from "@/lib/classes";
 
 const TOPICS = ["Photosynthesis", "Newton's laws of motion", "Database normalisation", "The French Revolution",
   "How a CPU executes an instruction", "Supply and demand"];
@@ -22,10 +22,9 @@ export default function NewBoard() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [website, setWebsite] = useState(""); // honeypot
-  const [mine, setMine] = useState<SavedClass[]>([]);
+  const mine = useMyClasses().mine.slice(0, 6);
 
   useEffect(() => {
-    setMine(savedClasses().slice(0, 6));
     setTopic((new URLSearchParams(window.location.search).get("topic") ?? "").slice(0, 120)); // from the class report
   }, []);
 

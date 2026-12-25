@@ -6,16 +6,20 @@ import GainBar, { GainLegend } from "@/components/GainBar";
 import LightRig from "@/components/LightRig";
 import MistakeCoach from "@/components/MistakeCoach";
 import QuizCard from "@/components/QuizCard";
+import { useAccount } from "@/lib/account";
 import { api, sendReview, type PlanCard, type Progress } from "@/lib/api";
 import { shuffledOrder } from "@/lib/revise";
 import { SAMPLE_PROGRESS } from "@/lib/sampleProgress";
 import { adoptKey, cleanCode, currentName, dropKey, existingKey, keepProgress, keptProgress, showCode } from "@/lib/student";
 
-const loadProgress = (key: string) => api<Progress>("/api/me", { headers: { "x-student-key": key } });
+/** key: a guest's private key, or "account" when the sign-in says who it is. */
+const loadProgress = (key: string) => api<Progress>("/api/me", key === ACCOUNT ? undefined : { headers: { "x-student-key": key } });
+const ACCOUNT = "account";
 const plural = (n: number, one: string) => `${n} ${one}${n === 1 ? "" : "s"}`;
 
 /** A student's own page: one thing to do now, then what is shaky and how far they have come. */
 export default function MyProgress() {
+  const account = useAccount();
   const [who, setWho] = useState<{ name: string; key: string } | null>(null);
   const [sample, setSample] = useState(false);
   const [data, setData] = useState<Progress | null>(null);
@@ -37,11 +41,14 @@ export default function MyProgress() {
       setData(SAMPLE_PROGRESS);
       return;
     }
-    const name = currentName();
-    const key = existingKey(name);
+    if (account === undefined) return;
+    const name = account?.name ?? currentName();
+    const key = account ? ACCOUNT : existingKey(name);
+    setData(null);
     setWho({ name, key });
     if (key) load(key);
-  }, [load]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- one person, not one object
+  }, [load, account?.email, account === undefined]);
 
   if (session) {
     return <Session cards={session} who={sample ? null : who} onDone={() => { setSession(null); if (who?.key) load(who.key); }} />;
@@ -118,7 +125,8 @@ export default function MyProgress() {
         </section>
       )}
 
-      {who?.key && <YourData who={who} onForgotten={() => { dropKey(who.name); setData(null); setWho({ name: who.name, key: "" }); }} />}
+      {who?.key === ACCOUNT && <p className="border-t border-line pt-6 text-sm text-mist">Saved to your account. <Link href="/account" className="text-spot underline underline-offset-4">Password, devices and your data</Link></p>}
+      {who?.key && who.key !== ACCOUNT && <YourData who={who} onForgotten={() => { dropKey(who.name); setData(null); setWho({ name: who.name, key: "" }); }} />}
     </div>
   );
 }
@@ -256,11 +264,12 @@ function Welcome({ onCode }: { onCode: (name: string, key: string) => void }) {
       </p>
       <div className="mt-8 flex flex-wrap gap-3">
         <Link href="/join" className="press rounded-full bg-spot px-7 py-3.5 text-lg font-semibold text-ink hover:bg-paper">Join a class</Link>
+        <Link href="/signin?next=/me" className="press rounded-full border border-line px-6 py-3.5 font-semibold hover:border-spot">Sign in</Link>
         <a href="/me?sample" className="press rounded-full border border-line px-6 py-3.5 font-semibold hover:border-spot">See a sample</a>
       </div>
       <form onSubmit={submit} className="mt-14 border-t border-line pt-6">
-        <label htmlFor="progress-code" className="font-semibold">Already have progress on another device?</label>
-        <p className="mt-1 text-sm text-mist">Open My progress there and copy the progress code.</p>
+        <label htmlFor="progress-code" className="font-semibold">Have a progress code?</label>
+        <p className="mt-1 text-sm text-mist">It&apos;s on My progress on your other device, if you use MindStage without an account.</p>
         <div className="mt-3 flex flex-col gap-3 sm:flex-row">
           <input id="progress-code" value={showCode(code)} onChange={(e) => setCode(cleanCode(e.target.value))} autoComplete="off" spellCheck={false}
             placeholder="ABCDE-FGHJK-LMNPQ-RSTUV"
@@ -294,8 +303,11 @@ function YourData({ who, onForgotten }: { who: { name: string; key: string }; on
     <section className="border-t border-line pt-6 text-sm text-mist">
       <h2 className="text-xl text-paper">Your data</h2>
       <p className="mt-2 max-w-xl">
-        There is no account. This browser holds a private code that opens your progress. Your teachers see your name, your
+        You&apos;re not signed in, so this browser holds a private code that opens your progress. Your teachers see your name, your
         answers and which topics you revised in their own classes, never the code.
+      </p>
+      <p className="mt-2 max-w-xl">
+        <Link href="/signin?new&next=/me" className="text-spot underline underline-offset-4">Create an account</Link> to keep your progress if this phone is lost or its browser is cleared.
       </p>
       <div className="mt-4 flex flex-wrap items-center gap-3">
         {show ? (
