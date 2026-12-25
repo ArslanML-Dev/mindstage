@@ -11,10 +11,10 @@ import math
 import re
 import time
 
-from pydantic import ValidationError
+from pydantic import TypeAdapter, ValidationError
 
 from .config import EMBED_DIM, get_settings
-from .schemas import Coach, MCQ, Cue, Insights, Lesson
+from .schemas import Coach, Cue, DrawingPart, Fact, Insights, Lesson, MCQ, Shape, Visual
 
 log = logging.getLogger("uvicorn.error")  # the logger the server already prints
 
@@ -62,7 +62,6 @@ Drawing rules: make it a textbook diagram a student would recognise by its outli
 List the biggest part behind first and the small parts in front last. Keep different parts apart or clearly inside one another.
 Give neighbouring parts different colours and use grey for containers and walls. Arrows are a line plus a small 3-point area.
 Every part's name must appear word for word in that scene's story, because the class taps the word to find the part.
-Write the JSON compactly on one line, without spaces or line breaks between items, and use whole numbers for points.
 {rule}
 """
 
@@ -173,9 +172,34 @@ def _strip_fences(text: str) -> str:
     return re.sub(r"^```(?:json)?\s*|\s*```$", "", text.strip())
 
 
-def parse_lesson(raw_text: str) -> Lesson:
-    """Parse + validate model output. Raises ValueError/ValidationError on bad output."""
-    return Lesson.model_validate(json.loads(_strip_fences(raw_text)))
+def _fits(model, data) -> bool:
+    try:
+        TypeAdapter(model).validate_python(data)
+        return True
+    except ValidationError:
+        return False
+
+
+def _tidy_drawing(visual: dict) -> None:
+    """Drop the shapes and parts of an AI drawing that can't be drawn, so one bad shape doesn't cost the whole lesson."""
+    parts = [p for p in visual.get("parts") or [] if isinstance(p, dict)]
+    for p in parts:
+        p["shapes"] = [sh for sh in p.get("shapes") or [] if _fits(Shape, sh)][:16]
+    visual["parts"] = [p for p in parts if _fits(DrawingPart, p)][:8]
+
+
+def parse_lesson(raw_text: str, last_try: bool = False) -> Lesson:
+    """Parse + validate model output. Raises ValueError/ValidationError on bad output.
+    On the last try a picture that still fails becomes key facts taken from that scene's own story."""
+    data = json.loads(_strip_fences(raw_text))
+    for scene in data.get("scenes") or [] if isinstance(data, dict) else []:
+        visual = scene.get("visual") if isinstance(scene, dict) else None
+        if isinstance(visual, dict) and visual.get("type") == "drawing":
+            _tidy_drawing(visual)
+        if last_try and isinstance(scene, dict) and not _fits(Visual, visual):
+            said = re.split(r"(?<=[.!?])\s+", str(scene.get("story", "")).strip())
+            scene["visual"] = {"type": "keyfacts", "facts": [{"text": t} for t in said if _fits(Fact, {"text": t})][:5]}
+    return Lesson.model_validate(data)
 
 
 def generate_lesson(notes: str, from_topic: bool = False) -> tuple[Lesson, str]:
@@ -189,16 +213,19 @@ def generate_lesson(notes: str, from_topic: bool = False) -> tuple[Lesson, str]:
     source, rule = (TOPIC_SOURCE, TOPIC_RULE) if from_topic else (NOTES_SOURCE, NOTES_RULE)
     prompt = LESSON_PROMPT.format(source=source.format(notes=notes[:15000]), rule=rule)
     models = LESSON_MODELS + [s.gemini_model]
-    for _ in range(MAX_TRIES):
+    for attempt in range(1, MAX_TRIES + 1):
+        # A retry says what was wrong, or the model tends to make the same mistake again.
+        fix = f"\nYour last answer was rejected. Avoid this mistake and return the whole lesson again:\n{str(last_error)[:600]}" if last_error else ""
         resp, model = _call(models, lambda m: client.models.generate_content(
-            model=m, contents=prompt,
+            model=m, contents=prompt + fix,
             config=types.GenerateContentConfig(response_mime_type="application/json", temperature=0.6,
                                                thinking_config=_light_thinking())))
         models = [model]  # stick with the model that worked
         try:
-            return parse_lesson(resp.text), model
+            return parse_lesson(resp.text, last_try=attempt == MAX_TRIES), model
         except (ValidationError, ValueError, TypeError) as e:
             last_error = e
+            log.warning("ai: lesson from %s rejected on try %d: %s", model, attempt, " ".join(str(e).split())[:200])
     raise AIError(f"The AI could not produce a valid lesson after {MAX_TRIES} tries: {last_error}")
 
 
