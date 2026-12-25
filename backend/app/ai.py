@@ -87,6 +87,8 @@ class AIError(Exception):
 
 # Google retires model names over time; if the configured one is gone (404), fall back in order.
 TEXT_FALLBACKS = ["gemini-3.8-flash", "gemini-3.6-flash", "gemini-3.5-flash-lite"]
+# Short in-class answers: the fastest model first, because a student is waiting.
+QUICK_MODELS = ["gemini-3.5-flash-lite", "gemini-3.6-flash"]
 EMBED_FALLBACKS = ["gemini-embedding-001", "gemini-embedding-2-preview"]
 
 
@@ -224,7 +226,7 @@ def answer(question: str, excerpts: list[str]) -> str:
     context = "\n".join(f"[{i + 1}] {t}" for i, t in enumerate(excerpts))
     from google.genai import types
     client = _client(QUICK_SECONDS)
-    resp, _ = _call(_candidates(s.gemini_model, TEXT_FALLBACKS), lambda m: client.models.generate_content(
+    resp, _ = _call(QUICK_MODELS + [s.gemini_model], lambda m: client.models.generate_content(
         model=m, contents=ANSWER_PROMPT.format(context=context, question=question),
         config=types.GenerateContentConfig(thinking_config=_light_thinking())))
     return (resp.text or "").strip()
@@ -289,10 +291,11 @@ def explain(style: str, title: str, story: str, analogy: str, excerpts: list[str
     if not s.ai_enabled:
         return "(Demo mode) " + _demo_explain(style, title, story, analogy), "demo"
     context = "\n".join(f"[{i + 1}] {t}" for i, t in enumerate(excerpts)) or "(none)"
-    client = _client()
+    from google.genai import types
+    client = _client(QUICK_SECONDS)
     prompt = EXPLAIN_PROMPT.format(style=EXPLAIN_STYLES[style], title=title, story=story, context=context)
-    resp, model = _call(_candidates(s.gemini_model, TEXT_FALLBACKS), lambda m: client.models.generate_content(
-        model=m, contents=prompt))
+    resp, model = _call(QUICK_MODELS + [s.gemini_model], lambda m: client.models.generate_content(
+        model=m, contents=prompt, config=types.GenerateContentConfig(thinking_config=_light_thinking())))
     return (resp.text or "").strip(), model
 
 
@@ -362,7 +365,9 @@ def _json_call(prompt: str, temperature: float = 0.4, seconds: int = QUICK_SECON
     s = get_settings()
     from google.genai import types
     client = _client(seconds)
-    resp, model = _call(_candidates(s.gemini_model, TEXT_FALLBACKS), lambda m: client.models.generate_content(
+    models = (QUICK_MODELS + [s.gemini_model] if seconds == QUICK_SECONDS
+              else _candidates(s.gemini_model, TEXT_FALLBACKS))
+    resp, model = _call(models, lambda m: client.models.generate_content(
         model=m, contents=prompt,
         config=types.GenerateContentConfig(response_mime_type="application/json", temperature=temperature,
                                            thinking_config=_light_thinking())))
