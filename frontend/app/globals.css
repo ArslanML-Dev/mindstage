@@ -79,7 +79,7 @@ input[type="range"]::-moz-range-thumb { width: 24px; height: 24px; border-radius
 .word:hover, .word[aria-pressed="true"] { background: color-mix(in srgb, var(--c) 16%, transparent); }
 .drawing { width: 100%; aspect-ratio: 1.06; }
 .part { min-height: 44px; padding: 0 6px; font-weight: 600; line-height: 1.15; color: var(--c); transition: opacity .25s;
-  text-shadow: 0 0 6px var(--bg), 0 0 6px var(--bg), 0 0 3px var(--bg), 0 0 3px var(--bg), 0 0 2px var(--bg); }
+  text-shadow: 0 0 8px var(--bg), 0 0 8px var(--bg), 0 0 5px var(--bg), 0 0 5px var(--bg), 0 0 3px var(--bg), 0 0 3px var(--bg), 0 0 2px var(--bg), 0 0 1px var(--bg); }
 .drawing .part { white-space: nowrap; }
 @media (min-width: 640px) { .facts { grid-template-columns: minmax(0, 1fr) minmax(0, 1.15fr); } }
 

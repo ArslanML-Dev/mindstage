@@ -61,7 +61,8 @@ A SHAPE sits on a 100 x 100 sheet, x to the right, y down. It is one of:
 Drawing rules: make it a textbook diagram a student would recognise by its outline alone. Fill the sheet from about 8 to 92.
 List the biggest part behind first and the small parts in front last. Keep different parts apart or clearly inside one another.
 Give neighbouring parts different colours and use grey for containers and walls. Arrows are a line plus a small 3-point area.
-Use each part's name word for word in that scene's story, because the class taps the word to find the part.
+Every part's name must appear word for word in that scene's story, because the class taps the word to find the part.
+Write the JSON compactly on one line, without spaces or line breaks between items, and use whole numbers for points.
 {rule}
 """
 

@@ -169,7 +169,7 @@ export default function TeacherConsole({ params }: { params: Promise<{ code: str
       <div className="grid gap-14 py-4 lg:grid-cols-[1.5fr_1fr] lg:gap-20">
         <form onSubmit={generate}>
           <h1>Add your notes</h1>
-          <p className="lead mt-4">They become the lesson: a drawing for each idea, questions and a summary. It takes about half a minute.</p>
+          <p className="lead mt-4">They become the lesson: a drawing for each idea, questions and a summary. It takes under a minute.</p>
           <div className="mt-8"><NotesInput notes={notes} onNotes={setNotes} file={file} onFile={setFile} /></div>
           {error && <p className="mt-3 text-bad" role="alert">{error}</p>}
           <div className="mt-5 flex flex-wrap items-center gap-3">
