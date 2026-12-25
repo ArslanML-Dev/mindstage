@@ -1,6 +1,7 @@
 """The learning loop: class answers -> weak topics -> each student's plan -> progress the teacher can see."""
 from datetime import datetime, timedelta, timezone
 
+import pytest
 from sqlalchemy import text
 
 from app.db import engine
@@ -217,3 +218,26 @@ def test_coach_retries_until_the_ai_returns_a_valid_question(monkeypatch):
     monkeypatch.setattr(ai, "_json_call", lambda *a: (replies.pop(0), "fake"))
     out, _ = ai.coach("T", "S", "", mcq, 1)
     assert out.mixup.startswith("You mixed") and not replies
+
+
+def test_a_slow_model_is_replaced_once_then_the_wait_ends():
+    import httpx
+    from app import ai
+    tried = []
+
+    def slow_first(model):
+        tried.append(model)
+        if model == "a":
+            raise httpx.ReadTimeout("slow")
+        return "ok"
+
+    assert ai._call(["a", "b", "c"], slow_first) == ("ok", "b")
+
+    def always_slow(model):
+        tried.append(model)
+        raise httpx.ReadTimeout("slow")
+
+    tried.clear()
+    with pytest.raises(ai.AIError, match="too long"):
+        ai._call(["a", "b", "c"], always_slow)
+    assert tried == ["a", "b"]
