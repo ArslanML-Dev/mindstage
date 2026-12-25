@@ -19,9 +19,7 @@
 html, body { background: var(--color-ink); color: var(--color-paper); }
 body {
   background-image:
-    radial-gradient(50rem 26rem at 50% -8%, rgb(242 181 68 / 0.13), transparent 62%),
-    radial-gradient(30rem 40rem at -5% 40%, rgb(163 25 47 / 0.10), transparent 60%),
-    radial-gradient(30rem 40rem at 105% 60%, rgb(163 25 47 / 0.08), transparent 60%);
+    radial-gradient(50rem 26rem at 50% -8%, rgb(242 181 68 / 0.13), transparent 62%);
   background-attachment: fixed;
 }
 /* film grain, so flat dark areas feel like a room, not a screen */
@@ -52,6 +50,14 @@ body::before { content: ""; position: fixed; inset: 0; pointer-events: none; z-i
 .reveal { opacity: 0; transform: translateY(40px) scale(0.98); transition: opacity 0.9s cubic-bezier(.2,.7,.2,1), transform 0.9s cubic-bezier(.2,.7,.2,1); }
 .reveal.revealed { opacity: 1; transform: none; }
 @media (prefers-reduced-motion: reduce) { .reveal { opacity: 1; transform: none; transition: none; } }
+
+/* fingers need bigger targets than a mouse */
+@media (pointer: coarse) {
+  main button.press, main a.press { min-height: 2.75rem; }
+  main a.press { display: inline-flex; align-items: center; justify-content: center; }
+  main button[aria-label^="Scene "] { position: relative; }
+  main button[aria-label^="Scene "]::after { content: ""; position: absolute; inset: -16px -4px; }
+}
 
 /* ---------- smartboard ---------- */
 .board:fullscreen { left: 0; transform: none; width: 100vw; max-width: none; border-radius: 0; border: 0; }

@@ -29,13 +29,13 @@ def migrated():
 @pytest.fixture(autouse=True)
 def clean():
     with engine.begin() as conn:
-        conn.execute(text("TRUNCATE classrooms, ai_cache RESTART IDENTITY CASCADE"))
+        conn.execute(text("TRUNCATE users, classrooms, ai_cache RESTART IDENTITY CASCADE"))
     ratelimit.reset()
 
 
 @pytest.fixture
 def client():
-    return TestClient(app)
+    return TestClient(app, base_url="https://testserver")  # https, or the Secure sign-in cookie is not sent back
 
 
 @pytest.fixture

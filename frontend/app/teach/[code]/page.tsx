@@ -7,7 +7,9 @@ import CueCard from "@/components/CueCard";
 import GenerateProgress from "@/components/GenerateProgress";
 import InsightsPanel from "@/components/InsightsPanel";
 import SceneView from "@/components/SceneView";
-import { api, tokenKey, type LessonOut, type Report } from "@/lib/api";
+import { useAccount } from "@/lib/account";
+import { api, ApiError, type LessonOut, type Report } from "@/lib/api";
+import { classKey } from "@/lib/classes";
 import { SAMPLE_NOTES } from "@/lib/sample";
 import { useLive, type LiveMessage } from "@/lib/useLive";
 
@@ -17,7 +19,8 @@ const ACCEPT = ".pdf,.docx,.txt,.md,.jpg,.jpeg,.png,.webp";
 
 export default function TeacherConsole({ params }: { params: Promise<{ code: string }> }) {
   const { code } = use(params);
-  const [token, setToken] = useState<string | null | undefined>(undefined); // undefined = still reading storage
+  const account = useAccount();
+  const [token, setToken] = useState<string | null | undefined>(undefined); // undefined = still reading storage, "" = opened by the account
   const [data, setData] = useState<LessonOut | null>(null);
   const [loading, setLoading] = useState(true);
   const [scene, setScene] = useState(0);
@@ -38,21 +41,21 @@ export default function TeacherConsole({ params }: { params: Promise<{ code: str
   const [left, setLeft] = useState(0);
 
   useEffect(() => {
-    const t = localStorage.getItem(tokenKey(code));
+    const t = classKey(code);
     setToken(t);
     setJoinUrl(`${window.location.origin}/class/${code}`);
     api<{ has_lesson: boolean }>(`/api/classrooms/${code}`)
       .then((info) => (info.has_lesson ? api<LessonOut>(`/api/classrooms/${code}/lesson`).then(setData) : undefined))
       .catch(() => {}).finally(() => setLoading(false));
-    if (t) {
+    if (t !== null) {
       // Restore the class state after a refresh: doubts, live answer counts and "lost" signals.
       api<Report>(`/api/classrooms/${code}/report`, { headers: { "x-teacher-token": t } }).then((r) => {
         setDoubts([...r.doubts].reverse());
         setStats(Object.fromEntries(r.questions.map((q) => [`${q.scene}-${q.question}`, q.counts])));
         setLost(Object.fromEntries(Object.entries(r.lost).map(([k, v]) => [Number(k), v])));
-      }).catch(() => {});
+      }).catch((e) => { if (e instanceof ApiError && e.status === 403) setToken(null); });
     }
-  }, [code]);
+  }, [code, account?.email]);
 
   const onMessage = (m: LiveMessage) => {
     if (m.type === "scene") setScene(m.index);
@@ -61,7 +64,7 @@ export default function TeacherConsole({ params }: { params: Promise<{ code: str
     if (m.type === "lost") setLost((l) => ({ ...l, [m.scene]: m.count }));
     if (m.type === "doubt") setDoubts((d) => [{ student: m.student, question: m.question, answer: m.answer }, ...d]);
   };
-  const { connected, send } = useLive(code, `role=teacher&token=${encodeURIComponent(token ?? "")}`, onMessage, !!token);
+  const { connected, send } = useLive(code, `role=teacher&token=${encodeURIComponent(token ?? "")}`, onMessage, token != null);
 
   const lesson = data?.lesson;
   const total = lesson?.scenes.length ?? 0;
@@ -135,10 +138,11 @@ export default function TeacherConsole({ params }: { params: Promise<{ code: str
   if (token === null) {
     return (
       <div className="scene-in mx-auto mt-16 max-w-lg text-center">
-        <p className="font-display text-2xl">This browser didn&apos;t create class {code}.</p>
-        <p className="mt-3 text-mist">Open it from the device you started it on, or start a new class.</p>
-        <div className="mt-6 flex justify-center gap-3">
-          <Link href="/teach" className="press rounded-full bg-spot px-5 py-2.5 font-semibold text-ink">Start a new class</Link>
+        <p className="font-display text-2xl">{account ? `Class ${code} belongs to someone else.` : `Class ${code} isn't open on this device.`}</p>
+        <p className="mt-3 text-mist">{account ? "Only the account that made it can teach it." : "If it's yours, sign in, or open it on the device you made it on."}</p>
+        <div className="mt-6 flex flex-wrap justify-center gap-3">
+          {!account && <Link href={`/signin?next=/teach/${code}`} className="press rounded-full bg-spot px-5 py-2.5 font-semibold text-ink">Sign in</Link>}
+          <Link href="/teach" className="press rounded-full border border-line px-5 py-2.5">Start a new class</Link>
           <Link href={`/join?code=${code}`} className="press rounded-full border border-line px-5 py-2.5">Join as a student</Link>
         </div>
       </div>
@@ -162,7 +166,7 @@ export default function TeacherConsole({ params }: { params: Promise<{ code: str
               <p className="font-mono text-[10px] tracking-[0.3em] text-curtain">ADMIT ONE CLASS</p>
               <p className="font-mono text-4xl font-medium tracking-[0.25em] sm:text-5xl">{code}</p>
             </div>
-            <div className="flex flex-col gap-1.5">
+            <div className="grid w-full grid-cols-2 gap-1.5 sm:flex sm:w-auto sm:flex-col">
               <CopyButton text={code} label="Copy code" />
               {joinUrl && <CopyButton text={joinUrl} label="Copy join link" />}
               {data && (
@@ -271,7 +275,7 @@ export default function TeacherConsole({ params }: { params: Promise<{ code: str
             </div>
           )}
 
-          <section className="grid gap-6 lg:grid-cols-2">
+          <section className="grid gap-6 lg:grid-cols-2 [&>*]:min-w-0">
             <div className="rounded-2xl border border-line bg-panel p-5">
               <h3 className="font-semibold">Live checkpoint answers</h3>
               {lesson.scenes[scene].mcqs.map((q, qi) => {

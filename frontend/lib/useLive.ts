@@ -1,5 +1,6 @@
 "use client";
 import { useEffect, useRef, useState } from "react";
+import { accessToken, dropAccess } from "./account";
 import { WS_URL } from "./api";
 
 export type LiveMessage =
@@ -26,16 +27,22 @@ export function useLive(code: string, query: string, onMessage: (m: LiveMessage)
     let stopped = false;
     let attempt = 0;
     let retry: ReturnType<typeof setTimeout>;
-    const connect = () => {
-      const sock = new WebSocket(`${WS_URL}/ws/${code}?${query}`);
+    const again = () => { if (!stopped) retry = setTimeout(connect, Math.min(1000 * 2 ** attempt++, 10_000)); };
+    const connect = async () => {
+      let access: string | null;
+      try { access = await accessToken(); } catch { again(); return; }
+      if (stopped) return;
+      const sock = new WebSocket(`${WS_URL}/ws/${code}?${query}${access ? `&access_token=${access}` : ""}`);
       ws.current = sock;
       sock.onopen = () => { attempt = 0; setConnected(true); };
       sock.onmessage = (e) => {
         try { handler.current(JSON.parse(e.data)); } catch { /* ignore a malformed frame */ }
       };
-      sock.onclose = () => {
+      sock.onclose = (e) => {
         setConnected(false);
-        if (!stopped) retry = setTimeout(connect, Math.min(1000 * 2 ** attempt++, 10_000));
+        // Refused before opening: the token may have expired, so ask for a new one, but only once.
+        if (attempt === 0) dropAccess();
+        again();
       };
     };
     connect();

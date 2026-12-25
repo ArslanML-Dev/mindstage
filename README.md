@@ -104,7 +104,7 @@ sequenceDiagram
 
 - **💡 My progress** `/me` gives each student a short plan built from *their own* mistakes: what they got wrong, scenes they marked "I'm lost", and cards due for a refresh. Every topic is a light that comes up as it sticks. After a miss, **Why was mine wrong?** asks Gemini to explain that exact wrong option and write a new question on the same idea. [See a sample](https://mindstage-ai.vercel.app/me?sample).
 - **🎭 Class report** `/teach/overview` lines up weak topics across all of a teacher's classes, says who needs help and why, and shows what revision has fixed. One tap puts the weakest topic back on the board. [See a sample](https://mindstage-ai.vercel.app/teach/overview?sample).
-- **No accounts.** A student is a random key in their own browser; the server keeps only its hash. They can carry the key to another phone, or delete their progress. The numbers in both pages are counted from answers, never guessed by AI.
+- **Accounts are optional.** Teachers and students can sign in to open their work on any device; without an account, a student is a random key in their own browser and the server keeps only its hash. Either way they can delete their progress. The numbers in both pages are counted from answers, never guessed by AI.
 
 Every lesson also keeps three pages open after class:
 
@@ -156,7 +156,9 @@ What breaks first when a whole class shows up, and what I did about each ([full 
 | Someone floods the live socket | 2 KB message cap, a token bucket per connection (5 messages/s), and a hard cut-off for clients that keep flooding. Max 300 sockets per class. |
 | A socket key ends up in server logs | A logging filter blanks `token=` and `key=` out of every access line. |
 | 60 students get the same question wrong | A question has only three wrong options, so explaining every mistake costs at most three Gemini calls for the whole class. |
-| The database leaks | Teacher tokens and student keys are stored as SHA-256 hashes, so a leaked table doesn't hand out anyone's access. |
+| Someone opens a class that isn't theirs | A class opens only for the account that owns it, or with its key if it was made without an account. |
+| A page script steals a session | The long-lived token is in an `HttpOnly`, `SameSite=Strict` cookie. Scripts only see a 15-minute token. |
+| The database leaks | Passwords are hashed with scrypt; session tokens, teacher tokens and student keys are stored as SHA-256 hashes, so a leaked table doesn't hand out anyone's access. |
 
 **It runs anywhere without a key.** No `GEMINI_API_KEY` means a clearly labelled demo mode: a built-in lesson, hash embeddings, and rule-based cue cards. That's how CI runs the whole test suite against a real Postgres with pgvector.
 
@@ -175,6 +177,7 @@ What breaks first when a whole class shows up, and what I did about each ([full 
 | Prompter cue cards, challenge round, translations | [`backend/app/ai.py`](backend/app/ai.py) (`cue_card`, `challenge`, `translate`) |
 | The learning loop: Leitner replay, weak topics, who needs help | [`backend/app/progress.py`](backend/app/progress.py) |
 | Shared AI cache in Postgres | [`backend/app/cache.py`](backend/app/cache.py) |
+| Accounts, sessions, moving guest work in | [`backend/app/accounts.py`](backend/app/accounts.py) |
 | Token hashing, name cleaning, body cap, security headers | [`backend/app/security.py`](backend/app/security.py) |
 | PDF / DOCX / text parsing | [`backend/app/notes.py`](backend/app/notes.py) |
 | Tables and migrations | [`backend/app/db.py`](backend/app/db.py), [`backend/alembic/versions/`](backend/alembic/versions) |

@@ -1,3 +1,5 @@
+import { accessToken, dropAccess } from "./account";
+
 export const API_URL = (process.env.NEXT_PUBLIC_API_URL || "http://localhost:8000").replace(/\/$/, "");
 export const WS_URL = API_URL.replace(/^http/, "ws");
 
@@ -34,21 +36,30 @@ export type Report = {
   lost: Record<string, number>;
 };
 
+export class ApiError extends Error {
+  constructor(message: string, readonly status: number) { super(message); }
+}
+
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
 /**
  * Fetch JSON from the API. The free Render backend sleeps when idle and takes up to a minute to wake,
  * so network failures on GETs are retried with backoff instead of surfacing as a crash.
+ * Someone signed in is identified by their access token; `guest` skips that for calls that need nobody.
  */
-export async function api<T>(path: string, init?: RequestInit & { timeoutMs?: number; retries?: number }): Promise<T> {
+export async function api<T>(path: string, init?: RequestInit & { timeoutMs?: number; retries?: number; guest?: boolean }): Promise<T> {
   const method = (init?.method || "GET").toUpperCase();
   const retries = init?.retries ?? (method === "GET" ? 4 : 0);
+  let renewed = false;
   for (let attempt = 0; ; attempt++) {
+    const token = init?.guest ? null : await accessToken();
     const ctrl = new AbortController();
     const timer = setTimeout(() => ctrl.abort(), init?.timeoutMs ?? 90_000);
     let res: Response;
     try {
-      res = await fetch(`${API_URL}${path}`, { ...init, signal: ctrl.signal });
+      res = await fetch(`${API_URL}${path}`, {
+        ...init, signal: ctrl.signal, headers: { ...(init?.headers as Record<string, string>), ...(token && { Authorization: `Bearer ${token}` }) },
+      });
     } catch {
       clearTimeout(timer);
       if (attempt < retries) { await sleep(1500 * 2 ** attempt); continue; }
@@ -56,8 +67,9 @@ export async function api<T>(path: string, init?: RequestInit & { timeoutMs?: nu
     }
     clearTimeout(timer);
     if ((res.status === 502 || res.status === 503) && attempt < retries) { await sleep(1500 * 2 ** attempt); continue; }
+    if (res.status === 401 && token && !renewed) { renewed = true; dropAccess(); continue; }
     const body = await res.json().catch(() => ({}));
-    if (!res.ok) throw new Error(typeof body.detail === "string" ? body.detail : `Request failed (${res.status})`);
+    if (!res.ok) throw new ApiError(typeof body.detail === "string" ? body.detail : `Request failed (${res.status})`, res.status);
     return body as T;
   }
 }

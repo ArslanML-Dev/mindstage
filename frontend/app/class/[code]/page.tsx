@@ -4,6 +4,7 @@ import { use, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import ExplainBox from "@/components/ExplainBox";
 import { Spinner } from "@/components/GenerateProgress";
 import SceneView from "@/components/SceneView";
+import { useAccount } from "@/lib/account";
 import { api, type AskOut, type LessonOut } from "@/lib/api";
 import { currentName, setCurrentName, studentKey } from "@/lib/student";
 import { useLive, type LiveMessage } from "@/lib/useLive";
@@ -13,6 +14,7 @@ type Asked = { question: string; reply: AskOut };
 
 export default function StudentView({ params }: { params: Promise<{ code: string }> }) {
   const { code } = use(params);
+  const account = useAccount();
   const [name, setName] = useState<string | null>(null); // null = not read yet, "" = needs a name
   const [draftName, setDraftName] = useState("");
   const [data, setData] = useState<LessonOut | null>(null);
@@ -27,8 +29,8 @@ export default function StudentView({ params }: { params: Promise<{ code: string
   const toastTimer = useRef<ReturnType<typeof setTimeout>>(undefined);
   const firstScene = useRef(true);
 
-  useEffect(() => setName(currentName()), []);
-  const key = useMemo(() => (name ? studentKey(name) : ""), [name]);
+  useEffect(() => { if (account !== undefined) setName(account?.name ?? currentName()); }, [account?.name, account === undefined]); // eslint-disable-line react-hooks/exhaustive-deps
+  const key = useMemo(() => (name && !account ? studentKey(name) : ""), [name, !account]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const loadLesson = useCallback(async () => {
     const info = await api<{ has_lesson: boolean }>(`/api/classrooms/${code}`);
@@ -67,11 +69,20 @@ export default function StudentView({ params }: { params: Promise<{ code: string
   };
   const { connected, send } = useLive(code, `role=student&name=${encodeURIComponent(name ?? "")}&key=${key}`, onMessage, !!name);
 
+  // Weak signal: an answer tapped while the connection was down is sent when it comes back, and only to this lesson.
+  useEffect(() => {
+    if (!connected) return;
+    for (const [id, p] of Object.entries(picked)) {
+      const [s, q] = id.split("-").map(Number);
+      if (p.correct === undefined) send({ type: "answer", scene: s, question: q, choice: p.choice, lesson_id: data?.lesson_id });
+    }
+  }, [connected]); // eslint-disable-line react-hooks/exhaustive-deps
+
   function answer(qi: number, choice: number) {
     const key = `${scene}-${qi}`;
     if (picked[key]) return;
     setPicked((p) => ({ ...p, [key]: { choice } }));
-    send({ type: "answer", scene, question: qi, choice });
+    send({ type: "answer", scene, question: qi, choice, lesson_id: data?.lesson_id });
   }
 
   function toggleLost() {
@@ -192,6 +203,7 @@ export default function StudentView({ params }: { params: Promise<{ code: string
                   );
                 })}
               </div>
+              {p && p.correct === undefined && !connected && <p className="mt-2 text-sm text-warn" role="status">No connection. Your answer will be sent when it&apos;s back.</p>}
               {p?.correct !== undefined && (
                 <p className={`fade-up mt-2 text-sm ${p.correct ? "text-good" : "text-mist"}`}>
                   {p.correct ? "Correct! " : "Not quite. "}{q.why}
@@ -214,7 +226,7 @@ export default function StudentView({ params }: { params: Promise<{ code: string
 
       <ExplainBox code={code} scene={idx} />
 
-      <section className="grid gap-6 lg:grid-cols-2">
+      <section className="grid gap-6 lg:grid-cols-2 [&>*]:min-w-0">
         <form onSubmit={ask} className="rounded-2xl border border-line bg-panel p-5">
           <h3 className="font-semibold">Ask a doubt</h3>
           <p className="text-xs text-mist">Answered only from your teacher&apos;s notes, with sources.</p>

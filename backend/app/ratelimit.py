@@ -27,6 +27,10 @@ LIMITS = {
     "progress": (60, 60),             # per student
     "progress_ip": (600, 60),         # per client IP; generous, a school shares one
     "overview_ip": (60, 60),          # per client IP
+    "auth": (300, 60),                # whole server: sign-up, sign-in and password reset
+    "auth_ip": (120, 60),             # per client IP; two classrooms signing in at once from one school
+    "auth_email": (10, 900),          # per account, right or wrong, so a password can't be guessed
+    "claim": (20, 60),                # per account
     # Per IP, but generous: a whole school can share one NAT address, so 60 students join from one IP.
     "ws_connect_ip": (240, 60),       # live connections opened per client IP
 }

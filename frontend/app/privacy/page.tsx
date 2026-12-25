@@ -1,0 +1,41 @@
+import type { Metadata } from "next";
+import Link from "next/link";
+
+export const metadata: Metadata = { title: "What we keep · MindStage", description: "What MindStage stores, who sees it and how to delete it." };
+
+const PARTS: [string, string[]][] = [
+  ["With an account", [
+    "Your name, your email and whether you teach or study. The email is only for signing in: we send nothing to it, and we don't check that it's yours.",
+    "Your password and recovery code are kept as one-way hashes, so nobody can read them, including us.",
+    "One cookie keeps you signed in for 30 days after your last visit. There are no advertising or tracking cookies.",
+  ]],
+  ["Without an account", [
+    "Your browser holds a private key for your progress and for each class you make. Clear the browser and they're gone, unless you moved them to an account.",
+    "The name you type when you join a class is stored with your answers.",
+  ]],
+  ["In a class", [
+    "Teachers see each student's name, answers, questions, “I'm lost” taps and revision in their own classes. Other students don't.",
+    "Lessons open for anyone with the class code, so don't put private information in your notes.",
+    "Notes, questions about them and quiz results without names are sent to Google Gemini to write lessons and answers.",
+  ]],
+  ["Deleting it", [
+    "Delete your account from the account page: your classes, their answers and your revision history go at once.",
+    "Answers you gave in someone else's class stay in the class totals, with your name removed.",
+  ]],
+];
+
+export default function Privacy() {
+  return (
+    <div className="mx-auto max-w-2xl py-4 sm:py-10">
+      <h1 className="text-4xl sm:text-6xl">What we keep</h1>
+      <p className="mt-4 text-lg text-mist">MindStage stores what a class needs to work, and nothing to sell or advertise with.</p>
+      {PARTS.map(([title, points]) => (
+        <section key={title} className="mt-10 border-t border-line pt-6">
+          <h2 className="text-2xl">{title}</h2>
+          <ul className="mt-3 space-y-3 text-mist">{points.map((p) => <li key={p}>{p}</li>)}</ul>
+        </section>
+      ))}
+      <p className="mt-10"><Link href="/account" className="text-spot underline underline-offset-4">Your account</Link></p>
+    </div>
+  );
+}
