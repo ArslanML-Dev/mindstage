@@ -67,6 +67,7 @@ class Classroom(Base):
     teacher_token: Mapped[str] = mapped_column(String(64))  # SHA-256 hash of the token, never the token
     owner_id: Mapped[int | None] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), index=True)  # null: made without an account
     current_scene: Mapped[int] = mapped_column(Integer, default=0)
+    board_page: Mapped[str] = mapped_column(String(4), default="")  # the blank page on show, or "" for the lesson
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now)
 
 
@@ -151,6 +152,39 @@ class Review(Base):
     question: Mapped[int] = mapped_column(Integer)
     correct: Mapped[bool]
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now)
+
+
+class InkPage(Base):
+    """The teacher's ink on one page: "s0".. sit on top of that idea's picture, "w1".. are blank pages."""
+    __tablename__ = "ink_pages"
+    __table_args__ = (UniqueConstraint("lesson_id", "page", name="uq_ink_page"),)
+    id: Mapped[int] = mapped_column(primary_key=True)
+    lesson_id: Mapped[int] = mapped_column(ForeignKey("lessons.id", ondelete="CASCADE"))
+    page: Mapped[str] = mapped_column(String(4))
+    strokes: Mapped[list] = mapped_column(JSON)  # validated Stroke objects
+
+
+class DrawTask(Base):
+    """Something the whole class draws at the same time, each on their own sheet."""
+    __tablename__ = "draw_tasks"
+    id: Mapped[int] = mapped_column(primary_key=True)
+    lesson_id: Mapped[int] = mapped_column(ForeignKey("lessons.id", ondelete="CASCADE"), index=True)
+    scene: Mapped[int] = mapped_column(Integer)
+    prompt: Mapped[str] = mapped_column(String(160))
+    open: Mapped[bool]
+    shown_id: Mapped[int | None] = mapped_column(Integer)  # the sketch on show to everyone
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now)
+
+
+class Sketch(Base):
+    """One student's sheet for one task."""
+    __tablename__ = "sketches"
+    __table_args__ = (UniqueConstraint("task_id", "student_id", name="uq_sketch_once"),)
+    id: Mapped[int] = mapped_column(primary_key=True)
+    task_id: Mapped[int] = mapped_column(ForeignKey("draw_tasks.id", ondelete="CASCADE"))
+    student_id: Mapped[str] = mapped_column(String(64), index=True)
+    student: Mapped[str] = mapped_column(String(40))
+    strokes: Mapped[list] = mapped_column(JSON)
 
 
 class AICache(Base):

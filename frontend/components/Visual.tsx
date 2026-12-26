@@ -6,7 +6,7 @@ import { densities, type Figure } from "@/lib/grains";
 import { chainFigure, evalFormula, flowRows, inkOf, pictureOf, pigment } from "@/lib/visualFigure";
 
 /** focus: the part brought forward (-1 for none). onFocus: the class touched a part. `v` must keep its identity between renders. */
-type Props<T extends V["type"]> = { v: Extract<V, { type: T }>; focus: number; onFocus: (part: number) => void };
+type Props<T extends V["type"]> = { v: Extract<V, { type: T }>; focus: number; onFocus: (part: number) => void; hide?: Set<number> };
 const css = (vars: Record<string, string | number>) => vars as React.CSSProperties;
 /** The drawn sheet and its box must agree, so heights are set in em: text and picture grow together on a board. */
 const tone = (i: number) => css({ "--c": inkOf(pigment(i)) });
@@ -58,7 +58,7 @@ function placeLabels(figure: Figure, sizes: [number, number][], side: number, ro
   });
 }
 
-function Drawing({ v, focus, onFocus }: Props<"drawing">) {
+function Drawing({ v, focus, onFocus, hide }: Props<"drawing">) {
   const pic = useMemo(() => pictureOf(v), [v]), [ref, box] = useBox<HTMLDivElement>(), labels = useRef<HTMLDivElement>(null);
   const [at, setAt] = useState<[number, number][]>([]);
   // Leaves a margin for labels, so they stay beside the drawing instead of on it.
@@ -71,18 +71,18 @@ function Drawing({ v, focus, onFocus }: Props<"drawing">) {
   }, [pic, box, frame]);
   return (
     <div ref={ref} className="drawing relative">
-      <GrainView figure={pic.figure} focus={focus} count={12000} box={frame} className="absolute inset-0 h-full w-full" label={`A drawing of ${pic.names.join(", ")}`} />
+      <GrainView figure={pic.figure} focus={focus} count={12000} box={frame} className="absolute inset-0 h-full w-full" label={hide?.size ? "A drawing to name" : `A drawing of ${pic.names.join(", ")}`} />
       <div ref={labels}>
         {v.parts.map((p, i) => (
           <button key={i} type="button" onClick={() => onFocus(focus === i ? -1 : i)} {...pressed(focus, i)}
-            style={{ ...css({ "--c": `var(--t-${pic.figure.parts[i].colour})` }), position: "absolute", left: at[i]?.[0] ?? 0, top: at[i]?.[1] ?? 0, translate: "-50% -50%", visibility: at[i] ? "visible" : "hidden" }}>{p.name.replace(/^[a-z](?=[a-z])/, (c) => c.toUpperCase())}</button>
+            style={{ ...css({ "--c": `var(--t-${pic.figure.parts[i].colour})` }), position: "absolute", left: at[i]?.[0] ?? 0, top: at[i]?.[1] ?? 0, translate: "-50% -50%", visibility: at[i] ? "visible" : "hidden" }}>{hide?.has(i) ? <Unnamed i={i} /> : p.name.replace(/^[a-z](?=[a-z])/, (c) => c.toUpperCase())}</button>
         ))}
       </div>
     </div>
   );
 }
 
-function Flowchart({ v, focus, onFocus }: Props<"flowchart">) {
+function Flowchart({ v, focus, onFocus, hide }: Props<"flowchart">) {
   const rows = useMemo(() => flowRows(v), [v]), [ref, box] = useBox<HTMLDivElement>();
   const h = box ? Math.round((box[1] / box[0]) * 20) * 5 : 0, pic = useMemo(() => (h ? pictureOf(v, h) : null), [v, h]);
   return (
@@ -90,12 +90,15 @@ function Flowchart({ v, focus, onFocus }: Props<"flowchart">) {
       {pic && <GrainView figure={pic.figure} focus={focus} count={7000} className="absolute inset-0 h-full w-full" />}
       {pic?.labels.map(({ part, x, y }) => (
         <button key={part} type="button" onClick={() => onFocus(focus === part ? -1 : part)} {...pressed(focus, part)}
-          style={{ ...tone(part), position: "absolute", left: `${x}%`, top: `${(y / h) * 100}%`, translate: "-50% 0", width: `${100 / rows.find((r) => r.includes(part))!.length - 2}%` }}>{v.nodes[part].label}</button>
+          style={{ ...tone(part), position: "absolute", left: `${x}%`, top: `${(y / h) * 100}%`, translate: "-50% 0", width: `${100 / rows.find((r) => r.includes(part))!.length - 2}%` }}>{hide?.has(part) ? <Unnamed i={part} /> : v.nodes[part].label}</button>
       ))}
-      <ul className="sr-only">{v.edges.map((e, i) => <li key={i}>{name(v, e.from)} leads to {name(v, e.to)}{e.label && ` (${e.label})`}</li>)}</ul>
+      {!hide?.size && <ul className="sr-only">{v.edges.map((e, i) => <li key={i}>{name(v, e.from)} leads to {name(v, e.to)}{e.label && ` (${e.label})`}</li>)}</ul>}
     </div>
   );
 }
+/** A label the class has still to find. */
+const Unnamed = ({ i }: { i: number }) => <span className="unnamed"><span aria-hidden>?</span><span className="sr-only">Unnamed part {i + 1}</span></span>;
+
 const name = (v: Extract<V, { type: "flowchart" }>, id: string) => v.nodes.find((n) => n.id === id)?.label;
 
 /** Steps down the page: a ball for each, joined, with the words beside it. */
@@ -237,9 +240,9 @@ function KeyFacts({ v, focus, onFocus }: Props<"keyfacts">) {
   );
 }
 
-/** The picture for one idea. Without `focus` it looks after its own chosen part. */
-export default function Visual({ v, focus, onFocus }: { v: V; focus?: number; onFocus?: (part: number) => void }) {
-  const [own, setOwn] = useState(-1), part = { focus: focus ?? own, onFocus: onFocus ?? setOwn };
+/** The picture for one idea. Without `focus` it looks after its own chosen part. `hide` turns the names of those parts into question marks. */
+export default function Visual({ v, focus, onFocus, hide }: { v: V; focus?: number; onFocus?: (part: number) => void; hide?: Set<number> }) {
+  const [own, setOwn] = useState(-1), part = { focus: focus ?? own, onFocus: onFocus ?? setOwn, hide };
   if (v.type === "drawing") return <Drawing v={v} {...part} />;
   if (v.type === "flowchart") {
     const rows = flowRows(v);

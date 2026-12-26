@@ -31,6 +31,8 @@ The API process keeps only open WebSockets. Everything else is in Postgres:
 - `lessons`: a class keeps every lesson it was taught; the newest is the live one. Older lessons stay so students can still revise them.
 - `reviews`: one row per revision answer, only ever added.
 - `lost_signals`: unique on (lesson, scene, student). Survives restarts and feeds the after-class insights.
+- `ink_pages`: the teacher's strokes, one row per lesson and page. A change arrives over HTTP as strokes added and removed (so it can be retried safely), is saved, then goes to the class over the socket. A sheet is 1200 x 900 units on every screen.
+- `draw_tasks`, `sketches`: "everyone draws"; one sheet per student and task. Only the teacher can read them all.
 - `ai_cache`: SHA-256 key to JSON value. Shared by every instance.
 
 ## The learning loop

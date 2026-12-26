@@ -19,7 +19,7 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session, aliased
 
 from . import ratelimit
-from .db import AccessToken, Answer, Classroom, Doubt, Lesson, LostSignal, Review, User, UserSession, get_db, now
+from .db import AccessToken, Answer, Classroom, Doubt, Lesson, LostSignal, Review, Sketch, User, UserSession, get_db, now
 from .schemas import (AccountOut, ClaimIn, ClaimOut, LoginIn, MyClass, NameIn, PasswordChangeIn, PasswordIn, ResetIn,
                       SignedIn, SignUpIn)
 from .security import CODE_LETTERS, clean_name, hash_token, is_student_key, request_ip, student_id_for, token_matches
@@ -348,7 +348,8 @@ def claim(body: ClaimIn, user: User = Depends(require_user), db: Session = Depen
 
 def _move_progress(db: Session, old: str, new: str, name: str) -> int:
     """Hand one student's record to another id. Where both answered the same question, the first answer counts."""
-    for model, same in ((Answer, ("lesson_id", "scene", "question")), (LostSignal, ("lesson_id", "scene"))):
+    for model, same in ((Answer, ("lesson_id", "scene", "question")), (LostSignal, ("lesson_id", "scene")),
+                        (Sketch, ("task_id",))):
         first = aliased(model)
         db.execute(delete(model).where(
             model.student_id.in_((old, new)),
@@ -356,7 +357,7 @@ def _move_progress(db: Session, old: str, new: str, name: str) -> int:
                                    and_(*(getattr(first, c) == getattr(model, c) for c in same))).exists())
             .execution_options(synchronize_session=False))
     moved = 0
-    for model in (Answer, Review, Doubt, LostSignal):
+    for model in (Answer, Review, Doubt, LostSignal, Sketch):
         done = db.execute(update(model).where(model.student_id == old).values(student_id=new, student=name))
         if model in (Answer, Review):
             moved += done.rowcount
@@ -364,9 +365,10 @@ def _move_progress(db: Session, old: str, new: str, name: str) -> int:
 
 
 def forget_student(db: Session, student_id: str) -> None:
-    """Cut every link between a student and their data. Revision history is deleted; class answers stay in the class
+    """Cut every link between a student and their data. Revision history and drawings are deleted; class answers stay in the class
     totals, but with no name, and under a fresh random id per class so they can't be joined up again."""
     db.execute(delete(Review).where(Review.student_id == student_id))
+    db.execute(delete(Sketch).where(Sketch.student_id == student_id))
     gone = literal(f"gone:{secrets.token_hex(12)}:")
     for model in (Answer, Doubt, LostSignal):
         db.execute(update(model).where(model.student_id == student_id).values(

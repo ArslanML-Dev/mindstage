@@ -139,3 +139,22 @@ input[type="range"]::-moz-range-thumb { width: 24px; height: 24px; border-radius
 
 /* a section that runs edge to edge inside the centred page */
 .bleed { margin-inline: calc(50% - 50vw); padding-inline: max(20px, calc(50vw - 600px)); }
+
+/* ---------- whiteboard: a 4:3 sheet, the same on every screen ---------- */
+.sheet { position: relative; width: 100%; aspect-ratio: 4 / 3; overflow: hidden; border: 1.5px solid var(--line); border-radius: 14px; background: var(--bg); }
+.sheet-page { margin-inline: auto; max-width: max(280px, calc((100svh - 312px) * 4 / 3)); }
+/* the picture on a sheet is laid out in sheet units, whatever the screen; Sheet scales it */
+.sheet-pic { width: 840px; font-size: 30px; line-height: 1.4; }
+.sheet-pic .drawing { width: 860px; height: 850px !important; min-height: 0 !important; aspect-ratio: auto; }
+.sheet-pic figure { max-width: 780px !important; margin-inline: auto; }
+.sheet-pic .facts { grid-template-columns: minmax(0, 1fr) minmax(0, 1.15fr); }
+.idea-sheet { grid-template-columns: minmax(0, 1.7fr) minmax(0, 1fr); }
+.idea-sheet .sheet { max-width: max(280px, calc((100svh - 312px) * 4 / 3)); margin-inline: auto; }
+.idea-big .idea-pic:has(.sheet) { align-self: center !important; }
+.ink-dot { display: grid; place-items: center; width: 40px; height: 44px; border-radius: 12px; }
+.ink-dot::before { content: ""; width: 22px; height: 22px; border-radius: 50%; background: var(--c); outline: 2.5px solid transparent; outline-offset: 3px; transition: outline-color .16s; }
+.ink-dot[aria-pressed="true"]::before { outline-color: var(--ink); }
+.wall { position: fixed; inset: 0; z-index: 50; overflow-y: auto; overscroll-behavior: contain; background: var(--bg); padding: clamp(18px, 3vw, 48px); animation: rise .35s cubic-bezier(.2,.7,.2,1) both; }
+.pad-dialog { width: 100vw; height: 100dvh; max-width: none; max-height: none; padding: clamp(16px, 2.6vw, 40px); background: var(--bg); color: var(--ink); overflow-y: auto; overscroll-behavior: contain; }
+.unnamed { display: inline-grid; place-items: center; width: 1.9em; height: 1.9em; min-height: 0; padding: 0; border-radius: 50%; background: var(--ink); color: var(--bg); text-shadow: none; }
+@media (max-width: 860px) { .idea-sheet { grid-template-columns: minmax(0, 1fr); } .sheet-page, .idea-sheet .sheet { max-width: none; } }

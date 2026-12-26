@@ -8,11 +8,15 @@ import QRCode from "@/components/QRCode";
 import CueCard from "@/components/CueCard";
 import GenerateProgress from "@/components/GenerateProgress";
 import InsightsPanel from "@/components/InsightsPanel";
-import SceneView from "@/components/SceneView";
+import { DrawWall } from "@/components/ClassDraws";
+import { FIRST_INK } from "@/components/InkTools";
+import { BoardTools, Stage } from "@/components/Whiteboard";
 import { useAccount } from "@/lib/account";
 import { api, ApiError, type LessonOut, type Report } from "@/lib/api";
 import { classKey } from "@/lib/classes";
 import { SAMPLE_NOTES } from "@/lib/sample";
+import { useDrawTask } from "@/lib/useDrawTask";
+import { useInk } from "@/lib/useInk";
 import { useLive, type LiveMessage } from "@/lib/useLive";
 
 type Stats = Record<string, number[]>; // "scene-question" -> counts per option
@@ -40,6 +44,10 @@ export default function TeacherConsole({ params }: { params: Promise<{ code: str
   const [autopilot, setAutopilot] = useState(false);
   const [pace, setPace] = useState(45); // seconds per scene on autopilot
   const [left, setLeft] = useState(0);
+  const [drawing, setDrawing] = useState(false);
+  const [ink, setInk] = useState(FIRST_INK);
+  const [wall, setWall] = useState(false);
+  const live = useRef<{ board: ReturnType<typeof useInk>; draws: ReturnType<typeof useDrawTask> }>(null!);
 
   useEffect(() => {
     const t = classKey(code);
@@ -59,6 +67,8 @@ export default function TeacherConsole({ params }: { params: Promise<{ code: str
   }, [code, account?.email]);
 
   const onMessage = (m: LiveMessage) => {
+    live.current.board.onMessage(m);
+    live.current.draws.onMessage(m);
     if (m.type === "scene") setScene(m.index);
     if (m.type === "presence") setStudents(m.students);
     if (m.type === "stats") setStats((s) => ({ ...s, [`${m.scene}-${m.question}`]: m.counts }));
@@ -66,6 +76,9 @@ export default function TeacherConsole({ params }: { params: Promise<{ code: str
     if (m.type === "doubt") setDoubts((d) => [{ student: m.student, question: m.question, answer: m.answer }, ...d]);
   };
   const { connected, send } = useLive(code, `role=teacher&token=${encodeURIComponent(token ?? "")}`, onMessage, token != null);
+  const board = useInk(code, data?.lesson_id, connected, token), draws = useDrawTask(code, data?.lesson_id, connected, { "x-teacher-token": token ?? "" });
+  live.current = { board, draws };
+  const { setPage } = board;
 
   const lesson = data?.lesson;
   const total = lesson?.scenes.length ?? 0;
@@ -73,21 +86,23 @@ export default function TeacherConsole({ params }: { params: Promise<{ code: str
     if (!total) return;
     const next = Math.max(0, Math.min(total - 1, i));
     setScene(next); // move the teacher's screen at once; the server echo confirms it
+    setPage("");
     send({ type: "goto", index: next });
-  }, [send, total]);
+  }, [send, total, setPage]);
+  const openPage = (page: string) => { setPage(page); send({ type: "page", page }); };
 
   // Presenter shortcuts: ← → / space to move, F for full screen.
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       const el = e.target as HTMLElement;
-      if (!lesson || ["INPUT", "TEXTAREA", "SELECT"].includes(el.tagName)) return;
+      if (!lesson || wall || ["INPUT", "TEXTAREA", "SELECT"].includes(el.tagName)) return;
       if (e.key === "ArrowRight" || e.key === " ") { e.preventDefault(); goto(scene + 1); }
       if (e.key === "ArrowLeft") { e.preventDefault(); goto(scene - 1); }
       if (e.key.toLowerCase() === "f") toggleFullscreen();
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [lesson, scene, goto]);
+  }, [lesson, scene, goto, wall]);
 
   // On autopilot, move on every `pace` seconds, but wait while a real share of the
   // room is lost (2+ students and at least a quarter of them).
@@ -190,15 +205,19 @@ export default function TeacherConsole({ params }: { params: Promise<{ code: str
         <p className="flex items-center gap-2 text-[15px] text-soft"><span className={`h-2.5 w-2.5 rounded-full ${connected ? "bg-good" : "bg-[var(--g-haldi)]"}`} aria-hidden />{connected ? here : "Connecting"}</p>
         <div className="flex gap-0.5 max-sm:-mx-2">
           <button onClick={() => setShowCode(!showCode)} aria-expanded={showCode} aria-pressed={showCode} className="tool"><Icon name="join" /><span className="font-semibold tracking-[.06em]">{code}</span></button>
-          <Link href={`/board/${code}`} className="tool" aria-label="Open on the classroom board"><Icon name="full" /><span className="max-sm:hidden">Open on the board</span></Link>
-          <Link href={`/class/${code}/handout`} target="_blank" className="tool" aria-label="Print the lesson"><Icon name="print" /><span className="max-sm:hidden">Print</span></Link>
+          <button onClick={() => setDrawing(!drawing)} aria-pressed={drawing} aria-label="Draw" title="Draw on the lesson, or on a blank page" className="tool"><Icon name="pen" /><span className="max-md:hidden">Draw</span></button>
+          <button onClick={() => setWall(true)} aria-label="Everyone draws" title="Give the class something to draw, and see every sheet" className="tool"><Icon name="many" /><span className="max-md:hidden">Everyone draws</span></button>
+          <Link href={`/board/${code}`} className="tool" aria-label="Open on the classroom board"><Icon name="full" /><span className="max-lg:hidden">Open on the board</span></Link>
+          <Link href={`/class/${code}/handout`} target="_blank" className="tool" aria-label="Print the lesson"><Icon name="print" /><span className="max-lg:hidden">Print</span></Link>
         </div>
       </div>
       {showCode && <div className="rise border-b border-line py-7">{joining}{who}</div>}
 
       <div ref={stage} className="bg-page [&:fullscreen]:overflow-y-auto [&:fullscreen]:p-10">
-        <div className="py-5"><SceneView scene={current} /></div>
-        <div className="sticky bottom-0 z-10 flex items-center gap-3 border-t border-line bg-page pb-[calc(10px+env(safe-area-inset-bottom))] pt-2.5 sm:gap-5">
+        <div data-stage className="py-5"><Stage lesson={lesson} scene={scene} board={board} ink={drawing || board.page ? ink : null} /></div>
+        <div className="sticky bottom-0 z-10 border-t border-line bg-page pb-[calc(10px+env(safe-area-inset-bottom))] pt-2.5">
+          {(drawing || board.page) && <div className="mb-2 border-b border-line pb-2"><BoardTools scene={scene} board={board} ink={ink} onInk={setInk} topic={lesson.topic} onPage={openPage} onDone={() => { setDrawing(false); if (board.page) openPage(""); }} /></div>}
+          <div className="flex items-center gap-3 sm:gap-5">
           <button onClick={() => goto(scene - 1)} disabled={scene === 0} aria-label="Previous idea" className="icon-btn"><Icon name="back" /></button>
           <ol className="flex flex-1 gap-2">
             {lesson.scenes.map((s, i) => (
@@ -211,8 +230,10 @@ export default function TeacherConsole({ params }: { params: Promise<{ code: str
           </ol>
           <button onClick={toggleFullscreen} title="Full screen (F)" aria-label="Full screen" className="icon-btn max-sm:hidden"><Icon name="full" /></button>
           <button onClick={() => goto(scene + 1)} disabled={scene === total - 1} className="btn">Next<Icon name="fwd" /></button>
+          </div>
         </div>
       </div>
+      {wall && <DrawWall draws={draws} scene={current} index={scene} students={students.length} hideNames={false} onClose={() => setWall(false)} />}
 
       {lostNow > 0 && <p key={lostNow} role="status" className="rise mt-3 rounded-[14px] bg-raise px-5 py-4"><b>{lostNow} student{lostNow === 1 ? " is" : "s are"} lost here.</b> Try the comparison again, or slow down.</p>}
 

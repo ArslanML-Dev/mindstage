@@ -3,9 +3,11 @@ import Link from "next/link";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import GrainView from "./GrainView";
 import { MakingText, useMaking } from "./GenerateProgress";
+import { DrawPad } from "./DrawPad";
 import SceneView from "./SceneView";
 import { FIGURES, figureNamed, type FigureName } from "@/lib/figures";
 import type { Frame } from "@/lib/grains";
+import type { Stroke } from "@/lib/ink";
 import { SAMPLES } from "@/lib/samples";
 import { useMakeLesson } from "@/lib/useMakeLesson";
 
@@ -67,6 +69,23 @@ export function Focus() {
         </p>
         <input type="range" min={0} max={100} value={k * 100} onChange={(e) => setK(Number(e.target.value) / 100)} aria-label="How clear" style={{ "--at": `${k * 100}%` } as React.CSSProperties} />
         <p className="flex justify-between gap-4 text-[15px] text-soft"><span>As written in the notes</span><span className="text-right">As the class sees it</span></p>
+      </div>
+    </section>
+  );
+}
+
+/** The whiteboard, to try before making anything: draw on the picture, or hide it and draw it from memory. */
+export function TryBoard() {
+  const drawn = SAMPLES.find((s) => s.scene.visual.type === "drawing") ?? SAMPLES[0];
+  const [strokes, setStrokes] = useState<Stroke[]>([]), [hidden, setHidden] = useState(false);
+  return (
+    <section className="grid items-center gap-10 pb-20 md:pb-32 lg:grid-cols-[1.45fr_1fr] lg:gap-20">
+      <DrawPad strokes={strokes} onStrokes={setStrokes} visual={hidden ? null : drawn.scene.visual} label="A whiteboard to try" />
+      <div className="max-lg:order-first">
+        <h2 className="!text-[clamp(1.9rem,3.6vw,3.1rem)]">Draw on it, together</h2>
+        <p className="mt-5 text-soft">Every picture is a whiteboard. What the teacher draws appears on each student&apos;s phone, on the same spot, and stays with the lesson.</p>
+        <p className="mt-4 text-soft">Then turn it round: ask the class to draw, and watch every sheet fill in at once.</p>
+        <button type="button" onClick={() => { setHidden(!hidden); setStrokes([]); }} className="btn-2 mt-7">{hidden ? "Bring the picture back" : "Hide it and draw from memory"}</button>
       </div>
     </section>
   );
