@@ -11,6 +11,7 @@ import ProgressButton from "@/components/ProgressButton";
 import SceneHead from "@/components/SceneHead";
 import { api } from "@/lib/api";
 import { keptLevel, LEVELS, type Level } from "@/lib/levels";
+import { useDraft } from "@/lib/draft";
 import { useListen } from "@/lib/listen";
 import { modelById, modelFor } from "@/lib/models";
 import { dropPlan, isoDay, keepPlan, keptPlans, periodDates, toCalendar, type Period, type Plan } from "@/lib/plan";
@@ -25,7 +26,8 @@ export default function ChapterPlan() {
   const [chapter, setChapter] = useState(""), [level, setLevel] = useState<Level>(""), [periods, setPeriods] = useState(5), [minutes, setMinutes] = useState(40), [note, setNote] = useState(""), [more, setMore] = useState(false);
   const [plan, setPlan] = useState<Plan | null>(null), [kept, setKept] = useState<Plan[]>([]), [busy, setBusy] = useState(false), [swapping, setSwapping] = useState(-1), [error, setError] = useState("");
   const { k } = useMaking(busy), mic = useListen(setChapter), model = modelFor(plan?.chapter || chapter) ?? modelById("solar")!;
-  useEffect(() => { setLevel(keptLevel()); setKept(keptPlans()); setChapter((new URLSearchParams(window.location.search).get("chapter") ?? "").slice(0, 120)); }, []);
+  useEffect(() => { setLevel(keptLevel()); setKept(keptPlans()); const asked = new URLSearchParams(window.location.search).get("chapter"); if (asked) setChapter(asked.slice(0, 120)); }, []);
+  useDraft("plan", { chapter: plan ? "" : chapter, note: plan ? "" : note }, (d) => { setChapter(d.chapter); setNote(d.note); if (d.note) setMore(true); });
 
   const save = (next: Plan) => { setPlan(next); setKept(keepPlan(next)); };
   const post = (body: object) => api<{ engine: string; periods: Period[] }>("/api/study/plan", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body), timeoutMs: 180_000, retries: 2 });

@@ -12,6 +12,10 @@ const PARTS: [string, string[]][] = [
     "A security log notes sign-ins, password changes and deletions, with your account's number but no name, email or address. It can't be edited, so it stays after an account is deleted.",
     "One cookie keeps you signed in for 30 days after your last visit. There are no advertising or tracking cookies.",
   ]],
+  ["Counting visits", [
+    "We count which pages are opened, with PostHog in the EU. Each visit is a random number that is forgotten when you close the tab. No names, no class codes, nothing you type, no clicks and no screen recording.",
+    "If your browser sends \"Do Not Track\" or Global Privacy Control, you aren't counted.",
+  ]],
   ["Without an account", [
     "Your browser holds a private key for your progress and for each class you make. Clear the browser and they're gone, unless you moved them to an account.",
     "The name you type when you join a class is stored with your answers.",

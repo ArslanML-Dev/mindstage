@@ -1,4 +1,5 @@
 import type { Visual } from "./api";
+import { evalFormula } from "./formula";
 import { ball, curve, line, shade } from "./figures";
 import type { Figure, Part, Pen, Pigment } from "./grains";
 
@@ -11,16 +12,7 @@ const COLOURS: Record<string, Pigment> = { yellow: "haldi", blue: "mor", pink: "
 /** The pigment as text: darker on white, lighter on black, so it always reads. */
 export const inkOf = (c: Pigment) => `var(--t-${c})`;
 
-const SAFE = /^(\s*(Math\.(sin|cos|tan|sqrt|pow|PI|abs|log|exp)|x|\d+(\.\d+)?|[+\-*/(),]))+\s*$/;
-export function evalFormula(formula: string, x: number): number | null {
-  if (!SAFE.test(formula)) return null; // the server already validated this; checked again here
-  try {
-    const v = new Function("x", `return (${formula});`)(x) as number;
-    return Number.isFinite(v) ? v : null;
-  } catch {
-    return null;
-  }
-}
+export { evalFormula };
 
 type Shape = Extract<Visual, { type: "drawing" }>["parts"][number]["shapes"][number];
 

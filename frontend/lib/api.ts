@@ -1,4 +1,4 @@
-import { accessToken, dropAccess } from "./account";
+import { accessToken, currentAccount, dropAccess } from "./account";
 
 export const API_URL = (process.env.NEXT_PUBLIC_API_URL || "http://localhost:8000").replace(/\/$/, "");
 export const WS_URL = API_URL.replace(/^http/, "ws");
@@ -49,6 +49,8 @@ function invalid(detail: unknown): string | null {
   const field = String(first.loc?.at(-1) ?? "").replace(/_/g, " "), said = first.msg.replace(/^Value error, /, "");
   return !field || field === "body" ? said : `${field[0].toUpperCase()}${field.slice(1)}: ${said[0].toLowerCase()}${said.slice(1)}.`;
 }
+/** Waits longer each time, and never quite the same, so a whole class doesn't come back at the same instant. */
+const backoff = (attempt: number) => sleep(1500 * 2 ** attempt * (0.7 + Math.random() * 0.6));
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
 /**
@@ -56,7 +58,22 @@ const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
  * so network failures on GETs are retried with backoff instead of surfacing as a crash.
  * Someone signed in is identified by their access token; `guest` skips that for calls that need nobody.
  */
-export async function api<T>(path: string, init?: RequestInit & { timeoutMs?: number; retries?: number; guest?: boolean }): Promise<T> {
+export function api<T>(path: string, init?: Init): Promise<T> {
+  // Two parts of a page asking for the same thing at the same moment share one request.
+  if ((init?.method || "GET").toUpperCase() !== "GET" || init?.signal) return ask<T>(path, init);
+  const same = `${path} ${JSON.stringify(init?.headers ?? {})} ${!!init?.guest} ${currentAccount()?.email ?? ""}`;
+  const running = asking.get(same) as Promise<T> | undefined;
+  if (running) return running;
+  const mine = ask<T>(path, init).finally(() => asking.delete(same));
+  asking.set(same, mine);
+  return mine;
+}
+type Init = RequestInit & { timeoutMs?: number; retries?: number; guest?: boolean };
+const asking = new Map<string, Promise<unknown>>();
+/** For a POST that may be sent again: the server does it once, however often it arrives. */
+export const once = () => ({ "Idempotency-Key": crypto.randomUUID() });
+
+async function ask<T>(path: string, init?: Init): Promise<T> {
   const method = (init?.method || "GET").toUpperCase();
   const retries = init?.retries ?? (method === "GET" ? 4 : 0);
   let renewed = false;
@@ -71,11 +88,11 @@ export async function api<T>(path: string, init?: RequestInit & { timeoutMs?: nu
       });
     } catch {
       clearTimeout(timer);
-      if (attempt < retries) { await sleep(1500 * 2 ** attempt); continue; }
+      if (attempt < retries) { await backoff(attempt); continue; }
       throw new Error("Can't reach the MindStage server. It may be waking up; try again in a few seconds.");
     }
     clearTimeout(timer);
-    if ((res.status === 502 || res.status === 503) && attempt < retries) { await sleep(1500 * 2 ** attempt); continue; }
+    if ((res.status === 502 || res.status === 503) && attempt < retries) { await backoff(attempt); continue; }
     if (res.status === 401 && token && !renewed) { renewed = true; dropAccess(); continue; }
     const body = await res.json().catch(() => ({}));
     if (!res.ok) throw new ApiError(typeof body.detail === "string" ? body.detail : invalid(body.detail) ?? (res.status >= 500 ? "Something went wrong on the server. Try again in a moment." : `That didn't work (${res.status}). Try again.`), res.status);
@@ -119,7 +136,7 @@ export type Overview = {
 
 export const sendReview = (code: string, key: string, body: { student: string; lesson_id: number; scene: number; question: number; choice: number }) =>
   api<ReviewOut>(`/api/classrooms/${code}/review`, {
-    method: "POST", headers: { "Content-Type": "application/json", "x-student-key": key }, body: JSON.stringify(body),
+    method: "POST", headers: { "Content-Type": "application/json", "x-student-key": key, ...once() }, body: JSON.stringify(body), retries: 3,
   });
 
 export type CoachOut = { mixup: string; question: MCQ | null; engine: string };

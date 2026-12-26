@@ -11,6 +11,7 @@ import SceneHead from "@/components/SceneHead";
 import { Options } from "@/components/QuizCard";
 import { api } from "@/lib/api";
 import { keptLevel, type Level } from "@/lib/levels";
+import { useDraft } from "@/lib/draft";
 import { useListen } from "@/lib/listen";
 import { modelById, modelFor } from "@/lib/models";
 import { smallPhoto } from "@/lib/photo";
@@ -28,7 +29,8 @@ export default function Stuck() {
   const [busy, setBusy] = useState(false), [error, setError] = useState(""), [before, setBefore] = useState<Kept[]>([]), file = useRef<HTMLInputElement>(null), steps = useRef<HTMLDivElement>(null);
   const { k } = useMaking(busy), mic = useListen(setQuestion), t = (en: string, h: string) => (hi ? h : en);
   const known = modelFor(help?.topic ?? "", asked, question), model = known ?? modelById("neuron")!;
-  useEffect(() => { setLevel(keptLevel()); setBefore(kept()); setQuestion((new URLSearchParams(window.location.search).get("q") ?? "").slice(0, 800)); }, []);
+  useEffect(() => { setLevel(keptLevel()); setBefore(kept()); const q = new URLSearchParams(window.location.search).get("q"); if (q) setQuestion(q.slice(0, 800)); }, []);
+  useDraft("stuck", { question: help ? "" : question }, (d) => setQuestion(d.question));
 
   function open(k: Kept) { setHelp(k.help); setAsked(k.question); setShown(0); setPicked(null); setError(""); window.scrollTo({ top: 0 }); }
   async function ask(e: React.FormEvent) {

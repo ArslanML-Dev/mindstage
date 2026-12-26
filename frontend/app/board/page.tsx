@@ -10,6 +10,7 @@ import SceneHead from "@/components/SceneHead";
 import TopicPicture from "@/components/TopicPicture";
 import { useMyClasses } from "@/lib/classes";
 import { asLevel, keptLevel, type Level } from "@/lib/levels";
+import { useDraft } from "@/lib/draft";
 import { useListen } from "@/lib/listen";
 import { modelById, modelFor } from "@/lib/models";
 import { useMakeLesson } from "@/lib/useMakeLesson";
@@ -27,9 +28,11 @@ export default function NewBoard() {
   const [level, setLevel] = useState<Level>(""), mic = useListen(setTopic), known = modelFor(topic), model = known ?? modelById("cell")!;
   const mine = useMyClasses().mine.slice(0, 6);
 
+  useDraft("board", { topic, notes }, (kept) => { setTopic(kept.topic); setNotes(kept.notes); if (kept.notes) setMore(true); });
+
   useEffect(() => {
     const asked = new URLSearchParams(window.location.search);
-    setTopic((asked.get("topic") ?? "").slice(0, 120)); // from the class report
+    if (asked.has("topic")) setTopic(asked.get("topic")!.slice(0, 120)); // from the class report
     if (asked.has("notes")) setMore(true);
     setLevel(asLevel(asked.get("level")) || keptLevel());
   }, []);

@@ -231,6 +231,11 @@ body:has(.under-header, .hero) > header { position: absolute; inset-inline: 0; t
 
 /* ---------- controls that move the way they are used ----------
    Strong ease-out for things that answer a tap, ease-in-out for things that travel; under 300ms unless a hand is on them. */
+/* a new page fades in; only opacity, because a transform would hold fixed bars in place */
+.page-in { animation: page-in .16s ease-out; }
+@keyframes page-in { from { opacity: 0; } }
+/* long lists: rows off the screen are not laid out */
+.long-list > li { content-visibility: auto; contain-intrinsic-size: auto 68px; }
 :root { --out: cubic-bezier(.23, 1, .32, 1); --across: cubic-bezier(.77, 0, .175, 1); }
 .icon-btn, .tool, .chip, .day { transition: background-color .16s, color .16s, transform .16s var(--out); }
 .icon-btn:active:not(:disabled), .tool:active, .chip:active, .day:active { transform: scale(.96); }

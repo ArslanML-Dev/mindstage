@@ -1,11 +1,13 @@
 import type { Metadata, Viewport } from "next";
 import { Atkinson_Hyperlegible_Next } from "next/font/google";
 import Link from "next/link";
+import Everywhere from "@/components/Everywhere";
 import Mark from "@/components/Mark";
 import Offline from "@/components/Offline";
 import Search from "@/components/Search";
 import ServerStatus from "@/components/ServerStatus";
 import Toasts from "@/components/Toasts";
+import Tour from "@/components/Tour";
 import { BottomNav, ThemeButton, TopLinks } from "@/components/SiteNav";
 import "./globals.css";
 
@@ -51,6 +53,8 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
         <BottomNav />
         <Offline />
         <Toasts />
+        <Tour />
+        <Everywhere />
       </body>
     </html>
   );
