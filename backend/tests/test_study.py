@@ -87,7 +87,8 @@ def test_lesson_takes_a_level(client, classroom, monkeypatch):
 
 def test_basics_come_with_a_question_each_and_are_cached(client, gemini):
     answers, asked = gemini
-    answers += [{"basics": []}, {"basics": [{"name": "Fractions", "lesson": "Fractions as parts of a whole", "recall": "Half a roti is one of two equal parts.", "check": CHECK}] * 3}]
+    half = {"name": "பின்னம்", "lesson": "Fractions as parts of a whole", "check": {**CHECK, "question": "50-இல் பாதி எவ்வளவு?"}}
+    answers += [{"basics": []}, {"basics": [{**half, "recall": "பாதி என்பது இரண்டு சம பங்குகளில் ஒன்று."}] * 3}]
     first = client.post("/api/study/basics", json={"topic": "Percentages", "level": "9-10", "lang": "ta"}).json()
     again = client.post("/api/study/basics", json={"topic": " percentages ", "level": "9-10", "lang": "ta"}).json()
     assert first == again and len(first["basics"]) == 3 and len(asked) == 2 and "Tamil" in asked[0]

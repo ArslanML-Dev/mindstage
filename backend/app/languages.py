@@ -4,6 +4,7 @@ The words are translated; the pictures, the answers and the English names on the
 exams and later classes use the English terms. One AI call per lesson and language, shared by the whole class.
 """
 import json
+import re
 from typing import Annotated, Literal
 
 from fastapi import APIRouter, Depends, HTTPException
@@ -17,17 +18,32 @@ from .deps import get_classroom
 from .schemas import Lesson
 
 router = APIRouter(tags=["languages"])
-VERSION = 1  # bump when the prompt changes
+VERSION = 2  # bump when the prompt changes
 
 # The same list is in frontend/lib/language.ts.
 Lang = Literal["en", "hi", "bn", "mr", "te", "ta", "gu", "ur", "kn", "or", "ml", "pa"]
-_KEEP = ", keeping technical terms in English where Indian teachers do"
-NAMES = {"en": "simple English", "hi": "simple Hindi in Devanagari" + _KEEP, "bn": "simple Bengali in Bengali script" + _KEEP,
-         "mr": "simple Marathi in Devanagari" + _KEEP, "te": "simple Telugu in Telugu script" + _KEEP,
-         "ta": "simple Tamil in Tamil script" + _KEEP, "gu": "simple Gujarati in Gujarati script" + _KEEP,
-         "ur": "simple Urdu in Urdu script" + _KEEP, "kn": "simple Kannada in Kannada script" + _KEEP,
-         "or": "simple Odia in Odia script" + _KEEP, "ml": "simple Malayalam in Malayalam script" + _KEEP,
-         "pa": "simple Punjabi in Gurmukhi" + _KEEP}
+# How each language is asked for, and the letters it is written in.
+SCRIPTS = {"hi": ("Hindi", "Devanagari", "\u0900-\u097f"), "bn": ("Bengali", "Bengali", "\u0980-\u09ff"),
+           "mr": ("Marathi", "Devanagari", "\u0900-\u097f"), "te": ("Telugu", "Telugu", "\u0c00-\u0c7f"),
+           "ta": ("Tamil", "Tamil", "\u0b80-\u0bff"), "gu": ("Gujarati", "Gujarati", "\u0a80-\u0aff"),
+           "ur": ("Urdu", "Urdu", "\u0600-\u06ff"), "kn": ("Kannada", "Kannada", "\u0c80-\u0cff"),
+           "or": ("Odia", "Odia", "\u0b00-\u0b7f"), "ml": ("Malayalam", "Malayalam", "\u0d00-\u0d7f"),
+           "pa": ("Punjabi", "Gurmukhi", "\u0a00-\u0a7f")}
+NAMES = {"en": "simple English"} | {
+    k: f"simple {name}, in {script} script and never in English letters. Use {name} words for everyday things (water, leaf, price, "
+       f"half). Write a technical term as {name} schoolbooks do, with the English term in brackets after it the first time. "
+       "Write numbers as digits"
+    for k, (name, script, _) in SCRIPTS.items()}
+
+
+def in_script(lang: str, texts: list[str]) -> bool:
+    """Is it written in that language's letters? The AI sometimes answers in English letters. Formulas, words in brackets
+    and the examples in an English lesson stay English, so up to half may be."""
+    if lang == "en":
+        return True
+    text = re.sub(r"[(\[][^)\]]*[)\]]", "", " ".join(texts))
+    own, latin = len(re.findall(f"[{SCRIPTS[lang][2]}]", text)), len(re.findall("[A-Za-z]", text))
+    return own > 0 and own >= latin
 
 
 # Longer than the English limits: the same sentence takes more letters in some scripts.
@@ -63,7 +79,9 @@ class SaidOut(Said):
 PROMPT = """Translate this school lesson into {lang}. A student who finds English hard will read it.
 Say what each sentence means in the words people use at home, not word by word.
 "labels" are English names printed on the picture. Where the story uses one, write the word in the new language and then the
-English label in brackets, exactly as printed, the first time.
+English label in brackets, exactly as printed, the first time. Like this in Hindi: पत्ती (leaf), never leaf (leaf).
+Translate the questions and all four options too, with no English left in them except formulas, units and, in a lesson about
+the English language, its examples.
 Keep numbers, formulas and units as they are. Keep the four options in the same order, and copy the right one into "right"
 letter for letter.
 Return JSON only, with the same keys, the same number of scenes, questions and summary_notes, and no "labels".
@@ -87,6 +105,12 @@ def _words(lesson: Lesson) -> dict:
     return {"scenes": [{"title": s.title, "story": s.story, "analogy": s.analogy, "labels": _labels(s.visual.model_dump()),
                         "mcqs": [{"question": q.question, "options": q.options, "right": q.options[q.answer_index], "why": q.why} for q in s.mcqs]}
                        for s in lesson.scenes], "summary_notes": lesson.summary_notes}
+
+
+def _read(said: Said) -> list[str]:
+    """Every sentence a student reads."""
+    return said.summary_notes + [t for s in said.scenes for t in (s.title, s.story, s.analogy,
+                                                                 *(x for q in s.mcqs for x in (q.question, *q.options, q.why)))]
 
 
 def _same_shape(lesson: Lesson, said: Said) -> bool:
@@ -117,7 +141,7 @@ def said(code: str, body: SaidIn, db: Session = Depends(get_db)):
                 raise HTTPException(422, "Other languages need GEMINI_API_KEY on the server. English still works.")
             ratelimit.check("said", room_code)
             out, engine = ai.ask_json(Said, PROMPT.format(lang=NAMES[body.lang], lesson=words),
-                                      check=lambda s: _same_shape(lesson, s), seconds=ai.LESSON_SECONDS)
+                                      check=lambda s: _same_shape(lesson, s) and in_script(body.lang, _read(s)), seconds=ai.LESSON_SECONDS)
             hit = {**out.model_dump(), "engine": engine}
             cache.put(db, key, hit)
     return SaidOut(lang=body.lang, lesson_id=lesson_id, **hit)
