@@ -3,7 +3,9 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useState } from "react";
 import { Field, RecoveryCode, Submit } from "@/components/AccountFields";
-import { changePassword, deleteAccount, homeFor, newRecoveryCode, showAccount, signOut, signOutOthers, useAccount, type Account } from "@/lib/account";
+import QRCode from "@/components/QRCode";
+import CopyButton from "@/components/CopyButton";
+import { changePassword, confirmTwoStep, deleteAccount, homeFor, newRecoveryCode, showAccount, signOut, signOutOthers, startTwoStep, stopTwoStep, useAccount, type Account } from "@/lib/account";
 import { api, tokenKey } from "@/lib/api";
 import { accountClasses, forgetClass, savedClasses, type SavedClass } from "@/lib/classes";
 import { dropKey, studentsHere } from "@/lib/student";
@@ -22,7 +24,7 @@ export default function AccountPage() {
     <div className="mx-auto max-w-2xl py-4 sm:py-10">
       <NameLine account={account} />
       <OnThisDevice account={account} />
-      <Security />
+      <Security twoStep={!!account.two_step} />
       <DeleteAccount onGone={leave} />
       <SignOutRow onOut={leave} />
     </div>
@@ -145,8 +147,58 @@ function Row({ title, about, action, open, onToggle, children }: { title: string
   );
 }
 
-function Security() {
-  const [open, setOpen] = useState<"" | "password" | "code">("");
+/** Turning two-step sign-in on (password, scan, one working code, backup codes) or off. */
+function TwoStep({ on, onDone }: { on: boolean; onDone: (note: string) => void }) {
+  const [password, setPassword] = useState(""), [code, setCode] = useState("");
+  const [setup, setSetup] = useState<{ secret: string; uri: string } | null>(null);
+  const [backups, setBackups] = useState<string[]>([]);
+  const [busy, setBusy] = useState(false), [error, setError] = useState("");
+  async function run(e: React.FormEvent, work: () => Promise<void>) {
+    e.preventDefault();
+    setBusy(true);
+    setError("");
+    try { await work(); } catch (err) { setError((err as Error).message); }
+    setBusy(false);
+  }
+  const problem = error && <p className="text-[15px] text-bad" role="alert">{error}</p>;
+  const passwordField = <Field label="Your password" type="password" value={password} onChange={setPassword} autoComplete="current-password" required maxLength={128} />;
+  const codeField = (hint: string) => <Field label="Code" value={code} onChange={setCode} required maxLength={20} autoComplete="one-time-code" autoCapitalize="characters" spellCheck={false} hint={hint} />;
+
+  if (backups.length) return (
+    <div className="space-y-5">
+      <p><b>It&apos;s on. Save these backup codes now.</b> Each one signs you in once if you lose your phone. We can&apos;t show them again, and without your phone or a code nobody can open this account, including us.</p>
+      <ul className="grid grid-cols-2 gap-x-4 gap-y-2 rounded-[20px] bg-raise px-4 py-5 text-center tabular-nums tracking-wider">{backups.map((c) => <li key={c}>{c}</li>)}</ul>
+      <div className="flex flex-wrap gap-3">
+        <button type="button" className="btn" onClick={() => onDone("Two-step sign-in is on.")}>I&apos;ve saved them</button>
+        <CopyButton text={backups.join("\n")} label="Copy codes" />
+      </div>
+    </div>
+  );
+  if (on) return (
+    <form className="space-y-4" onSubmit={(e) => run(e, async () => { await stopTwoStep(password, code); onDone("Two-step sign-in is off."); })}>
+      {passwordField}{codeField("From your app, or a backup code.")}{problem}
+      <Submit busy={busy}>Turn it off</Submit>
+    </form>
+  );
+  if (setup) return (
+    <form className="space-y-4" onSubmit={(e) => run(e, async () => setBackups(await confirmTwoStep(code)))}>
+      <p>Scan this with an authenticator app, such as Google Authenticator. On this phone? <a href={setup.uri} className="link">Open it in the app</a>.</p>
+      <QRCode text={setup.uri} size={210} label="QR code for your authenticator app" />
+      <p className="text-[15px] text-soft">Or type this key: <span className="break-all tracking-wider text-ink">{setup.secret.match(/.{1,4}/g)!.join(" ")}</span></p>
+      {codeField("The 6 digits the app shows now.")}{problem}
+      <Submit busy={busy}>Turn it on</Submit>
+    </form>
+  );
+  return (
+    <form className="space-y-4" onSubmit={(e) => run(e, async () => { setSetup(await startTwoStep(password)); setPassword(""); })}>
+      {passwordField}{problem}
+      <Submit busy={busy}>Continue</Submit>
+    </form>
+  );
+}
+
+function Security({ twoStep }: { twoStep: boolean }) {
+  const [open, setOpen] = useState<"" | "password" | "code" | "two">("");
   const [password, setPassword] = useState("");
   const [fresh, setFresh] = useState("");
   const [code, setCode] = useState("");
@@ -154,7 +206,7 @@ function Security() {
   const [error, setError] = useState("");
   const [note, setNote] = useState("");
 
-  function toggle(which: "password" | "code") {
+  function toggle(which: "password" | "code" | "two") {
     setOpen(open === which ? "" : which);
     setPassword(""); setFresh(""); setCode(""); setError(""); setNote("");
   }
@@ -186,6 +238,9 @@ function Security() {
             <Submit busy={busy}>Show a new code</Submit>
           </form>
         )}
+      </Row>
+      <Row title="Two-step sign-in" about={twoStep ? "On. Signing in takes your password and a code from your phone." : "Off. Add a code from your phone, so a stolen password isn't enough."} action={twoStep ? "Turn off" : "Set up"} open={open === "two"} onToggle={() => toggle("two")}>
+        <TwoStep on={twoStep} onDone={(done) => { setOpen(""); setNote(done); }} />
       </Row>
       <div className="flex flex-wrap items-center justify-between gap-3 border-y border-line py-5">
         <div className="min-w-0 flex-1 basis-60">

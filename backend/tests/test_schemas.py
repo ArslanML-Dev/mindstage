@@ -68,23 +68,7 @@ def test_ai_drawing_loses_only_the_shapes_that_cannot_be_drawn():
 
 def test_a_picture_that_keeps_failing_becomes_key_facts_on_the_last_try():
     raw = _drawing([{"name": "wall", "shapes": [CIRCLE]}])
-    with pytest.raises(ValidationError):
-        parse_lesson(raw)
-    assert [f.text for f in parse_lesson(raw, last_try=True).scenes[1].visual.facts] == ["A wall holds the cell.", "The nucleus runs it."]
-
-
-def test_a_retry_tells_the_model_what_was_wrong(monkeypatch):
-    from types import SimpleNamespace
-    from app import ai
-    replies, prompts = [_drawing([{"name": "wall", "shapes": [CIRCLE]}]), json.dumps(DEMO_LESSON)], []
-
-    def answer(model, contents, config):
-        prompts.append(contents)
-        return SimpleNamespace(text=replies.pop(0))
-    monkeypatch.setattr(ai, "get_settings", lambda: SimpleNamespace(ai_enabled=True, gemini_model="m"))
-    monkeypatch.setattr(ai, "_client", lambda *a: SimpleNamespace(models=SimpleNamespace(generate_content=answer)))
-    assert ai.generate_lesson("notes")[0].topic.startswith("Photosynthesis")
-    assert "rejected" not in prompts[0] and "at least 2 items" in prompts[1]
+    assert [f.text for f in parse_lesson(raw).scenes[1].visual.facts] == ["A wall holds the cell.", "The nucleus runs it."]
 
 
 def test_chunks_overlap():

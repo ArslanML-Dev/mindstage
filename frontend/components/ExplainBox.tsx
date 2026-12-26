@@ -1,6 +1,6 @@
 "use client";
 import { useEffect, useState } from "react";
-import { Spinner } from "./GenerateProgress";
+import Spinner from "./Spinner";
 import { api, type ExplainOut, type ExplainStyle } from "@/lib/api";
 
 const STYLES: [ExplainStyle, string][] = [["simpler", "Simpler"], ["example", "With an example"], ["exam", "For an exam"]];

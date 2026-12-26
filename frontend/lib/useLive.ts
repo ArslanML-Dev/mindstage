@@ -8,6 +8,7 @@ import type { Sketch, Task } from "./useDrawTask";
 export type LiveMessage =
   | { type: "scene"; index: number }
   | { type: "lesson" }
+  | { type: "lesson_ready" }
   | { type: "ink"; lesson_id: number; page: string; add: Stroke[]; remove: string[]; by: string }
   | { type: "page"; page: string }
   | { type: "task"; task: Task }

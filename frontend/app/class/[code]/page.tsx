@@ -1,13 +1,13 @@
 "use client";
+import dynamic from "next/dynamic";
 import Link from "next/link";
 import { use, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Icon from "@/components/Icon";
 import ExplainBox from "@/components/ExplainBox";
-import { Spinner } from "@/components/GenerateProgress";
+import Spinner from "@/components/Spinner";
 import GrainView from "@/components/GrainView";
 import { Options } from "@/components/QuizCard";
 import { DrawTaskCard } from "@/components/ClassDraws";
-import ModelWall from "@/components/ModelWall";
 import MemoryDraw from "@/components/MemoryDraw";
 import Sheet from "@/components/Sheet";
 import { Stage } from "@/components/Whiteboard";
@@ -18,7 +18,10 @@ import { modelFor } from "@/lib/models";
 import { currentName, setCurrentName, studentKey } from "@/lib/student";
 import { useDrawTask } from "@/lib/useDrawTask";
 import { pageName, useInk } from "@/lib/useInk";
+import { useRest } from "@/lib/useLesson";
 import { useLive, type LiveMessage } from "@/lib/useLive";
+
+const ModelWall = dynamic(() => import("@/components/ModelWall")); // the 3D viewer loads when someone opens it
 
 type Picked = Record<string, { choice: number; correct?: boolean }>;
 const NO_KEY = {};
@@ -60,6 +63,8 @@ export default function StudentView({ params }: { params: Promise<{ code: string
     return () => { stopped = true; clearTimeout(timer); };
   }, [loadLesson]);
 
+  useRest(code, data, setData, 15); // normally the live message brings the rest sooner
+
   const flash = (text: string) => {
     setToast(text);
     clearTimeout(toastTimer.current);
@@ -75,6 +80,7 @@ export default function StudentView({ params }: { params: Promise<{ code: string
       firstScene.current = false;
       setScene(m.index);
     }
+    if (m.type === "lesson_ready") loadLesson().catch(() => {});
     if (m.type === "lesson") {
       setPicked({});
       setLost({});

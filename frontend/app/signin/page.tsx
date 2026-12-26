@@ -4,7 +4,7 @@ import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import { Field, RecoveryCode, Submit } from "@/components/AccountFields";
 import Glide from "@/components/Glide";
-import { homeFor, resetPassword, safeNext, signIn, signUp, useAccount, type Account } from "@/lib/account";
+import { AuthError, homeFor, NEEDS_CODE, resetPassword, safeNext, signIn, signUp, useAccount, type Account } from "@/lib/account";
 import { savedClasses } from "@/lib/classes";
 import { studentsHere } from "@/lib/student";
 
@@ -21,6 +21,7 @@ export default function SignInPage() {
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [code, setCode] = useState("");
+  const [second, setSecond] = useState<string | null>(null); // the authenticator code, once the server has asked for it
   const [role, setRole] = useState<Account["role"] | null>(null);
   const [website, setWebsite] = useState(""); // honeypot
   const [busy, setBusy] = useState(false);
@@ -44,6 +45,7 @@ export default function SignInPage() {
     setMode(to);
     setError("");
     setPassword("");
+    setSecond(null);
   }
 
   async function submit(e: React.FormEvent) {
@@ -53,13 +55,14 @@ export default function SignInPage() {
     setSubmitted(true);
     setError("");
     try {
-      const out = mode === "in" ? await signIn(email, password)
+      const out = mode === "in" ? await signIn(email, password, second ?? "")
         : mode === "up" ? await signUp({ name: name.trim(), email, password, role: role!, website })
-        : await resetPassword(email, code, password);
+        : await resetPassword(email, code, password, second ?? "");
       if (out.recovery_code) setRecovery(out.recovery_code);
       else go(out.account);
     } catch (err) {
-      setError((err as Error).message);
+      if (err instanceof AuthError && err.status === NEEDS_CODE) setSecond("");
+      else setError((err as Error).message);
       setSubmitted(false);
     } finally {
       setBusy(false);
@@ -137,6 +140,12 @@ export default function SignInPage() {
         <Field label={mode === "reset" ? "New password" : "Password"} type="password" value={password} onChange={setPassword} required maxLength={128}
           minLength={mode === "in" ? undefined : 8} autoComplete={mode === "in" ? "current-password" : "new-password"}
           hint={mode === "in" ? undefined : "At least 8 characters. A few words together are easy to remember and hard to guess."} />
+        {second !== null && (
+          <div className="rise">
+            <Field label="Code" value={second} onChange={setSecond} autoFocus required maxLength={20} autoComplete="one-time-code" autoCapitalize="characters" spellCheck={false}
+              hint="The 6 digits your authenticator app shows for MindStage. No phone? Use one of your backup codes." />
+          </div>
+        )}
         <input type="text" name="website" value={website} onChange={(e) => setWebsite(e.target.value)} tabIndex={-1} autoComplete="off" aria-hidden className="absolute -left-[9999px] h-0 w-0 opacity-0" />
         {error && <p className="rounded-[14px] border-[1.5px] border-bad px-4 py-3 text-[15px]" role="alert">{error}</p>}
         <Submit busy={busy}>{mode === "in" ? "Sign in" : mode === "up" ? "Create account" : "Save and sign in"}</Submit>

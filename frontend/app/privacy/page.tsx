@@ -7,6 +7,7 @@ const PARTS: [string, string[]][] = [
   ["With an account", [
     "Your name, your email and whether you teach or study. The email is only for signing in: we send nothing to it, and we don't check that it's yours.",
     "Your password and recovery code are kept as one-way hashes, so nobody can read them, including us.",
+    "If you turn on two-step sign-in, we keep the key your authenticator app shares with us, and one-way hashes of your backup codes. Turning it off deletes them.",
     "One cookie keeps you signed in for 30 days after your last visit. There are no advertising or tracking cookies.",
   ]],
   ["Without an account", [

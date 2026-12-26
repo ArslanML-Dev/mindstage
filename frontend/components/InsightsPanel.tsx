@@ -1,6 +1,6 @@
 "use client";
 import { useState } from "react";
-import { Spinner } from "./GenerateProgress";
+import Spinner from "./Spinner";
 import { api, type InsightsOut } from "@/lib/api";
 
 /** One click turns the class's answers, questions and "I'm lost" signals into a re-teach plan. */

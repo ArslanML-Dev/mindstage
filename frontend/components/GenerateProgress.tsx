@@ -8,8 +8,8 @@ import type { V3 } from "@/lib/solid";
 
 const ABOVE: V3 = [0, 0.14, 0.62];
 
-const STEPS = [[0, "Reading what you gave it"], [5, "Writing the lesson"], [14, "Drawing a picture for each idea"], [24, "Writing questions for the class"],
-  [34, "Checking everything before you see it"], [55, "Taking longer than usual. Still working"]] as const;
+const STEPS = [[0, "Reading what you gave it"], [5, "Writing the lesson"], [10, "Drawing the first pictures"], [18, "Opening on the first ideas in a moment"],
+  [35, "Taking longer than usual. Still working"]] as const;
 
 /** Honest, time-based progress for the one slow call: `k` rises toward 1 but never claims to be finished. */
 export function useMaking(on: boolean) {
@@ -20,7 +20,7 @@ export function useMaking(on: boolean) {
     const id = setInterval(() => setT((s) => s + 1), 1000);
     return () => clearInterval(id);
   }, [on]);
-  return { step: [...STEPS].reverse().find(([at]) => t >= at)![1], k: 1 - Math.exp(-t / 22) };
+  return { step: [...STEPS].reverse().find(([at]) => t >= at)![1], k: 1 - Math.exp(-t / 12) };
 }
 
 export function MakingText({ title, step, k }: { title: string; step: string; k: number }) {
@@ -48,8 +48,4 @@ export default function GenerateProgress({ title = "Your lesson" }: { title?: st
       <MakingText title={title} step={step} k={k} />
     </div>
   );
-}
-
-export function Spinner({ className = "" }: { className?: string }) {
-  return <span className={`inline-block h-4 w-4 animate-spin rounded-full border-2 border-current border-t-transparent ${className}`} aria-hidden />;
 }

@@ -5,7 +5,7 @@ from sqlalchemy import delete, select
 from sqlalchemy.orm import Session
 
 from . import ai
-from .db import NoteChunk
+from .db import NoteChunk, release
 
 CHUNK_WORDS = 120
 OVERLAP_WORDS = 30
@@ -44,9 +44,11 @@ def index_notes(db: Session, classroom_id: int, text: str,
 
 
 def search(db: Session, classroom_id: int, question: str, k: int = TOP_K) -> list[tuple[NoteChunk, float]]:
+    release(db)
     qvec = ai.embed([question], task="RETRIEVAL_QUERY")[0]
     distance = NoteChunk.embedding.cosine_distance(qvec)
     rows = db.execute(select(NoteChunk, distance.label("d"))
                       .where(NoteChunk.classroom_id == classroom_id)
                       .order_by(distance).limit(k)).all()
+    release(db)  # the caller asks the AI next
     return [(chunk, round(1 - float(d), 3)) for chunk, d in rows]

@@ -4,7 +4,7 @@ import { use, useEffect, useMemo, useState } from "react";
 import { BOX_DAYS, cardsOf, dueCards, grade, loadDeck, nextDueText, saveDeck, shuffledOrder, type Card, type Deck } from "@/lib/revise";
 import QuizCard from "@/components/QuizCard";
 import TopicPicture from "@/components/TopicPicture";
-import { Spinner } from "@/components/GenerateProgress";
+import Spinner from "@/components/Spinner";
 import { api, sendReview, type MCQ } from "@/lib/api";
 import { useAccount } from "@/lib/account";
 import { currentName, existingKey } from "@/lib/student";

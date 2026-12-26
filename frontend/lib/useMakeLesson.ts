@@ -28,6 +28,7 @@ export function useMakeLesson() {
       const form = new FormData();
       form.append("topic", topic.trim().slice(0, 120));
       form.append("notes", notes);
+      form.append("early", "true"); // open the board on the first ideas; the rest arrive while the class starts
       if (level) form.append("level", level);
       if (file) form.append("file", file);
       await api<LessonOut>(`/api/classrooms/${room.code}/lesson`, {

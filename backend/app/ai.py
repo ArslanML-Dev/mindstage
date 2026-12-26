@@ -10,6 +10,8 @@ import logging
 import math
 import re
 import time
+from queue import Empty, Queue
+from threading import Event, Thread
 
 from pydantic import TypeAdapter, ValidationError
 
@@ -188,47 +190,239 @@ def _tidy_drawing(visual: dict) -> None:
     visual["parts"] = [p for p in parts if _fits(DrawingPart, p)][:8]
 
 
-def parse_lesson(raw_text: str, last_try: bool = False) -> Lesson:
-    """Parse + validate model output. Raises ValueError/ValidationError on bad output.
-    On the last try a picture that still fails becomes key facts taken from that scene's own story."""
-    data = json.loads(_strip_fences(raw_text))
-    for scene in data.get("scenes") or [] if isinstance(data, dict) else []:
-        visual = scene.get("visual") if isinstance(scene, dict) else None
-        if isinstance(visual, dict) and visual.get("type") == "drawing":
-            _tidy_drawing(visual)
-        if last_try and isinstance(scene, dict) and not _fits(Visual, visual):
-            said = re.split(r"(?<=[.!?])\s+", str(scene.get("story", "")).strip())
-            scene["visual"] = {"type": "keyfacts", "facts": [{"text": t} for t in said if _fits(Fact, {"text": t})][:5]}
+def _clip(shape, data) -> None:
+    """Cut words that run over their limit at the last whole word. A label four letters too long isn't worth another wait."""
+    try:
+        shape.model_validate(data)
+    except ValidationError as e:
+        for err in e.errors():
+            if err["type"] != "string_too_long":
+                continue
+            holder, last, value = None, None, data
+            for step in err["loc"]:  # the path also names the picture type, which is not a key in the data
+                if (isinstance(value, dict) and step in value) or (isinstance(value, list) and isinstance(step, int)):
+                    holder, last, value = value, step, value[step]
+            if holder is not None and isinstance(value, str):
+                cut, limit = value[:err["ctx"]["max_length"] + 1], err["ctx"]["max_length"]
+                holder[last] = (cut.rsplit(" ", 1)[0] if " " in cut else cut[:limit]).rstrip(" ,;:")
+
+
+def _mend_scene(raw) -> Scene | None:
+    """One scene from the model, or None. A picture that can't be drawn becomes key facts from the scene's own story:
+    a class is waiting, and asking for the whole lesson again costs far more than one plain picture."""
+    if not isinstance(raw, dict):
+        return None
+    if isinstance(raw.get("visual"), dict) and raw["visual"].get("type") == "drawing":
+        _tidy_drawing(raw["visual"])
+    _clip(Scene, raw)
+    if not _fits(Visual, raw.get("visual")):
+        said = re.split(r"(?<=[.!?])\s+", str(raw.get("story", "")).strip())
+        raw["visual"] = {"type": "keyfacts", "facts": [{"text": t} for t in said if _fits(Fact, {"text": t})][:5]}
+    try:
+        return Scene.model_validate(raw)
+    except ValidationError:
+        return None
+
+
+def _lesson_from(head: dict, scenes: list[Scene]) -> Lesson:
+    notes = head.get("summary_notes")
+    data = {"topic": head.get("topic"), "summary_notes": notes[:8] if isinstance(notes, list) else notes, "scenes": scenes[:6]}
+    _clip(Lesson, data)
     return Lesson.model_validate(data)
 
 
-def generate_lesson(notes: str, from_topic: bool = False, audience: str = "") -> tuple[Lesson, str]:
-    """Notes (or, with from_topic, just a topic name) -> validated Lesson and the engine that made it."""
+def parse_lesson(raw_text: str) -> Lesson:
+    """Parse + validate a finished model answer. Raises ValueError/ValidationError when too little of it can be used."""
+    data = json.loads(_strip_fences(raw_text))
+    if not isinstance(data, dict):
+        raise ValueError("the answer must be one JSON object")
+    raw = data.get("scenes") if isinstance(data.get("scenes"), list) else []
+    scenes = [sc for sc in map(_mend_scene, raw) if sc]
+    if len(scenes) < min(3, len(raw)):
+        raise ValueError(f"only {len(scenes)} of {len(raw)} scenes had the right shape")
+    if len(scenes) < len(raw):
+        log.warning("ai: %d of %d scenes were left out", len(raw) - len(scenes), len(raw))
+    return _lesson_from(data, scenes)
+
+
+_SCENES = re.compile(r'"scenes"\s*:\s*\[')
+
+
+def lesson_so_far(text: str) -> Lesson | None:
+    """The first scenes of an answer that is still being written, once there are enough to start teaching."""
+    found = _SCENES.search(text)
+    if not found:
+        return None
+    raw, at, decoder = [], found.end(), json.JSONDecoder()
+    while len(raw) < FIRST_SCENES:
+        while at < len(text) and text[at] in " \r\n\t,":
+            at += 1
+        try:
+            scene, at = decoder.raw_decode(text, at)
+        except ValueError:  # this scene isn't finished yet
+            return None
+        raw.append(scene)
+    scenes = [sc for sc in map(_mend_scene, raw) if sc]
+    try:
+        head = json.loads(_strip_fences(text[:found.start()]).rstrip().rstrip(",") + "}")
+        return _lesson_from(head, scenes) if len(scenes) == FIRST_SCENES else None
+    except (ValidationError, ValueError, AttributeError):
+        return None
+
+
+FIRST_SCENES = 2     # enough to start the class while the rest is written
+SILENT_SECONDS = 8   # no words by then: ask the next model as well, and use whichever is ready first
+STUCK_SECONDS = 15   # a model that stops in the middle of a lesson
+REST_SECONDS = 600   # after a stall, that model goes last for this long
+_stalled: dict[str, float] = {}  # model -> when it last kept a class waiting; only a hint, so memory is fine
+
+
+def _lesson_order(primary: str) -> list[str]:
+    fast = LESSON_MODELS[-1]
+    models = [*LESSON_MODELS, fast, primary]
+    if time.monotonic() - _stalled.get(models[0], -REST_SECONDS) < REST_SECONDS:
+        models = [fast, fast, *LESSON_MODELS[:-1], primary]
+    return models
+
+
+def _write(model: str, prompt: str, out: Queue, stop: Event) -> None:
+    """Runs in its own thread: puts (model, text so far, None) as the model writes, then (model, text, True or the error)."""
+    from google.genai import types
+    start, text = time.monotonic(), ""
+    try:
+        client = _client(LESSON_SECONDS)  # keep a name for it: a client that is garbage collected closes its stream
+        for chunk in client.models.generate_content_stream(
+                model=model, contents=prompt,
+                config=types.GenerateContentConfig(response_mime_type="application/json", temperature=0.6,
+                                                   thinking_config=_light_thinking())):
+            if stop.is_set():
+                return
+            if chunk.text:
+                if not text:
+                    log.info("ai: %s began the lesson after %.1fs", model, time.monotonic() - start)
+                text += chunk.text
+                out.put((model, text, None))
+        log.info("ai: %s wrote the lesson in %.1fs", model, time.monotonic() - start)
+        out.put((model, text, True))
+    except Exception as e:  # handed to the waiting thread, which decides what to do
+        log.warning("ai: %s stopped writing after %.1fs: %s", model, time.monotonic() - start, " ".join(str(e).split())[:160])
+        out.put((model, text, e))
+
+
+def _why(e: Exception | None) -> str:
+    code = getattr(e, "code", None)
+    if code == 429:
+        return "The AI is busy (free-tier rate limit). Wait a minute and try again."
+    if code in (400, 401, 403):
+        return f"Gemini rejected the request ({code}). Check GEMINI_API_KEY on the server."
+    if isinstance(e, (ValidationError, ValueError, TypeError)):
+        return "The AI's lesson didn't come out right. Try again, or add a few more notes."
+    return "The AI is overloaded right now. Wait a few seconds and try again."
+
+
+def generate_lesson(notes: str, from_topic: bool = False, audience: str = "", on_draft=None) -> tuple[Lesson, str]:
+    """Notes (or, with from_topic, just a topic name) -> validated Lesson and the engine that made it.
+    `on_draft(lesson, engine)` is called once, as soon as the first scenes are ready; the finished lesson starts with
+    exactly those scenes. If the first model says nothing for a few seconds the next one is asked too."""
     s = get_settings()
     if not s.ai_enabled:
         return Lesson.model_validate(DEMO_LESSON), "demo"
-    from google.genai import types
-
-    client, last_error = _client(LESSON_SECONDS), None
     source, rule = (TOPIC_SOURCE, TOPIC_RULE) if from_topic else (NOTES_SOURCE, NOTES_RULE)
     if audience:
         rule += f"\nThe class is {audience}: choose the words, the depth and the questions for them, not for a 15-year-old."
     prompt = LESSON_PROMPT.format(source=source.format(notes=notes[:15000]), rule=rule)
-    models = LESSON_MODELS + [s.gemini_model]
-    for attempt in range(1, MAX_TRIES + 1):
-        # A retry says what was wrong, or the model tends to make the same mistake again.
-        fix = f"\nYour last answer was rejected. Avoid this mistake and return the whole lesson again:\n{str(last_error)[:600]}" if last_error else ""
-        resp, model = _call(models, lambda m: client.models.generate_content(
-            model=m, contents=prompt + fix,
-            config=types.GenerateContentConfig(response_mime_type="application/json", temperature=0.6,
-                                               thinking_config=_light_thinking())))
-        models = [model]  # stick with the model that worked
+
+    out, waiting, running = Queue(), _lesson_order(s.gemini_model), {}
+    said, error, rejected = set(), None, None  # who has written something; the last error; what was wrong with an answer
+
+    def ask_next() -> None:
+        model = waiting.pop(0)
+        fix = f"\nYour last answer was rejected. Avoid this mistake and return the whole lesson again:\n{str(rejected)[:600]}" if rejected else ""
+        running[model] = Event()
+        Thread(target=_write, args=(model, prompt + fix, out, running[model]), daemon=True).start()
+
+    ask_next()
+    heard = time.monotonic()  # when a model was last asked or last wrote something
+    try:
+        while running:
+            patience = STUCK_SECONDS if said else SILENT_SECONDS
+            wait = max(0.0, heard + patience - time.monotonic()) if waiting else None
+            try:
+                model, text, end = out.get(timeout=wait)
+            except Empty:
+                _stalled.update({m: time.monotonic() for m in running})
+                waiting[:] = [m for m in waiting if m not in running] or waiting
+                if waiting[0] in running:  # nobody left who isn't already trying
+                    waiting.clear()
+                else:
+                    ask_next()
+                    said.clear()
+                heard = time.monotonic()
+                continue
+            if text:
+                said.add(model)
+                heard = time.monotonic()
+            if end is None:
+                draft = lesson_so_far(text)
+                if not draft:
+                    continue
+                for other, stop in running.items():
+                    if other != model:
+                        stop.set()
+                if on_draft:
+                    on_draft(draft, model)
+                return _finish(draft, model, prompt, out), model
+            running.pop(model)
+            said.discard(model)
+            if end is True:
+                try:
+                    return parse_lesson(text), model
+                except (ValidationError, ValueError, TypeError) as e:
+                    error = rejected = e
+                    log.warning("ai: lesson from %s rejected: %s", model, " ".join(str(e).split())[:200])
+            else:
+                error = end
+                if getattr(end, "code", None) in (400, 401, 403):
+                    raise AIError(_why(end)) from end
+            if waiting and not running:
+                ask_next()
+                heard = time.monotonic()
+    finally:
+        for stop in running.values():
+            stop.set()
+    raise AIError(_why(error)) from error
+
+
+def _finish(draft: Lesson, model: str, prompt: str, out: Queue) -> Lesson:
+    """Wait for the rest of a lesson whose first scenes are already in use. Those scenes never change. If the model
+    stops halfway, a fast one writes what is missing; if that fails too, the class keeps the scenes it has."""
+    text = ""
+    while True:
         try:
-            return parse_lesson(resp.text, last_try=attempt == MAX_TRIES), model
-        except (ValidationError, ValueError, TypeError) as e:
-            last_error = e
-            log.warning("ai: lesson from %s rejected on try %d: %s", model, attempt, " ".join(str(e).split())[:200])
-    raise AIError(f"The AI could not produce a valid lesson after {MAX_TRIES} tries: {last_error}")
+            who, said, end = out.get(timeout=STUCK_SECONDS)
+        except Empty:
+            log.warning("ai: %s stopped in the middle of a lesson", model)
+            break
+        if who != model:
+            continue
+        text = said
+        if end is not None:
+            break
+    try:
+        whole = parse_lesson(text)
+        if len(whole.scenes) > len(draft.scenes):
+            return whole.model_copy(update={"scenes": (draft.scenes + whole.scenes[len(draft.scenes):])[:6]})
+    except (ValidationError, ValueError, TypeError):
+        pass
+    taught = "; ".join(sc.title for sc in draft.scenes)
+    try:
+        data, _ = _json_call(f"{prompt}\nThe class has already been taught these scenes: {taught}. Return the same JSON shape with only "
+                             "the 2 or 3 scenes that come after them.", 0.6)
+        more = [sc for sc in map(_mend_scene, data.get("scenes") or []) if sc]
+        return draft.model_copy(update={"scenes": (draft.scenes + more)[:6]})
+    except (AIError, AttributeError, TypeError) as e:
+        log.warning("ai: the rest of a lesson could not be written: %s", e)
+        return draft
 
 
 def transcribe(data: bytes, mime: str) -> str:

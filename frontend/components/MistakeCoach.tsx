@@ -1,6 +1,6 @@
 "use client";
 import { useState } from "react";
-import { Spinner } from "./GenerateProgress";
+import Spinner from "./Spinner";
 import { Options } from "./QuizCard";
 import { api, type CoachOut, type PlanCard } from "@/lib/api";
 

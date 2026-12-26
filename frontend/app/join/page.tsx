@@ -4,7 +4,7 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { Suspense, useEffect, useState } from "react";
 import FieldError from "@/components/FieldError";
 import SceneHead from "@/components/SceneHead";
-import { Spinner } from "@/components/GenerateProgress";
+import Spinner from "@/components/Spinner";
 import { signOut, useAccount } from "@/lib/account";
 import { api } from "@/lib/api";
 import { modelById } from "@/lib/models";

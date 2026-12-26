@@ -6,7 +6,7 @@ import { useSyncExternalStore } from "react";
  * only travels to /api/auth/* on this site, and a 15-minute access token kept in memory for everything else.
  * localStorage holds only the name to show, so pages know at once whether to ask for a token.
  */
-export type Account = { name: string; email: string; role: "teacher" | "student" };
+export type Account = { name: string; email: string; role: "teacher" | "student"; two_step?: boolean };
 type SignedIn = { account: Account; access_token: string; expires_in: number; recovery_code: string | null };
 
 const SHOWN = "mindstage-account";
@@ -83,11 +83,17 @@ export const dropAccess = () => { access = null; };
 
 export const signUp = (b: { name: string; email: string; password: string; role: Account["role"]; website: string }) =>
   auth<SignedIn>("signup", b).then(keep);
-export const signIn = (email: string, password: string) => auth<SignedIn>("login", { email, password }).then(keep);
-export const resetPassword = (email: string, recovery_code: string, new_password: string) =>
-  auth<SignedIn>("reset", { email, recovery_code, new_password }).then(keep);
+/** The status when the password was right but the account also wants a code from the authenticator app. */
+export const NEEDS_CODE = 428;
+export const signIn = (email: string, password: string, code = "") => auth<SignedIn>("login", { email, password, code }).then(keep);
+export const resetPassword = (email: string, recovery_code: string, new_password: string, code = "") =>
+  auth<SignedIn>("reset", { email, recovery_code, new_password, code }).then(keep);
 export const changePassword = (password: string, new_password: string) => auth("password", { password, new_password });
 export const newRecoveryCode = (password: string) => auth<{ recovery_code: string }>("recovery-code", { password });
+export const startTwoStep = (password: string) => auth<{ secret: string; uri: string }>("two-step/start", { password });
+export const confirmTwoStep = (code: string) => auth<{ account: Account; backup_codes: string[] }>("two-step/confirm", { code })
+  .then((out) => { show(out.account); return out.backup_codes; });
+export const stopTwoStep = (password: string, code: string) => auth<Account>("two-step/off", { password, code }).then(show);
 export const signOutOthers = () => auth<{ signed_out: number }>("logout-others");
 export const showAccount = show;
 
