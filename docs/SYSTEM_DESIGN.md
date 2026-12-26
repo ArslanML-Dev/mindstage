@@ -19,8 +19,9 @@ flowchart LR
 | Reload the lesson | 1 query, usually a 304 | ETag on `GET /lesson` |
 | "Explain simpler" | 1 cache lookup; Gemini only on the first miss per lesson, scene and style | `ai_cache` table, 7-day TTL |
 | Repeated doubt | 1 cache lookup + log row | Question is normalised (case, punctuation, spaces) before hashing |
-| Story narration (English) | 1 query | Text comes from the lesson; the browser speaks it |
-| Story narration (Hindi) | 1 Gemini call per lesson, then cached | Translations are shared by the whole class |
+| Story read aloud | 0 | The words are already on the page; the browser speaks them |
+| Lesson in another language | 1 Gemini call per lesson and language, then cached | Shared by everyone. Refused unless every scene, question and right answer is still in its place |
+| Basics before a topic | 1 Gemini call per topic, level and language, then cached | |
 
 ## Where state lives
 
@@ -119,7 +120,7 @@ The main mode needs no student devices: `/board` creates a class and its lesson 
 | Password guessing | 10 tries per account in 15 minutes, limits per IP and for the server; same answer and same work for an unknown email | `accounts.py`, `ratelimit.py` |
 | Student poses as a classmate | A signed-in student's name comes from the account, not from the request | `main.py` |
 | Bot creates classes | Honeypot field, 10 per minute per IP, 120 per minute overall | `main.py`, `ratelimit.py` |
-| Gemini quota burned | Per-class limits on lesson, ask, explain, insights, narration, coach; caching | `ratelimit.py`, `cache.py` |
+| Gemini quota burned | Per-class limits on lesson, ask, explain, insights, translations, coach; caching | `ratelimit.py`, `cache.py` |
 | Student claims progress they did not earn | The server marks every revision answer; early repeats do not move a card | `main.py`, `progress.py` |
 | Teacher opens someone else's class report | Only the owning account, or the key of a class made without one | `main.py` |
 | Socket flooding | 2 KB message cap, token bucket (5/s, burst 20), disconnect after 50 dropped messages, 300 sockets per class, 240 new sockets per minute per IP | `main.py`, `ratelimit.py`, `live.py` |

@@ -20,14 +20,16 @@ export function Options({ options, order = [0, 1, 2, 3], picked, answer, onPick,
 }
 
 /** One revision question: pick an option, see which was right, then whatever the page wants to say about it. */
-export default function QuizCard({ topic, q, order, picked, onPick, children }: {
-  topic: string; q: MCQ; order: number[]; picked: number | null; onPick: (option: number) => void; children: React.ReactNode;
+export default function QuizCard({ topic, q, order, picked, onPick, said, children }: {
+  topic: string; q: MCQ; order: number[]; picked: number | null; onPick: (option: number) => void; said?: React.HTMLAttributes<HTMLElement>; children: React.ReactNode;
 }) {
   return (
     <section>
+      <div {...said}>
       <p className="mb-2 text-soft">{topic}</p>
       <h2 className="focus-in !text-[clamp(1.4rem,2vw,1.8rem)] !leading-tight !tracking-tight">{q.question}</h2>
       <Options options={q.options} order={order} picked={picked} answer={picked === null ? null : q.answer_index} onPick={onPick} />
+      </div>
       {picked !== null && <div className="rise mt-5 space-y-4" role="status">{children}</div>}
     </section>
   );

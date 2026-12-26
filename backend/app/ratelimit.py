@@ -18,7 +18,7 @@ LIMITS = {
     "ask": (40, 60),                  # per class; each call is an embedding + a Gemini answer
     "explain": (40, 60),              # per class
     "insights": (6, 60),              # per class; each call is one Gemini report
-    "narration": (6, 60),
+    "said": (24, 60),                 # per class; one Gemini translation per lesson and language, then cached
     "cue": (20, 60),                  # per class; one Gemini call per scene, then cached
     "challenge": (4, 60),             # per class; one Gemini call per lesson, then cached             # per class; one Gemini translation of the lesson
     "coach": (30, 60),                # per class; one Gemini call per wrong option, then cached

@@ -83,3 +83,16 @@ def test_lesson_takes_a_level(client, classroom, monkeypatch):
     assert client.post(url, data={"topic": "Gravity", "level": "6-8"}, headers=head).status_code == 200
     assert seen[0][2] == study.LEVELS["6-8"]
     assert client.post(url, data={"topic": "Gravity", "level": "nonsense"}, headers=head).status_code == 422
+
+
+def test_basics_come_with_a_question_each_and_are_cached(client, gemini):
+    answers, asked = gemini
+    answers += [{"basics": []}, {"basics": [{"name": "Fractions", "lesson": "Fractions as parts of a whole", "recall": "Half a roti is one of two equal parts.", "check": CHECK}] * 3}]
+    first = client.post("/api/study/basics", json={"topic": "Percentages", "level": "9-10", "lang": "ta"}).json()
+    again = client.post("/api/study/basics", json={"topic": " percentages ", "level": "9-10", "lang": "ta"}).json()
+    assert first == again and len(first["basics"]) == 3 and len(asked) == 2 and "Tamil" in asked[0]
+
+
+def test_basics_work_without_a_key(client):
+    r = client.post("/api/study/basics", json={"topic": "Percentages"})
+    assert r.status_code == 200 and r.json()["engine"] == "demo"

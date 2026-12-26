@@ -2,6 +2,8 @@
 import dynamic from "next/dynamic";
 import Link from "next/link";
 import { use, useCallback, useEffect, useRef, useState } from "react";
+import Basics from "@/components/Basics";
+import LanguagePicker from "@/components/LanguagePicker";
 import Spinner from "@/components/Spinner";
 import QRCode from "@/components/QRCode";
 import Icon, { type IconName } from "@/components/Icon";
@@ -12,12 +14,15 @@ import { BoardTools, Stage } from "@/components/Whiteboard";
 import { useAccount } from "@/lib/account";
 import { api, type AskOut } from "@/lib/api";
 import { classKey } from "@/lib/classes";
+import { localeOf, nameOf, useSaid } from "@/lib/language";
 import { modelFor } from "@/lib/models";
-import { speak } from "@/lib/speak";
+import { speak, voiceFor } from "@/lib/speak";
+import { toast } from "@/lib/toast";
 import { useDrawTask } from "@/lib/useDrawTask";
 import { useInk } from "@/lib/useInk";
 import { usePull } from "@/lib/usePull";
 import { useLesson } from "@/lib/useLesson";
+import { useSolidSoon } from "@/lib/useSolidSoon";
 import { useLive } from "@/lib/useLive";
 
 const ModelWall = dynamic(() => import("@/components/ModelWall")); // the 3D viewer loads when someone opens it
@@ -37,6 +42,8 @@ type RecognitionCtor = new () => Recognition;
 export default function Board({ params }: { params: Promise<{ code: string }> }) {
   const { code } = use(params);
   const { data, error, missing } = useLesson(code);
+  const { want, setWant, lang, lesson: shown, busy: translating } = useSaid(code, data);
+  useSolidSoon(data?.lesson);
   const [scene, setScene] = useState(0);
   const account = useAccount();
   const [token, setToken] = useState<string | null>(null);
@@ -47,6 +54,7 @@ export default function Board({ params }: { params: Promise<{ code: string }> })
   const [ink, setInk] = useState(FIRST_INK);
   const [wall, setWall] = useState(false);
   const [solid, setSolid] = useState(false);
+  const [basics, setBasics] = useState(false), closeBasics = useCallback(() => setBasics(false), []);
   const closeSolid = useCallback(() => setSolid(false), []);
   const closePanels = () => { setAskOpen(false); setShowNotes(false); setShowQR(false); setShowRoom(false); };
   const pull = usePull(closePanels);
@@ -92,13 +100,14 @@ export default function Board({ params }: { params: Promise<{ code: string }> })
   const quiet = useRef(() => {});
   const stopSpeaking = () => { quiet.current(); setSpeaking(false); setSpoken(undefined); };
   function narrate() {
-    if (!data || !("speechSynthesis" in window)) return;
+    if (!shown || !("speechSynthesis" in window)) return;
     if (speaking) return stopSpeaking();
-    const s = data.lesson.scenes[scene];
-    quiet.current = speak(`${s.title}. ${s.story} ${s.analogy}`, { lang: "en-IN", onAt: setSpoken, onEnd: stopSpeaking });
+    const s = shown.scenes[scene], voice = voiceFor(lang);
+    if (voice === null && lang !== "en") { toast(`This device has no ${nameOf(lang)} voice`, { bad: true }); return; }
+    quiet.current = speak(`${s.title}. ${s.story} ${s.analogy}`, { lang: localeOf(lang), voice: voice ?? undefined, onAt: setSpoken, onEnd: stopSpeaking });
     setSpeaking(true);
   }
-  useEffect(() => stopSpeaking, [scene]);
+  useEffect(() => stopSpeaking, [scene, lang]);
 
   function toggleFullscreen() {
     if (document.fullscreenElement) document.exitFullscreen().catch(() => {});
@@ -110,7 +119,7 @@ export default function Board({ params }: { params: Promise<{ code: string }> })
       if (["INPUT", "TEXTAREA", "SELECT"].includes((e.target as HTMLElement).tagName)) { if (e.key === "Escape") setAskOpen(false); return; }
       const k = e.key.toLowerCase();
       if (wall && k === "escape") return setWall(false);
-      if (wall || solid) return;
+      if (wall || solid || basics) return;
       if (["arrowright", " ", "pagedown"].includes(k)) { e.preventDefault(); goto(scene + 1); }
       else if (["arrowleft", "pageup"].includes(k)) { e.preventDefault(); goto(scene - 1); }
       else if (wall || e.ctrlKey || e.metaKey) return;
@@ -126,7 +135,7 @@ export default function Board({ params }: { params: Promise<{ code: string }> })
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [goto, scene, wall, solid]);
+  }, [goto, scene, wall, solid, basics]);
 
   // The pointer follows the mouse or pen without re-rendering React on every move.
   function movePointer(e: React.PointerEvent) {
@@ -197,7 +206,7 @@ export default function Board({ params }: { params: Promise<{ code: string }> })
       </div>
     );
   }
-  if (!data) return <div className="grid gap-10 py-8 md:grid-cols-2" role="status" aria-label="Opening the lesson"><div className="shimmer h-[56vh]" /><div className="space-y-4 self-center"><div className="shimmer h-16" /><div className="shimmer h-40" /></div></div>;
+  if (!data || !shown) return <div className="grid gap-10 py-8 md:grid-cols-2" role="status" aria-label="Opening the lesson"><div className="shimmer h-[56vh]" /><div className="space-y-4 self-center"><div className="shimmer h-16" /><div className="shimmer h-40" /></div></div>;
 
   const { lesson } = data;
   const s = lesson.scenes[Math.min(scene, total - 1)];
@@ -226,13 +235,17 @@ export default function Board({ params }: { params: Promise<{ code: string }> })
           {tools.map(([label, icon, on, run, title]) => (
             <button key={title} type="button" onClick={run} title={title} aria-label={label} aria-pressed={on} className={`tool ${label === "Point" ? "max-md:hidden" : ""}`}><Icon name={icon} /><span className="hidden xl:inline">{label}</span></button>
           ))}
+          <LanguagePicker value={want} onChange={setWant} busy={translating} className="shrink-0" />
         </div>
       </header>
 
-      <div data-stage className="grid items-center px-[clamp(20px,3vw,56px)] py-3 [&>.idea-drawing]:self-stretch"><Stage lesson={lesson} scene={Math.min(scene, total - 1)} board={board.current} ink={drawing || board.current.page ? ink : null} big spoken={spoken} /></div>
+      <div data-stage className="grid items-center px-[clamp(20px,3vw,56px)] py-3 [&>.idea-drawing]:self-stretch"><Stage lesson={shown} scene={Math.min(scene, total - 1)} board={board.current} ink={drawing || board.current.page ? ink : null} big spoken={spoken} lang={lang}>
+        {scene === 0 && <button type="button" onClick={() => { stopSpeaking(); setBasics(true); }} className="btn-2 mt-6"><Icon name="ask" />Check the basics first</button>}
+      </Stage></div>
       <TimerChip timer={timer} />
       {wall && <DrawWall draws={draws.current} scene={s} index={Math.min(scene, total - 1)} students={students.length} hideNames onClose={() => setWall(false)} />}
 
+      {basics && <Basics topic={lesson.topic} lang={lang} onClose={closeBasics} />}
       {solid && model && <ModelWall model={model} onClose={closeSolid} />}
 
       <footer className="sticky bottom-0 z-10 border-t border-line bg-page px-[clamp(20px,3vw,56px)] pb-[calc(10px+env(safe-area-inset-bottom))] pt-2.5">
@@ -240,11 +253,11 @@ export default function Board({ params }: { params: Promise<{ code: string }> })
         <div className="flex items-center gap-3 sm:gap-5">
         <button type="button" onClick={() => goto(scene - 1)} disabled={scene === 0} aria-label="Previous idea" className="icon-btn"><Icon name="back" /></button>
         <ol className="flex flex-1 gap-2">
-          {lesson.scenes.map((sc, i) => (
+          {shown.scenes.map((sc, i) => (
             <li key={i} className="flex-1">
               <button type="button" onClick={() => goto(i)} aria-label={`Idea ${i + 1}: ${sc.title}`} aria-current={i === scene ? "step" : undefined} className={`flex min-h-11 w-full flex-col justify-start pt-1 text-left text-[15px] leading-tight ${i === scene ? "font-semibold" : "text-soft"}`}>
                 <span className={`block h-1.5 w-full rounded-full transition-colors duration-300 ${i <= scene ? "bg-main" : "bg-line"}`} />
-                <span className="mt-2 hidden xl:line-clamp-2">{sc.title}</span>
+                <span lang={lang} className="mt-2 hidden xl:line-clamp-2">{sc.title}</span>
               </button>
             </li>
           ))}
@@ -291,7 +304,7 @@ export default function Board({ params }: { params: Promise<{ code: string }> })
           {showNotes && (
             <>
               <h3 className="!text-[1.45rem]">Class notes so far</h3>
-              <ol className="mt-3 text-[1.08rem] leading-snug">{lesson.summary_notes.slice(0, notesShown).map((n, i) => <li key={i} className="border-t border-line py-3 first:border-0">{n}</li>)}</ol>
+              <ol className="mt-3 text-[1.08rem] leading-snug">{shown.summary_notes.slice(0, notesShown).map((n, i) => <li key={i} className="border-t border-line py-3 first:border-0">{n}</li>)}</ol>
               <Link href={`/class/${code}/handout`} target="_blank" className="btn-2 btn-small mt-3"><Icon name="print" />Print the notes</Link>
             </>
           )}

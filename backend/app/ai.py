@@ -13,6 +13,7 @@ import time
 from queue import Empty, Queue
 from threading import Event, Thread
 
+from fastapi import HTTPException
 from pydantic import TypeAdapter, ValidationError
 
 from . import observe
@@ -569,41 +570,6 @@ def explain(style: str, title: str, story: str, analogy: str, excerpts: list[str
     return (resp.text or "").strip(), model
 
 
-LANG_NAMES = {"hi": "Hindi (Devanagari script, simple everyday words a school student uses)"}
-
-TRANSLATE_PROMPT = """Translate each narration below into {lang} for a classroom story narrator.
-Keep technical terms (like chlorophyll, voltage, SQL) in English inside the sentence when Indian teachers would.
-Return ONLY a JSON array of {n} strings, in the same order. No markdown.
-
-{items}"""
-
-
-def narration_text(title: str, story: str, analogy: str) -> str:
-    """What the story-mode narrator reads aloud for one scene."""
-    return f"{title}. {story}" + (f" Think of it like this: {analogy}" if analogy else "")
-
-
-def translate(texts: list[str], lang: str) -> tuple[list[str], str]:
-    """Translate scene narrations in one Gemini call. Needs the key; there is no honest demo translation."""
-    s = get_settings()
-    if not s.ai_enabled:
-        raise AIError("Hindi narration needs GEMINI_API_KEY on the server. English narration still works.")
-    from google.genai import types
-    client = _client()
-    items = "\n".join(f"{i + 1}. {t}" for i, t in enumerate(texts))
-    prompt = TRANSLATE_PROMPT.format(lang=LANG_NAMES[lang], n=len(texts), items=items)
-    resp, model = _call(_candidates(s.gemini_model, TEXT_FALLBACKS), lambda m: client.models.generate_content(
-        model=m, contents=prompt,
-        config=types.GenerateContentConfig(response_mime_type="application/json", temperature=0.2)))
-    try:
-        out = json.loads(_strip_fences(resp.text))
-    except (ValueError, TypeError) as e:
-        raise AIError("The AI returned an unreadable translation. Try again.") from e
-    if not isinstance(out, list) or len(out) != len(texts) or not all(isinstance(t, str) and t for t in out):
-        raise AIError("The AI returned an incomplete translation. Try again.")
-    return [t[:1500] for t in out], model
-
-
 CUE_PROMPT = """You write private speaking notes for a teacher who is about to teach one part of a live class.
 Title: {title}
 What the students see: {story}
@@ -936,3 +902,20 @@ DEMO_LESSON = {
                    "why": "Ocean algae photosynthesise at huge scale."}]},
     ],
 }
+
+
+def ask_json(shape, contents, check=lambda out: True, seconds: int = QUICK_SECONDS):
+    """Ask up to MAX_TRIES times for JSON that fits `shape`. The person sees one plain sentence if it never does."""
+    try:
+        for attempt in range(1, MAX_TRIES + 1):
+            data, engine = _json_call(contents, 0.4, seconds, models=QUICK_MODELS)
+            try:
+                out = shape.model_validate(data)
+                if check(out):
+                    return out, engine
+                log.warning("ai: %s from %s had the wrong count on try %d", shape.__name__, engine, attempt)
+            except ValidationError as e:
+                log.warning("ai: %s from %s rejected on try %d: %s", shape.__name__, engine, attempt, " ".join(str(e).split())[:200])
+    except AIError as e:
+        raise HTTPException(502, str(e)) from e
+    raise HTTPException(502, "The AI's answer didn't come out right. Please try again.")

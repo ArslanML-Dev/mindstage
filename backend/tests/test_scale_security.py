@@ -77,15 +77,6 @@ def test_security_headers_and_body_limit(client, classroom):
     assert big.status_code == 413
 
 
-def test_narration_english_and_hindi_in_demo_mode(client, classroom):
-    code, _ = _lesson(client, classroom)
-    en = client.post(f"/api/classrooms/{code}/narration", json={"lang": "en"}).json()
-    lesson = client.get(f"/api/classrooms/{code}/lesson").json()["lesson"]
-    assert len(en["scenes"]) == len(lesson["scenes"]) and en["scenes"][0].startswith(lesson["scenes"][0]["title"])
-    hi = client.post(f"/api/classrooms/{code}/narration", json={"lang": "hi"})
-    assert hi.status_code == 422 and "GEMINI_API_KEY" in hi.json()["detail"]
-
-
 def test_cue_card_is_teacher_only_and_cached(client, classroom):
     code, token = _lesson(client, classroom)
     assert client.post(f"/api/classrooms/{code}/cue", json={"scene": 0}).status_code == 403

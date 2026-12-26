@@ -4,6 +4,7 @@ import Link from "next/link";
 import { use, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Icon from "@/components/Icon";
 import ExplainBox from "@/components/ExplainBox";
+import LanguagePicker from "@/components/LanguagePicker";
 import Spinner from "@/components/Spinner";
 import GrainView from "@/components/GrainView";
 import { Options } from "@/components/QuizCard";
@@ -14,11 +15,14 @@ import { Stage } from "@/components/Whiteboard";
 import { useAccount } from "@/lib/account";
 import { api, type AskOut, type LessonOut } from "@/lib/api";
 import { FIGURES } from "@/lib/figures";
+import { keepLesson, keptLesson } from "@/lib/keep";
+import { inLang, useSaid } from "@/lib/language";
 import { modelFor } from "@/lib/models";
 import { currentName, setCurrentName, studentKey } from "@/lib/student";
 import { useDrawTask } from "@/lib/useDrawTask";
 import { pageName, useInk } from "@/lib/useInk";
 import { useRest } from "@/lib/useLesson";
+import { useSolidSoon } from "@/lib/useSolidSoon";
 import { useLive, type LiveMessage } from "@/lib/useLive";
 
 const ModelWall = dynamic(() => import("@/components/ModelWall")); // the 3D viewer loads when someone opens it
@@ -58,10 +62,14 @@ export default function StudentView({ params }: { params: Promise<{ code: string
   useEffect(() => {
     let timer: ReturnType<typeof setTimeout>;
     let stopped = false;
-    const load = () => loadLesson().catch(() => { if (!stopped) timer = setTimeout(load, 5000); });
+    if (!navigator.onLine) setData(keptLesson(code));
+    const load = () => loadLesson().catch(() => { if (stopped) return; setData((d) => d ?? keptLesson(code)); timer = setTimeout(load, 5000); });
     load();
     return () => { stopped = true; clearTimeout(timer); };
-  }, [loadLesson]);
+  }, [loadLesson, code]);
+  useEffect(() => { if (data) keepLesson(code, data); }, [code, data]);
+  const { want, setWant, lang, lesson: shown, busy: translating } = useSaid(code, data), words = inLang(lang);
+  useSolidSoon(data?.lesson);
 
   useRest(code, data, setData, 15); // normally the live message brings the rest sooner
 
@@ -148,7 +156,7 @@ export default function StudentView({ params }: { params: Promise<{ code: string
   }
 
   const lesson = data?.lesson;
-  if (!lesson) {
+  if (!lesson || !shown) {
     return (
       <div className="grid justify-items-center py-8 text-center">
         <GrainView figure={FIGURES.sphere} clarity={0.12} live count={4500} className="aspect-square w-[min(340px,76vw)]" />
@@ -158,7 +166,7 @@ export default function StudentView({ params }: { params: Promise<{ code: string
     );
   }
   const idx = Math.min(scene, lesson.scenes.length - 1);
-  const current = lesson.scenes[idx];
+  const current = lesson.scenes[idx], said = shown.scenes[idx];
   const drawnOn = Object.keys(board.pages).filter((p) => board.at(p).length).sort();
   const results = Object.values(picked).filter((p) => p.correct !== undefined);
   const score = results.filter((p) => p.correct).length;
@@ -167,12 +175,13 @@ export default function StudentView({ params }: { params: Promise<{ code: string
     <div className="pb-8">
       <div className="flex flex-wrap items-center justify-between gap-x-5 gap-y-1 py-2 text-[15px] text-soft">
         <p className="flex items-center gap-2"><span className={`h-2.5 w-2.5 rounded-full ${connected ? "bg-good" : "bg-[var(--g-haldi)]"}`} aria-hidden />{connected ? "Live" : "Reconnecting"}, {lesson.topic}</p>
+        <span className="flex items-center gap-2"><LanguagePicker value={want} onChange={setWant} busy={translating} /></span>
         <p>{name}{results.length > 0 && <>, <b className="text-ink tabular-nums">{score} of {results.length}</b> right</>}</p>
       </div>
 
       {solid && modelFor(current.title, lesson.topic) && <ModelWall model={modelFor(current.title, lesson.topic)!} onClose={closeSolid} />}
       <DrawTaskCard draws={draws} code={code} scene={draws.task ? lesson.scenes[draws.task.scene] : undefined} />
-      <Stage lesson={lesson} scene={idx} board={board}>
+      <Stage lesson={shown} scene={idx} board={board} lang={lang}>
         <div className="rise mt-6 flex flex-wrap gap-2.5" style={{ "--i": 5 } as React.CSSProperties}>
           {modelFor(current.title, lesson.topic) && <button type="button" onClick={() => setSolid(true)} className="btn-2"><Icon name="cube" />Turn it in 3D</button>}
           <MemoryDraw code={code} index={idx} scene={current} />
@@ -182,14 +191,14 @@ export default function StudentView({ params }: { params: Promise<{ code: string
 
       <div className="mt-12 grid gap-x-20 gap-y-12 border-t border-line pt-9 lg:grid-cols-2">
         <section aria-label="Questions" className="space-y-10">
-          {current.mcqs.map((q, qi) => {
+          {said.mcqs.map((q, qi) => {
             const p = picked[`${idx}-${qi}`];
             return (
-              <div key={`${idx}-${qi}`}>
+              <div key={`${idx}-${qi}`} {...words}>
                 <h3 className="!text-[clamp(1.25rem,1.8vw,1.5rem)]">{q.question}</h3>
                 <Options options={q.options} picked={p?.choice ?? null} answer={p?.correct !== undefined ? q.answer_index : null} onPick={(oi) => answer(qi, oi)} waiting={<Spinner />} />
-                {p && p.correct === undefined && !connected && <p className="mt-3 text-warn" role="status">No connection. Your answer will be sent when it&apos;s back.</p>}
-                {p?.correct !== undefined && <p className="rise mt-4" role="status"><b className="block text-[1.1rem]">{p.correct ? "That's right" : "Not this time"}</b>{q.why}{!p.correct && " This question will come back in your plan."}</p>}
+                {p && p.correct === undefined && !connected && <p className="mt-3 text-warn" role="status" lang="en" dir="ltr">No connection. Your answer will be sent when it&apos;s back.</p>}
+                {p?.correct !== undefined && <p className="rise mt-4" role="status"><b className="block text-[1.1rem]" lang="en">{p.correct ? "That's right" : "Not this time"}</b>{q.why}{!p.correct && " This question will come back in your plan."}</p>}
               </div>
             );
           })}
@@ -245,9 +254,10 @@ export default function StudentView({ params }: { params: Promise<{ code: string
       <section className="mt-12 grid gap-x-20 gap-y-8 border-t border-line pt-9 lg:grid-cols-[1.6fr_1fr]">
         <div>
           <h3 className="!text-[1.45rem]">Notes for this lesson</h3>
-          <ul className="mt-2">{lesson.summary_notes.map((n, i) => <li key={i} className="border-b border-line py-3 last:border-0">{n}</li>)}</ul>
+          <ul className="mt-2" {...words}>{shown.summary_notes.map((n, i) => <li key={i} className="border-b border-line py-3 last:border-0">{n}</li>)}</ul>
         </div>
         <div className="flex flex-wrap content-start gap-2.5 lg:flex-col">
+          <p className="w-full text-[15px] text-soft">This lesson stays on this device and opens without internet.</p>
           <Link href={`/class/${code}/story`} className="btn-2"><Icon name="play" />Hear it as a story</Link>
           <Link href={`/class/${code}/revise`} className="btn-2"><Icon name="again" />Revise this lesson</Link>
           <Link href={`/class/${code}/handout`} className="btn-2"><Icon name="print" />Print it</Link>

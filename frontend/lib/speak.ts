@@ -1,3 +1,9 @@
+/** A voice on this device for a language. null: there is none. undefined: the browser hasn't listed its voices yet. */
+export function voiceFor(lang: string) {
+  const all = window.speechSynthesis.getVoices();
+  return all.length ? all.find((v) => v.lang.replace("_", "-").toLowerCase().startsWith(lang)) ?? null : undefined;
+}
+
 /**
  * Reads text aloud and reports which character it has reached, so a picture can follow the voice. Some voices never
  * report it; then the place is estimated from the speaking rate. Returns a function that stops it.

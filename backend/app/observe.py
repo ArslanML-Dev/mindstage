@@ -18,7 +18,7 @@ request_id: ContextVar[str] = ContextVar("request_id", default="")
 log = logging.getLogger("uvicorn.error")
 EVERY = 300  # seconds between latency summaries
 SLOW_MS = 2_000  # a p95 above this is logged as a warning
-_AI = ("lesson", "ask", "explain", "insights", "narration", "cue", "challenge", "coach", "sketch-check", "stuck", "plan")
+_AI = ("lesson", "ask", "explain", "insights", "said", "cue", "challenge", "coach", "sketch-check", "stuck", "plan", "basics")
 _times: dict[str, deque] = defaultdict(lambda: deque(maxlen=500))
 _last = time.monotonic()
 

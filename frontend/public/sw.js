@@ -1,4 +1,5 @@
 // Offline use: the 3D library is kept from the first visit, other pages once they have been opened.
+// The pages of a lesson are kept when it is first opened; the lesson itself is in the page's own storage (lib/keep.ts).
 // Pages always come from the network when there is one, so a new release shows at once. Nothing from the API is kept here.
 const PAGES = "pages-2", FILES = "files-1", MOST_FILES = 260;
 const MODELS = ["heart", "cell", "solar", "dna", "earth", "neuron", "eye", "volcano", "atom", "light", "magnet", "salt", "water", "network"];
@@ -20,6 +21,12 @@ self.addEventListener("activate", (e) => e.waitUntil((async () => {
   for (const name of await caches.keys()) if (![PAGES, FILES].includes(name)) await caches.delete(name);
   await self.clients.claim();
 })()));
+
+// A lesson was opened: fetch every page that shows it, so each opens later without internet.
+self.addEventListener("message", (e) => {
+  const paths = Array.isArray(e.data?.keep) ? e.data.keep.filter((p) => /^\/(class|board)\/[A-Za-z0-9/]+$/.test(p)) : [];
+  if (e.source && paths.length) e.waitUntil(Promise.allSettled(paths.map(keepPage)));
+});
 
 async function page(request) {
   const cache = await caches.open(PAGES), path = new URL(request.url).pathname;

@@ -19,11 +19,12 @@ const PARTS: [string, string[]][] = [
   ["Without an account", [
     "Your browser holds a private key for your progress and for each class you make. Clear the browser and they're gone, unless you moved them to an account.",
     "The name you type when you join a class is stored with your answers.",
+    "The last 12 lessons you opened are kept in your browser, so they open without internet. So are revision answers that are waiting to be sent.",
   ]],
   ["In a class", [
     "Teachers see each student's name, answers, questions, “I'm lost” taps, revision and drawings in their own classes. Other students don't, unless the teacher puts a drawing up for everyone, and then it has no name on it.",
     "Lessons open for anyone with the class code, so don't put private information in your notes.",
-    "Notes, questions about them and quiz results without names are sent to Google Gemini to write lessons and answers. So is a drawing, without a name, when a student asks to have it checked.",
+    "Notes, questions about them and quiz results without names are sent to Google Gemini to write lessons, translations and answers. So is a drawing, without a name, when a student asks to have it checked.",
   ]],
   ["Deleting it", [
     "Delete your account from the account page: your classes, their answers and your revision history go at once.",

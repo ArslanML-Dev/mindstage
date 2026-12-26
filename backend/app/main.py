@@ -24,7 +24,7 @@ from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
-from . import accounts, ai, cache, housekeeping, observe, pools, progress, rag, ratelimit, study, whiteboard
+from . import accounts, ai, cache, housekeeping, languages, observe, pools, progress, rag, ratelimit, study, whiteboard
 from .accounts import current_user, owns, student_identity, user_for_access
 from .config import get_settings
 from .db import Answer, Classroom, Doubt, Lesson, NoteChunk, Review, SessionLocal, User, engine as database, get_db, now, release
@@ -33,7 +33,7 @@ from .live import hub
 from .notes import MAX_BYTES, NotesError, extract_text
 from .ratelimit import TokenBucket
 from .schemas import (AskIn, AskOut, ClassroomCreate, ClassroomCreated, ClassroomInfo, ExplainIn, ExplainOut,
-                      InsightsOut, LessonOut, NarrationIn, NarrationOut, Source, CueIn, CueOut, ChallengeOut,
+                      InsightsOut, LessonOut, Source, CueIn, CueOut, ChallengeOut,
                       CoachIn, CoachOut, OverviewIn, OverviewOut, ProgressOut, ReviewIn, ReviewOut)
 from .schemas import BLANK_PAGE, Lesson as LessonSchema
 from .security import (HardeningMiddleware, clean_name, client_ip, hash_token, redact_server_logs, request_ip,
@@ -76,6 +76,7 @@ app.include_router(accounts.auth)
 app.include_router(accounts.account)
 app.include_router(whiteboard.router)
 app.include_router(study.router)
+app.include_router(languages.router)
 
 CODE_ALPHABET = string.ascii_uppercase.replace("O", "").replace("I", "") + "23456789"
 
@@ -431,36 +432,6 @@ async def insights(code: str, x_teacher_token: str | None = Header(None),
         return await pools.run("answer", work)
     except ai.AIError as e:
         raise HTTPException(502, str(e)) from e
-
-
-@app.post("/api/classrooms/{code}/narration", response_model=NarrationOut)
-async def narration(code: str, body: NarrationIn):
-    """Story-mode narration for every scene. English comes straight from the lesson; Hindi is one cached
-    Gemini translation per lesson, shared by the whole class."""
-
-    def work():
-        with SessionLocal() as db:
-            room = get_classroom(code, db)
-            if not room.lesson:
-                raise HTTPException(404, "The teacher hasn't started a lesson yet.")
-            lesson = LessonSchema.model_validate(room.lesson.content)
-            english = [ai.narration_text(sc.title, sc.story, sc.analogy) for sc in lesson.scenes]
-            if body.lang == "en":
-                return NarrationOut(lang="en", engine="lesson", scenes=english)
-            key = cache.make_key("narration", room.lesson.id, body.lang)
-            with cache.turn(db, key) as hit:
-                if hit:
-                    return NarrationOut.model_validate(hit)
-                ratelimit.check("narration", room.code)
-                scenes, engine = ai.translate(english, body.lang)
-                out = NarrationOut(lang=body.lang, engine=engine, scenes=scenes)
-                cache.put(db, key, out.model_dump())
-                return out
-
-    try:
-        return await pools.run("answer", work)
-    except ai.AIError as e:
-        raise HTTPException(422, str(e)) from e
 
 
 @app.post("/api/classrooms/{code}/cue", response_model=CueOut)

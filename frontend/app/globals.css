@@ -20,6 +20,8 @@
   h1 { font-size: clamp(2.2rem, 4.6vw, 3.9rem); letter-spacing: -0.028em; }
   h2 { font-size: clamp(1.6rem, 2.7vw, 2.2rem); }
   h3 { font-size: 1.25rem; line-height: 1.25; letter-spacing: -0.01em; }
+  /* signs above and below the letters need room that Latin headings do not */
+  [lang]:not([lang="en"], html) :is(h1, h2, h3), :is(h1, h2, h3)[lang]:not([lang="en"]) { line-height: 1.32; letter-spacing: 0; }
   button:not(:disabled) { cursor: pointer; }
   ::selection { background: var(--main); color: var(--on-main); }
   :focus-visible { outline: 3px solid var(--main); outline-offset: 3px; border-radius: 8px; }
