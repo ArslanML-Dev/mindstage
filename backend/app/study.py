@@ -207,7 +207,7 @@ def _valid(shape, contents, check=lambda out: True, seconds: int = ai.QUICK_SECO
     """Ask up to MAX_TRIES times for JSON that fits `shape`. The person sees one plain sentence if it never does."""
     try:
         for attempt in range(1, ai.MAX_TRIES + 1):
-            data, engine = ai._json_call(contents, 0.4, seconds, models=ai.LESSON_MODELS if seconds == ai.LESSON_SECONDS else None)
+            data, engine = ai._json_call(contents, 0.4, seconds, models=ai.QUICK_MODELS)
             try:
                 out = shape.model_validate(data)
                 if check(out):
