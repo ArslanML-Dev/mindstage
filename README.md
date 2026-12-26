@@ -45,6 +45,16 @@ A word in the text has the colour of the part it names. Tap either one and that 
 - **Ask** takes a question out loud (Chrome and Edge listen; any browser can type it) and answers from the notes, with its sources.
 - **Notes** build up as the lesson goes and print as a handout. **Join code** shows a QR code for students following from home.
 
+## The whiteboard
+
+**Every picture is a whiteboard.** Press **D** on the board, or **Draw** on the teacher's page:
+
+- Pen, highlighter, words, shapes, eraser, undo, six colours and blank pages. Works with a finger, a pen or a mouse.
+- Every student sees each mark appear on their own phone, on the same spot of the picture, and it stays with the lesson. If the connection drops, marks are kept and sent when it's back.
+- **Everyone draws** (**E**) gives the class one thing to draw. All the sheets fill in on one wall, and the teacher can put one up for everyone, without a name.
+- A student can **draw an idea from memory**, bring the real picture back under their ink, and ask Gemini what they got and what is missing.
+- **Can you name the parts?** turns the labels into question marks. **Class** has a timer and a fair random pick, by name or roll number.
+
 ## In a live class
 
 <p align="center"><img src="docs/assets/teacher.jpg" alt="The teacher's screen: the lesson, how many students are lost, what to say next and the answers coming in" width="900"></p>

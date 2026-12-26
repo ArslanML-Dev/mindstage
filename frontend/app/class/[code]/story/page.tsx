@@ -4,6 +4,7 @@ import { use, useCallback, useEffect, useRef, useState } from "react";
 import Icon from "@/components/Icon";
 import SceneView from "@/components/SceneView";
 import { api, type NarrationOut } from "@/lib/api";
+import { speak } from "@/lib/speak";
 import { useLesson } from "@/lib/useLesson";
 
 type Lang = "en" | "hi";
@@ -23,6 +24,8 @@ export default function StoryMode({ params }: { params: Promise<{ code: string }
   const [rate, setRate] = useState(1);
   const [note, setNote] = useState("");
   const [canSpeak, setCanSpeak] = useState(true);
+  const [spoken, setSpoken] = useState<number>();
+  const quiet = useRef(() => {});
   const timer = useRef<ReturnType<typeof setTimeout>>(undefined);
   const total = data?.lesson.scenes.length ?? 0;
 
@@ -46,7 +49,8 @@ export default function StoryMode({ params }: { params: Promise<{ code: string }
 
   const stop = useCallback(() => {
     clearTimeout(timer.current);
-    if (typeof window !== "undefined" && "speechSynthesis" in window) window.speechSynthesis.cancel();
+    quiet.current();
+    setSpoken(undefined);
   }, []);
 
   // Speak the current scene; when it ends, move on. Without speech support, wait for a reading-time estimate.
@@ -59,13 +63,8 @@ export default function StoryMode({ params }: { params: Promise<{ code: string }
       else setPlaying(false);
     };
     if (canSpeak) {
-      const u = new SpeechSynthesisUtterance(text);
-      u.lang = LOCALE[lang];
-      u.rate = rate;
       const voice = window.speechSynthesis.getVoices().find((v) => v.lang.replace("_", "-").startsWith(lang));
-      if (voice) u.voice = voice;
-      u.onend = () => { timer.current = setTimeout(next, 900); };
-      window.speechSynthesis.speak(u);
+      quiet.current = speak(text, { lang: LOCALE[lang], rate, voice, onAt: lang === "en" ? setSpoken : undefined, onEnd: () => { timer.current = setTimeout(next, 900); } });
     } else {
       timer.current = setTimeout(next, (text.split(" ").length / (2.6 * rate)) * 1000 + 1500);
     }
@@ -88,7 +87,7 @@ export default function StoryMode({ params }: { params: Promise<{ code: string }
         <Link href={`/class/${code}`} className="link inline-block py-2.5">Back to the class</Link>
       </div>
 
-      <div className="py-4"><SceneView scene={current}>
+      <div className="py-4"><SceneView scene={current} spoken={spoken}>
         {playing && lines[lang][scene] && lang === "hi" && <p lang="hi" className="rise mt-5 text-soft" aria-live="polite">{lines.hi[scene]}</p>}
       </SceneView></div>
       {!canSpeak && <p className="mt-4 text-soft">This browser can&apos;t speak, so the story moves on after a reading pause instead.</p>}

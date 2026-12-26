@@ -1,5 +1,6 @@
 """MindStage API — FastAPI service for classrooms, AI lessons, RAG doubts and live sync."""
 import json
+import re
 import secrets
 import string
 from concurrent.futures import ThreadPoolExecutor
@@ -14,17 +15,18 @@ from sqlalchemy import case, func, select
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.orm import Session
 
-from . import accounts, ai, cache, progress, rag, ratelimit
+from . import accounts, ai, cache, progress, rag, ratelimit, whiteboard
 from .accounts import current_user, owns, student_identity, user_for_access
 from .config import get_settings
 from .db import Answer, Classroom, Doubt, Lesson, Review, SessionLocal, User, get_db
+from .deps import get_classroom, require_teacher
 from .live import hub
 from .notes import MAX_BYTES, NotesError, extract_text
 from .ratelimit import TokenBucket
 from .schemas import (AskIn, AskOut, ClassroomCreate, ClassroomCreated, ClassroomInfo, ExplainIn, ExplainOut,
                       InsightsOut, LessonOut, NarrationIn, NarrationOut, Source, CueIn, CueOut, ChallengeOut,
                       CoachIn, CoachOut, OverviewIn, OverviewOut, ProgressOut, ReviewIn, ReviewOut)
-from .schemas import Lesson as LessonSchema
+from .schemas import BLANK_PAGE, Lesson as LessonSchema
 from .security import (HardeningMiddleware, clean_name, client_ip, hash_token, redact_server_logs, request_ip,
                        token_matches)
 
@@ -40,25 +42,13 @@ app.add_middleware(CORSMiddleware, allow_origins=ORIGINS, allow_methods=["GET", 
 app.add_middleware(HardeningMiddleware)
 app.include_router(accounts.auth)
 app.include_router(accounts.account)
+app.include_router(whiteboard.router)
 
 CODE_ALPHABET = string.ascii_uppercase.replace("O", "").replace("I", "") + "23456789"
 
 
 def new_code() -> str:
     return "".join(secrets.choice(CODE_ALPHABET) for _ in range(6))
-
-
-def get_classroom(code: str, db: Session) -> Classroom:
-    room = db.scalar(select(Classroom).where(Classroom.code == code.upper()))
-    if not room:
-        raise HTTPException(404, "No class with that code.")
-    return room
-
-
-def require_teacher(room: Classroom, token: str | None, user: User | None):
-    """The account that owns the class, or, for a class made without an account, whoever holds its key."""
-    if not owns(user, room) and not token_matches(token, room.teacher_token):
-        raise HTTPException(403, "Only the teacher can do this.")
 
 
 def origin_allowed(origin: str | None) -> bool:
@@ -155,7 +145,7 @@ def create_lesson(code: str, notes: str = Form(""), topic: str = Form("", max_le
     # Earlier lessons stay: the newest is the live one, and students keep revising the rest.
     row = Lesson(classroom_id=room.id, topic=lesson.topic, content=lesson.model_dump(by_alias=True), engine=engine)
     db.add(row)
-    room.current_scene = 0
+    room.current_scene, room.board_page = 0, ""
     db.commit()
     # Tell students already waiting in the room to load the new lesson (no polling needed).
     from_thread.run(hub.to_all, room.code, {"type": "lesson"})
@@ -563,9 +553,18 @@ async def _handle(ws: WebSocket, code: str, room_id: int, role: str, student_id:
         if not 0 <= index < 50:  # a lesson has at most a handful of scenes
             return
         with SessionLocal() as db:
-            db.get(Classroom, room_id).current_scene = index
+            room = db.get(Classroom, room_id)
+            room.current_scene, room.board_page = index, ""
             db.commit()
         await hub.to_all(code, {"type": "scene", "index": index})
+    elif role == "teacher" and kind == "page":  # a blank whiteboard page, or "" for the lesson
+        page = str(msg.get("page", ""))
+        if page and not re.fullmatch(BLANK_PAGE, page):
+            return
+        with SessionLocal() as db:
+            db.get(Classroom, room_id).board_page = page
+            db.commit()
+        await hub.to_all(code, {"type": "page", "page": page})
     elif role == "student" and kind == "answer":
         scene, question, choice = int(msg["scene"]), int(msg["question"]), int(msg["choice"])
         if min(scene, question, choice) < 0 or choice > 3:

@@ -2,10 +2,16 @@
 import { useEffect, useRef, useState } from "react";
 import { accessToken, dropAccess } from "./account";
 import { WS_URL } from "./api";
+import type { Stroke } from "./ink";
+import type { Sketch, Task } from "./useDrawTask";
 
 export type LiveMessage =
   | { type: "scene"; index: number }
   | { type: "lesson" }
+  | { type: "ink"; lesson_id: number; page: string; add: Stroke[]; remove: string[]; by: string }
+  | { type: "page"; page: string }
+  | { type: "task"; task: Task }
+  | { type: "sketch"; task: number; sketch: Sketch }
   | { type: "presence"; students: string[] }
   | { type: "stats"; scene: number; question: number; counts: number[] }
   | { type: "answer_result"; scene: number; question: number; choice: number; correct: boolean }

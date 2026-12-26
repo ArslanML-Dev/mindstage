@@ -4,10 +4,16 @@ import { use, useCallback, useEffect, useRef, useState } from "react";
 import { Spinner } from "@/components/GenerateProgress";
 import QRCode from "@/components/QRCode";
 import Icon, { type IconName } from "@/components/Icon";
-import SceneView from "@/components/SceneView";
+import { DrawWall } from "@/components/ClassDraws";
+import { FIRST_INK } from "@/components/InkTools";
+import RoomTools, { TimerChip, useTimer } from "@/components/RoomTools";
+import { BoardTools, Stage } from "@/components/Whiteboard";
 import { useAccount } from "@/lib/account";
 import { api, type AskOut } from "@/lib/api";
 import { classKey } from "@/lib/classes";
+import { speak } from "@/lib/speak";
+import { useDrawTask } from "@/lib/useDrawTask";
+import { useInk } from "@/lib/useInk";
 import { useLesson } from "@/lib/useLesson";
 import { useLive } from "@/lib/useLive";
 
@@ -31,6 +37,13 @@ export default function Board({ params }: { params: Promise<{ code: string }> })
   const [token, setToken] = useState<string | null>(null);
   const [showNotes, setShowNotes] = useState(false);
   const [showQR, setShowQR] = useState(false);
+  const [showRoom, setShowRoom] = useState(false);
+  const [drawing, setDrawing] = useState(false);
+  const [ink, setInk] = useState(FIRST_INK);
+  const [wall, setWall] = useState(false);
+  const [students, setStudents] = useState<string[]>([]);
+  const [spoken, setSpoken] = useState<number>();
+  const timer = useTimer();
   const [pointing, setPointing] = useState(false);
   const [speaking, setSpeaking] = useState(false);
   const [askOpen, setAskOpen] = useState(false);
@@ -45,28 +58,35 @@ export default function Board({ params }: { params: Promise<{ code: string }> })
   const rec = useRef<Recognition | null>(null);
 
   useEffect(() => { setToken(classKey(code)); setOrigin(window.location.origin); }, [code, account?.email]);
-  const { send } = useLive(code, `role=teacher&token=${encodeURIComponent(token ?? "")}`, (m) => {
+  const board = useRef<ReturnType<typeof useInk>>(null!), draws = useRef<ReturnType<typeof useDrawTask>>(null!);
+  const { send, connected } = useLive(code, `role=teacher&token=${encodeURIComponent(token ?? "")}`, (m) => {
     if (m.type === "scene") setScene(m.index);
+    if (m.type === "presence") setStudents(m.students);
+    board.current.onMessage(m);
+    draws.current.onMessage(m);
   }, token !== null && !!data);
+
+  board.current = useInk(code, data?.lesson_id, connected, token);
+  draws.current = useDrawTask(code, data?.lesson_id, connected, { "x-teacher-token": token ?? "" });
+  const { setPage } = board.current;
 
   const total = data?.lesson.scenes.length ?? 0;
   const goto = useCallback((i: number) => {
     if (!total) return;
     const next = Math.max(0, Math.min(total - 1, i));
     setScene(next);
+    setPage("");
     send({ type: "goto", index: next });
-  }, [send, total]);
+  }, [send, total, setPage]);
+  const openPage = (page: string) => { setPage(page); send({ type: "page", page }); };
 
-  const stopSpeaking = () => { window.speechSynthesis?.cancel(); setSpeaking(false); };
+  const quiet = useRef(() => {});
+  const stopSpeaking = () => { quiet.current(); setSpeaking(false); setSpoken(undefined); };
   function narrate() {
     if (!data || !("speechSynthesis" in window)) return;
     if (speaking) return stopSpeaking();
     const s = data.lesson.scenes[scene];
-    const u = new SpeechSynthesisUtterance(`${s.title}. ${s.story} ${s.analogy}`);
-    u.lang = "en-IN";
-    u.onend = () => setSpeaking(false);
-    window.speechSynthesis.cancel();
-    window.speechSynthesis.speak(u);
+    quiet.current = speak(`${s.title}. ${s.story} ${s.analogy}`, { lang: "en-IN", onAt: setSpoken, onEnd: stopSpeaking });
     setSpeaking(true);
   }
   useEffect(() => stopSpeaking, [scene]);
@@ -80,18 +100,23 @@ export default function Board({ params }: { params: Promise<{ code: string }> })
     const onKey = (e: KeyboardEvent) => {
       if (["INPUT", "TEXTAREA", "SELECT"].includes((e.target as HTMLElement).tagName)) { if (e.key === "Escape") setAskOpen(false); return; }
       const k = e.key.toLowerCase();
+      if (wall && k === "escape") return setWall(false);
+      if (wall) return;
       if (["arrowright", " ", "pagedown"].includes(k)) { e.preventDefault(); goto(scene + 1); }
       else if (["arrowleft", "pageup"].includes(k)) { e.preventDefault(); goto(scene - 1); }
+      else if (wall || e.ctrlKey || e.metaKey) return;
       else if (k === "f") toggleFullscreen();
-      else if (k === "n") { setShowNotes((v) => !v); setAskOpen(false); setShowQR(false); }
+      else if (k === "d") { setDrawing((v) => !v); setPointing(false); }
+      else if (k === "e") { e.preventDefault(); setWall(true); }
+      else if (k === "n") { setShowNotes((v) => !v); setAskOpen(false); setShowQR(false); setShowRoom(false); }
       else if (k === "l") setPointing((v) => !v);
-      else if (k === "q") { setShowQR((v) => !v); setAskOpen(false); setShowNotes(false); }
-      else if (k === "?" || k === "a") { e.preventDefault(); setAskOpen(true); setShowNotes(false); setShowQR(false); }
-      else if (k === "escape") { setAskOpen(false); setShowQR(false); setShowNotes(false); }
+      else if (k === "q") { setShowQR((v) => !v); setAskOpen(false); setShowNotes(false); setShowRoom(false); }
+      else if (k === "?" || k === "a") { e.preventDefault(); setAskOpen(true); setShowNotes(false); setShowQR(false); setShowRoom(false); }
+      else if (k === "escape") { setAskOpen(false); setShowQR(false); setShowNotes(false); setShowRoom(false); }
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [goto, scene]);
+  }, [goto, scene, wall]);
 
   // The pointer follows the mouse or pen without re-rendering React on every move.
   function movePointer(e: React.PointerEvent) {
@@ -168,12 +193,15 @@ export default function Board({ params }: { params: Promise<{ code: string }> })
   const s = lesson.scenes[Math.min(scene, total - 1)];
   const notesShown = Math.max(1, Math.ceil(((scene + 1) / total) * lesson.summary_notes.length));
   const joinUrl = `${origin}/class/${code}`;
-  const only = (panel: "ask" | "notes" | "join") => { setAskOpen(panel === "ask" && !askOpen); setShowNotes(panel === "notes" && !showNotes); setShowQR(panel === "join" && !showQR); };
+  const only = (panel: "ask" | "notes" | "join" | "room") => { setShowRoom(panel === "room" && !showRoom); setAskOpen(panel === "ask" && !askOpen); setShowNotes(panel === "notes" && !showNotes); setShowQR(panel === "join" && !showQR); };
   const tools: [string, IconName, boolean, () => void, string][] = [
     [speaking ? "Stop" : "Listen", speaking ? "stop" : "sound", speaking, narrate, "Read this aloud"],
     ["Ask", "ask", askOpen, () => only("ask"), "Ask the board a question (A)"],
     ["Notes", "notes", showNotes, () => only("notes"), "Class notes so far (N)"],
-    ["Point", "point", pointing, () => setPointing(!pointing), "A big pointer the back row can see (L)"],
+    ["Point", "point", pointing, () => { setPointing(!pointing); setDrawing(false); }, "A big pointer the back row can see (L)"],
+    ["Draw", "pen", drawing, () => { setDrawing(!drawing); setPointing(false); }, "Draw on the lesson, or on a blank page (D)"],
+    ["Everyone draws", "many", false, () => setWall(true), "Give the class something to draw, and see every sheet (E)"],
+    ["Class", "clock", showRoom, () => only("room"), "Timer, and pick someone to answer"],
     ["Join code", "join", showQR, () => only("join"), "Let students follow on their phones (Q)"],
     ["Full screen", "full", false, toggleFullscreen, "Full screen (F)"],
   ];
@@ -182,16 +210,20 @@ export default function Board({ params }: { params: Promise<{ code: string }> })
     <div ref={stage} onPointerMove={movePointer} className="board bleed !px-0">
       <header className="flex items-center justify-between gap-3 px-[clamp(20px,3vw,56px)] py-1.5">
         <p className="min-w-0 truncate text-[1.05rem] max-sm:hidden">{lesson.topic}</p>
-        <div className="flex gap-0.5 max-sm:w-full max-sm:justify-between">
+        <div className="flex gap-0.5 max-sm:w-full max-sm:justify-between max-sm:overflow-x-auto">
           {tools.map(([label, icon, on, run, title]) => (
-            <button key={title} type="button" onClick={run} title={title} aria-label={label} aria-pressed={on} className={`tool ${label === "Point" ? "max-md:hidden" : ""}`}><Icon name={icon} /><span className="hidden lg:inline">{label}</span></button>
+            <button key={title} type="button" onClick={run} title={title} aria-label={label} aria-pressed={on} className={`tool ${label === "Point" ? "max-md:hidden" : ""}`}><Icon name={icon} /><span className="hidden xl:inline">{label}</span></button>
           ))}
         </div>
       </header>
 
-      <div className="grid items-center px-[clamp(20px,3vw,56px)] py-3 [&>.idea-drawing]:self-stretch"><SceneView scene={s} big /></div>
+      <div data-stage className="grid items-center px-[clamp(20px,3vw,56px)] py-3 [&>.idea-drawing]:self-stretch"><Stage lesson={lesson} scene={Math.min(scene, total - 1)} board={board.current} ink={drawing || board.current.page ? ink : null} big spoken={spoken} /></div>
+      <TimerChip timer={timer} />
+      {wall && <DrawWall draws={draws.current} scene={s} index={Math.min(scene, total - 1)} students={students.length} hideNames onClose={() => setWall(false)} />}
 
-      <footer className="sticky bottom-0 z-10 flex items-center gap-3 border-t border-line bg-page px-[clamp(20px,3vw,56px)] pb-[calc(10px+env(safe-area-inset-bottom))] pt-2.5 sm:gap-5">
+      <footer className="sticky bottom-0 z-10 border-t border-line bg-page px-[clamp(20px,3vw,56px)] pb-[calc(10px+env(safe-area-inset-bottom))] pt-2.5">
+        {(drawing || board.current.page) && <div className="mb-2 border-b border-line pb-2"><BoardTools scene={scene} board={board.current} ink={ink} onInk={setInk} topic={lesson.topic} onPage={openPage} onDone={() => { setDrawing(false); if (board.current.page) openPage(""); }} /></div>}
+        <div className="flex items-center gap-3 sm:gap-5">
         <button type="button" onClick={() => goto(scene - 1)} disabled={scene === 0} aria-label="Previous idea" className="icon-btn"><Icon name="back" /></button>
         <ol className="flex flex-1 gap-2">
           {lesson.scenes.map((sc, i) => (
@@ -204,14 +236,15 @@ export default function Board({ params }: { params: Promise<{ code: string }> })
           ))}
         </ol>
         {scene + 1 < total ? <button type="button" onClick={() => goto(scene + 1)} className="btn">Next<Icon name="fwd" /></button> : <Link href="/board" className="btn-2">New lesson</Link>}
+        </div>
       </footer>
 
       {pointing && <div ref={dot} className="pointer-events-none absolute left-0 top-0 z-20 hidden h-[clamp(28px,2.6vw,56px)] w-[clamp(28px,2.6vw,56px)] rounded-full border-4 border-page bg-main md:block" style={{ transform: "translate(calc(var(--x, 50vw) - 50%), calc(var(--y, 40vh) - 50%))" }} aria-hidden />}
 
-      {(askOpen || showNotes || showQR) && (
+      {(askOpen || showNotes || showQR || showRoom) && (
         <aside className={`rise fixed inset-x-0 bottom-0 z-30 max-h-[78svh] overflow-y-auto rounded-t-[20px] border-t-[1.5px] border-line bg-page p-6 pb-[calc(24px+env(safe-area-inset-bottom))] sm:absolute sm:inset-x-auto sm:bottom-24 sm:right-[clamp(12px,3vw,56px)] sm:rounded-[20px] sm:border-[1.5px] sm:pb-6 sm:shadow-[0_18px_50px_#1f162826] ${askOpen ? "sm:w-[min(680px,60vw)]" : "sm:w-[min(460px,60vw)]"}`}
-          role="dialog" aria-label={askOpen ? "Ask the board" : showNotes ? "Class notes" : "Join code"}>
-          <button type="button" onClick={() => { setAskOpen(false); setShowNotes(false); setShowQR(false); }} aria-label="Close" className="icon-btn absolute right-3 top-3"><Icon name="close" /></button>
+          role="dialog" aria-label={askOpen ? "Ask the board" : showNotes ? "Class notes" : showRoom ? "Class tools" : "Join code"}>
+          <button type="button" onClick={() => { setAskOpen(false); setShowNotes(false); setShowQR(false); setShowRoom(false); }} aria-label="Close" className="icon-btn absolute right-3 top-3"><Icon name="close" /></button>
           {askOpen && (
             <>
               <h3 className="!text-[1.45rem]">Ask about this lesson</h3>
@@ -238,6 +271,7 @@ export default function Board({ params }: { params: Promise<{ code: string }> })
               </div>
             </>
           )}
+          {showRoom && <RoomTools timer={timer} students={students} />}
           {showNotes && (
             <>
               <h3 className="!text-[1.45rem]">Class notes so far</h3>

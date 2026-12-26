@@ -1,10 +1,12 @@
-import { ClarityRow, Focus, Hero, Pictures } from "@/components/Home";
+import { ClarityRow, Focus, Hero, Pictures, TryBoard } from "@/components/Home";
 
 const HELPS = [
   ["Reads your handwriting", "Photograph a notebook page or bring a PDF, and it can be taught."],
   ["Answers out loud", "Anyone can ask the board. It answers from today's notes and shows the lines it used."],
   ["Prepares the teacher", "For every idea: what to say, what to ask, and the mistake to expect."],
   ["Waits for the class", "Lessons can move on by themselves, and stop when too many students tap “I'm lost”."],
+  ["Looks at drawings", "A student draws an idea from memory, and hears what they got and what is missing."],
+  ["Runs the room", "A timer the back row can see, and a fair pick that asks everyone once before anyone twice."],
   ["Speaks English and Hindi", "Any lesson can be replayed at home as a narrated story."],
   ["Prints on one page", "The lesson, its key points and a quiz, for students without a phone."],
 ];
@@ -22,6 +24,7 @@ export default function Home() {
       <Hero />
       <Focus />
       <Pictures />
+      <TryBoard />
 
       <section>
         <h2 className="!text-[clamp(1.9rem,3.6vw,3.1rem)]">Every answer has somewhere to go</h2>

@@ -30,6 +30,11 @@ LIMITS = {
     "auth": (300, 60),                # whole server: sign-up, sign-in and password reset
     "auth_ip": (120, 60),             # per client IP; two classrooms signing in at once from one school
     "auth_email": (10, 900),          # per account, right or wrong, so a password can't be guessed
+    "ink": (600, 60),                 # per class; one call per stroke while a teacher draws
+    "draw_task": (20, 60),            # per class
+    "sketch": (60, 60),               # per student; sent when they pause
+    "sketch_class": (3000, 60),       # per class
+    "sketch_check": (30, 60),         # per class; one Gemini call that looks at a drawing
     "claim": (20, 60),                # per account
     # Per IP, but generous: a whole school can share one NAT address, so 60 students join from one IP.
     "ws_connect_ip": (240, 60),       # live connections opened per client IP

@@ -6,14 +6,20 @@ import ExplainBox from "@/components/ExplainBox";
 import { Spinner } from "@/components/GenerateProgress";
 import GrainView from "@/components/GrainView";
 import { Options } from "@/components/QuizCard";
-import SceneView from "@/components/SceneView";
+import { DrawTaskCard } from "@/components/ClassDraws";
+import MemoryDraw from "@/components/MemoryDraw";
+import Sheet from "@/components/Sheet";
+import { Stage } from "@/components/Whiteboard";
 import { useAccount } from "@/lib/account";
 import { api, type AskOut, type LessonOut } from "@/lib/api";
 import { FIGURES } from "@/lib/figures";
 import { currentName, setCurrentName, studentKey } from "@/lib/student";
+import { useDrawTask } from "@/lib/useDrawTask";
+import { pageName, useInk } from "@/lib/useInk";
 import { useLive, type LiveMessage } from "@/lib/useLive";
 
 type Picked = Record<string, { choice: number; correct?: boolean }>;
+const NO_KEY = {};
 type Asked = { question: string; reply: AskOut };
 
 export default function StudentView({ params }: { params: Promise<{ code: string }> }) {
@@ -32,6 +38,8 @@ export default function StudentView({ params }: { params: Promise<{ code: string
   const [toast, setToast] = useState("");
   const toastTimer = useRef<ReturnType<typeof setTimeout>>(undefined);
   const firstScene = useRef(true);
+  const [opened, setOpened] = useState(""); // a saved whiteboard page the student is looking at
+  const live = useRef<{ board: ReturnType<typeof useInk>; draws: ReturnType<typeof useDrawTask> }>(null!);
 
   useEffect(() => { if (account !== undefined) setName(account?.name ?? currentName()); }, [account?.name, account === undefined]); // eslint-disable-line react-hooks/exhaustive-deps
   const key = useMemo(() => (name && !account ? studentKey(name) : ""), [name, !account]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -57,6 +65,9 @@ export default function StudentView({ params }: { params: Promise<{ code: string
   };
 
   const onMessage = (m: LiveMessage) => {
+    live.current.board.onMessage(m);
+    live.current.draws.onMessage(m);
+    if (m.type === "task" && m.task.open && m.task.id !== live.current.draws.task?.id) { flash("Your teacher wants you to draw"); window.scrollTo({ top: 0, behavior: "smooth" }); }
     if (m.type === "scene") {
       if (!firstScene.current && m.index !== scene) flash(`Your teacher moved on`);
       firstScene.current = false;
@@ -72,6 +83,8 @@ export default function StudentView({ params }: { params: Promise<{ code: string
       setPicked((p) => ({ ...p, [`${m.scene}-${m.question}`]: { choice: m.choice, correct: m.correct } }));
   };
   const { connected, send } = useLive(code, `role=student&name=${encodeURIComponent(name ?? "")}&key=${key}`, onMessage, !!name);
+  const board = useInk(code, data?.lesson_id, connected), draws = useDrawTask(code, data?.lesson_id, connected, key ? { "x-student-key": key } : NO_KEY, name ?? "");
+  live.current = { board, draws };
 
   // Weak signal: an answer tapped while the connection was down is sent when it comes back, and only to this lesson.
   useEffect(() => {
@@ -138,6 +151,7 @@ export default function StudentView({ params }: { params: Promise<{ code: string
   }
   const idx = Math.min(scene, lesson.scenes.length - 1);
   const current = lesson.scenes[idx];
+  const drawnOn = Object.keys(board.pages).filter((p) => board.at(p).length).sort();
   const results = Object.values(picked).filter((p) => p.correct !== undefined);
   const score = results.filter((p) => p.correct).length;
 
@@ -148,9 +162,13 @@ export default function StudentView({ params }: { params: Promise<{ code: string
         <p>{name}{results.length > 0 && <>, <b className="text-ink tabular-nums">{score} of {results.length}</b> right</>}</p>
       </div>
 
-      <SceneView scene={current}>
-        <button type="button" onClick={toggleLost} aria-pressed={!!lost[idx]} className="btn-2 rise mt-6" style={{ "--i": 5 } as React.CSSProperties}>{lost[idx] ? "Your teacher knows. Tap to undo" : "I'm lost here"}</button>
-      </SceneView>
+      <DrawTaskCard draws={draws} code={code} scene={draws.task ? lesson.scenes[draws.task.scene] : undefined} />
+      <Stage lesson={lesson} scene={idx} board={board}>
+        <div className="rise mt-6 flex flex-wrap gap-2.5" style={{ "--i": 5 } as React.CSSProperties}>
+          <MemoryDraw code={code} index={idx} scene={current} />
+          <button type="button" onClick={toggleLost} aria-pressed={!!lost[idx]} className="btn-2">{lost[idx] ? "Your teacher knows. Tap to undo" : "I'm lost here"}</button>
+        </div>
+      </Stage>
 
       <div className="mt-12 grid gap-x-20 gap-y-12 border-t border-line pt-9 lg:grid-cols-2">
         <section aria-label="Questions" className="space-y-10">
@@ -202,6 +220,15 @@ export default function StudentView({ params }: { params: Promise<{ code: string
               : `You missed ${results.length - score}. ${results.length - score === 1 ? "It's" : "They're"} already in your plan.`}
           </p>
           <Link href="/me" className="btn">See my plan</Link>
+        </section>
+      )}
+
+      {drawnOn.length > 0 && (
+        <section className="mt-12 border-t border-line pt-9">
+          <h3 className="!text-[1.45rem]">From the whiteboard</h3>
+          <p className="mt-1 text-soft">What your teacher drew in this lesson. It stays here.</p>
+          <div className="mt-4 flex flex-wrap gap-2">{drawnOn.map((p) => <button key={p} type="button" onClick={() => setOpened(opened === p ? "" : p)} aria-pressed={opened === p} className="chip">{pageName(p)}</button>)}</div>
+          {opened && drawnOn.includes(opened) && <div className="rise mt-5"><Sheet key={opened} strokes={board.at(opened)} visual={opened[0] === "s" ? lesson.scenes[Number(opened.slice(1))]?.visual : null} label={`Whiteboard, ${pageName(opened)}`} className="sheet-page !mx-0" /></div>}
         </section>
       )}
 

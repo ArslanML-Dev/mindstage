@@ -524,3 +524,91 @@ class ClaimIn(BaseModel):
 class ClaimOut(BaseModel):
     classes: int
     answers: int
+
+
+# ---------- whiteboard ----------
+
+BLANK_PAGE = r"w[1-9]"
+Pigment = Literal["ink", "haldi", "mor", "rani", "jamun", "patta"]
+
+
+class Stroke(BaseModel):
+    """One mark on a 1200 x 900 sheet. `p` is x, y, x, y...; a shape has two points and a word has one."""
+    id: Annotated[str, Field(pattern=r"^[A-Za-z0-9]{4,16}$")]
+    t: Literal["pen", "marker", "line", "arrow", "box", "circle", "text"]
+    c: Pigment
+    w: Annotated[int, Field(ge=1, le=3)]
+    p: Annotated[list[Annotated[int, Field(ge=0, le=1200)]], Field(min_length=2, max_length=1200)]
+    text: Annotated[str, Field(max_length=120)] | None = None
+
+    @model_validator(mode="after")
+    def whole(self):
+        if len(self.p) % 2 or (self.t == "text") != bool(self.text and self.text.strip()):
+            raise ValueError("a stroke needs x, y pairs, and only a text stroke has words")
+        return self
+
+
+class Strokes(BaseModel):
+    def dump(self) -> dict:
+        return self.model_dump(exclude_none=True)
+
+
+class InkIn(Strokes):
+    lesson_id: Annotated[int, Field(ge=1, le=2**31 - 1)]
+    page: Annotated[str, Field(pattern=rf"^(s[0-9]|{BLANK_PAGE})$")]
+    add: Annotated[list[Stroke], Field(max_length=800)] = []
+    remove: Annotated[list[Annotated[str, Field(max_length=16)]], Field(max_length=800)] = []
+    by: Annotated[str, Field(max_length=16)] = ""  # the screen that drew it, which already shows it
+
+
+class InkOut(BaseModel):
+    lesson_id: int
+    page: str
+    pages: dict[str, list[dict]]
+
+
+class TaskIn(BaseModel):
+    prompt: Annotated[str, Field(min_length=3, max_length=160)]
+    scene: Annotated[int, Field(ge=0, le=9)] = 0
+
+
+class TaskPatch(BaseModel):
+    open: bool | None = None
+    show: Annotated[int, Field(ge=0, le=2**31 - 1)] | None = None
+
+
+class SketchIn(Strokes):
+    student: Annotated[str, Field(max_length=40)] = ""
+    strokes: Annotated[list[Stroke], Field(max_length=400)]
+
+
+class SketchOut(Strokes):
+    id: int
+    student: str
+    strokes: list[dict]
+
+
+class TaskOut(BaseModel):
+    id: int
+    scene: int
+    prompt: str
+    open: bool
+    shown: list[dict] | None = None
+    sketches: list[SketchOut] = []
+
+
+class SketchCheckIn(BaseModel):
+    scene: Annotated[int, Field(ge=0, le=9)]
+    prompt: Annotated[str, Field(max_length=160)] = ""
+    image: Annotated[str, Field(min_length=100, max_length=560_000)]  # a JPEG in base64
+
+
+class SketchCheck(BaseModel):
+    """What a drawing shows, what it leaves out, and one thing to do next."""
+    got: Annotated[list[Short], Field(max_length=5)] = []
+    missing: Annotated[list[Short], Field(max_length=5)] = []
+    next: Annotated[str, Field(min_length=1, max_length=300)]
+
+
+class SketchCheckOut(SketchCheck):
+    engine: str
