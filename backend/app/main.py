@@ -15,7 +15,7 @@ from sqlalchemy import case, func, select
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.orm import Session
 
-from . import accounts, ai, cache, progress, rag, ratelimit, whiteboard
+from . import accounts, ai, cache, progress, rag, ratelimit, study, whiteboard
 from .accounts import current_user, owns, student_identity, user_for_access
 from .config import get_settings
 from .db import Answer, Classroom, Doubt, Lesson, Review, SessionLocal, User, get_db
@@ -43,6 +43,7 @@ app.add_middleware(HardeningMiddleware)
 app.include_router(accounts.auth)
 app.include_router(accounts.account)
 app.include_router(whiteboard.router)
+app.include_router(study.router)
 
 CODE_ALPHABET = string.ascii_uppercase.replace("O", "").replace("I", "") + "23456789"
 
@@ -100,18 +101,18 @@ def lesson_text(lesson: LessonSchema) -> str:
     return "\n\n".join(p for p in parts if p)
 
 
-def build_lesson(db: Session, text: str, from_topic: bool = False):
+def build_lesson(db: Session, text: str, from_topic: bool = False, level: str = ""):
     """Generate the lesson and embed the notes at the same time (two independent Gemini calls), and reuse a
     lesson already made from identical notes, so a repeat run or a second class with the same notes is instant.
     From a bare topic the notes are the lesson itself, so they are embedded after it is written."""
-    key = cache.make_key("lesson", ai.ENGINE_VERSION, from_topic, text)
+    key = cache.make_key("lesson", ai.ENGINE_VERSION, from_topic, text, *([level] if level else []))
     with ThreadPoolExecutor(max_workers=2) as pool:
         embedding = None if from_topic else pool.submit(rag.embed_notes, text)
         hit = cache.get(db, key)
         if hit:
             lesson, engine = LessonSchema.model_validate(hit["lesson"]), hit["engine"]
         else:
-            lesson, engine = ai.generate_lesson(text, from_topic)
+            lesson, engine = ai.generate_lesson(text, from_topic, *([study.LEVELS[level]] if level else []))
             if engine != "demo":
                 cache.put(db, key, {"lesson": lesson.model_dump(by_alias=True), "engine": engine})
         if from_topic:
@@ -122,7 +123,7 @@ def build_lesson(db: Session, text: str, from_topic: bool = False):
 
 @app.post("/api/classrooms/{code}/lesson", response_model=LessonOut)
 def create_lesson(code: str, notes: str = Form(""), topic: str = Form("", max_length=120),
-                  file: UploadFile | None = File(None),
+                  level: study.Level = Form(""), file: UploadFile | None = File(None),
                   x_teacher_token: str | None = Header(None), user: User | None = Depends(current_user),
                   db: Session = Depends(get_db)):
     room = get_classroom(code, db)
@@ -138,7 +139,7 @@ def create_lesson(code: str, notes: str = Form(""), topic: str = Form("", max_le
             text = topic.strip()
         elif len(text) < 40:
             raise HTTPException(422, "Add a topic, a few sentences of notes, or upload a file.")
-        lesson, engine, indexed, embedded = build_lesson(db, text, from_topic)
+        lesson, engine, indexed, embedded = build_lesson(db, text, from_topic, level)
         chunks = rag.index_notes(db, room.id, indexed, embedded)
     except (NotesError, ai.AIError) as e:
         raise HTTPException(422, str(e)) from e

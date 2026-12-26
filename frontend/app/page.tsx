@@ -1,4 +1,4 @@
-import { ClarityRow, Focus, Hero, Pictures, TryBoard } from "@/components/Home";
+import { ClarityRow, FirstModels, Hero, Pictures, Tasks, TryBoard } from "@/components/Home";
 
 const HELPS = [
   ["Reads your handwriting", "Photograph a notebook page or bring a PDF, and it can be taught."],
@@ -22,7 +22,8 @@ export default function Home() {
   return (
     <>
       <Hero />
-      <Focus />
+      <Tasks />
+      <FirstModels />
       <Pictures />
       <TryBoard />
 

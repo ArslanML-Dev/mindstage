@@ -1,7 +1,12 @@
 "use client";
 import { useEffect, useMemo, useState } from "react";
 import GrainView from "./GrainView";
+import SolidView, { skyOf } from "./SolidView";
 import { figureNamed } from "@/lib/figures";
+import { modelFor } from "@/lib/models";
+import type { V3 } from "@/lib/solid";
+
+const ABOVE: V3 = [0, 0.14, 0.62];
 
 const STEPS = [[0, "Reading what you gave it"], [5, "Writing the lesson"], [14, "Drawing a picture for each idea"], [24, "Writing questions for the class"],
   [34, "Checking everything before you see it"], [55, "Taking longer than usual. Still working"]] as const;
@@ -30,7 +35,13 @@ export function MakingText({ title, step, k }: { title: string; step: string; k:
 
 /** A lesson being made: its grains start scattered and settle as the work goes on. */
 export default function GenerateProgress({ title = "Your lesson" }: { title?: string }) {
-  const { step, k } = useMaking(true), figure = useMemo(() => figureNamed(title), [title]);
+  const { step, k } = useMaking(true), figure = useMemo(() => figureNamed(title), [title]), model = modelFor(title);
+  if (model) return (
+    <section className="hero is-making night bleed" style={skyOf(model)}>
+      <SolidView model={model} shift={ABOVE} clarity={0.12 + k * 0.7} className="!absolute inset-0" />
+      <div className="absolute inset-x-5 bottom-[max(9%,104px)]"><MakingText title={title} step={step} k={k} /></div>
+    </section>
+  );
   return (
     <div className="py-4">
       <GrainView figure={figure} clarity={k * 0.8} speed={0.05} live count={9000} className="mx-auto aspect-square w-[min(440px,84vw)]" />

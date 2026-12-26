@@ -59,9 +59,18 @@ const written = (text: string): Figure => ({ id: `name/${text}`, h: 40, parts: [
   c.fillText(text, 50, 21);
 } }] });
 
-/** Timer and a fair pick: nobody is asked twice until everyone has had a turn. */
+/** Everyone in random groups of about `size`. Nobody is left alone: the extra students join a group each. */
+export function inGroups(all: string[], size: number): string[][] {
+  const mixed = [...all];
+  for (let i = mixed.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [mixed[i], mixed[j]] = [mixed[j], mixed[i]]; }
+  const count = Math.max(1, Math.floor(mixed.length / size)), groups = Array.from({ length: count }, () => [] as string[]);
+  mixed.forEach((name, i) => groups[i % count].push(name));
+  return groups;
+}
+
+/** Timer, groups and a fair pick: nobody is asked twice until everyone has had a turn. */
 export default function RoomTools({ timer, students }: { timer: Timer; students: string[] }) {
-  const [size, setSize] = useState(40), [asked, setAsked] = useState<string[]>([]), [who, setWho] = useState("");
+  const [size, setSize] = useState(40), [asked, setAsked] = useState<string[]>([]), [who, setWho] = useState(""), [groups, setGroups] = useState<string[][]>([]);
   useEffect(() => { try { setSize(Number(localStorage.getItem("mindstage-class-size")) || 40); } catch { /* storage blocked */ } }, []);
   const byName = students.length > 0, all = useMemo(() => (byName ? [...new Set(students)] : Array.from({ length: size }, (_, i) => String(i + 1))), [students, byName, size]);
   const waiting = all.filter((s) => !asked.includes(s)), figure = useMemo(() => written(who), [who]);
@@ -83,6 +92,11 @@ export default function RoomTools({ timer, students }: { timer: Timer; students:
         )}
       </div>
       {who && <p className="mt-2 text-[15px] text-soft">{all.filter((s) => !asked.includes(s)).length} still to be asked</p>}
+      <h3 className="mt-7 border-t border-line pt-5 !text-[1.45rem]">Make groups</h3>
+      <div className="mt-3 flex flex-wrap items-center gap-2" role="group" aria-label="Students in a group">
+        {[2, 3, 4, 5, 6].map((n) => <button key={n} type="button" onClick={() => setGroups(inGroups(all, n))} className="chip">{n === 2 ? "Pairs" : `${n}s`}</button>)}
+      </div>
+      {groups.length > 0 && <ol className="mt-4 grid grid-cols-2 gap-x-6" aria-live="polite">{groups.map((g, i) => <li key={i} className="flex gap-3 border-t border-line py-2.5"><b className="text-soft tabular-nums">{i + 1}</b><span className="min-w-0 break-words font-semibold">{g.join(", ")}</span></li>)}</ol>}
       <h3 className="mt-7 border-t border-line pt-5 !text-[1.45rem]">Timer</h3>
       <div className="mt-3 flex flex-wrap gap-2">
         {[1, 2, 5, 10].map((m) => <button key={m} type="button" onClick={() => timer.start(m)} aria-pressed={timer.total === m * 60} className="chip">{m} min</button>)}

@@ -34,6 +34,13 @@ A word in the text has the colour of the part it names. Tap either one and that 
 | **Explains a mistake** | Why that exact wrong answer is wrong, with a new question on the same idea. |
 | **Speaks** | The board reads aloud, and any lesson can be replayed as a story in English or Hindi. |
 
+## Before and between classes
+
+- **Explore** `/explore` has 14 things from school in 3D: a heart, a cell, the solar system, DNA, the Earth, an atom and more. Turn them, open them, change one thing and see what follows, hear each part explained in English or Hindi, then find the parts from memory. They are built from code, so they also work without internet. [How it works](docs/MODELS.md).
+- **Plan a chapter** `/plan` splits a chapter into periods with steps, homework and dates. Any period can be taught another way, moved, ticked off, added to a calendar or opened as a lesson.
+- **I'm stuck** `/stuck` takes a typed, spoken or photographed question and gives one hint at a time, the answer only when asked for, and then a new question on the same idea.
+- **Search** (`/`) finds a model, one part of it, a page or a class.
+
 ## On the classroom board
 
 <p align="center"><img src="docs/assets/smartboard.jpg" alt="The board at 1920 by 1080: a labelled leaf drawn in grains on the left, the explanation in large type on the right with each part's name in its colour" width="900"></p>
@@ -53,7 +60,8 @@ A word in the text has the colour of the part it names. Tap either one and that 
 - Every student sees each mark appear on their own phone, on the same spot of the picture, and it stays with the lesson. If the connection drops, marks are kept and sent when it's back.
 - **Everyone draws** (**E**) gives the class one thing to draw. All the sheets fill in on one wall, and the teacher can put one up for everyone, without a name.
 - A student can **draw an idea from memory**, bring the real picture back under their ink, and ask Gemini what they got and what is missing.
-- **Can you name the parts?** turns the labels into question marks. **Class** has a timer and a fair random pick, by name or roll number.
+- **Can you name the parts?** turns the labels into question marks. **Class** has a timer, random groups and a fair random pick, by name or roll number.
+- **In 3D** (**3**) opens the model that belongs to the lesson, over the lesson.
 
 ## In a live class
 

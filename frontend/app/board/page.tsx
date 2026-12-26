@@ -2,12 +2,19 @@
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import GenerateProgress from "@/components/GenerateProgress";
+import FieldError from "@/components/FieldError";
+import LevelPicker from "@/components/LevelPicker";
+import MicButton from "@/components/MicButton";
 import NotesInput from "@/components/NotesInput";
+import SceneHead from "@/components/SceneHead";
 import TopicPicture from "@/components/TopicPicture";
 import { useMyClasses } from "@/lib/classes";
+import { asLevel, keptLevel, type Level } from "@/lib/levels";
+import { useListen } from "@/lib/listen";
+import { modelById, modelFor } from "@/lib/models";
 import { useMakeLesson } from "@/lib/useMakeLesson";
 
-const TOPICS = ["Photosynthesis", "Newton's laws of motion", "Database normalisation", "The French Revolution", "How a CPU executes an instruction", "Supply and demand"];
+const TOPICS = ["Photosynthesis", "How a volcano erupts", "Database normalisation", "The French Revolution"];
 
 /** Teaching on the classroom board, step one: name a topic or bring notes. No codes and no student phones needed. */
 export default function NewBoard() {
@@ -17,36 +24,42 @@ export default function NewBoard() {
   const [file, setFile] = useState<File | null>(null);
   const [more, setMore] = useState(false);
   const [website, setWebsite] = useState(""); // honeypot
+  const [level, setLevel] = useState<Level>(""), mic = useListen(setTopic), known = modelFor(topic), model = known ?? modelById("cell")!;
   const mine = useMyClasses().mine.slice(0, 6);
 
   useEffect(() => {
     const asked = new URLSearchParams(window.location.search);
     setTopic((asked.get("topic") ?? "").slice(0, 120)); // from the class report
     if (asked.has("notes")) setMore(true);
+    setLevel(asLevel(asked.get("level")) || keptLevel());
   }, []);
 
   if (making) return <GenerateProgress title={making} />;
   return (
-    <div className="mx-auto max-w-4xl py-8 sm:py-14">
-      <h1>What are you teaching today?</h1>
-      <p className="lead mt-4 max-w-2xl">You get a lesson for the classroom board in under a minute. Students only need to watch.</p>
-      <form onSubmit={(e) => { e.preventDefault(); void make({ topic, notes, file, website }); }} className="mt-8">
-        <div className="ask-row">
-          <input value={topic} onChange={(e) => setTopic(e.target.value)} maxLength={120} autoFocus={!more} placeholder="Type a topic" aria-label="Topic" />
-          <button className="btn">Make the lesson</button>
-        </div>
-        {error && <p className="mt-3 text-bad" role="alert">{error}</p>}
-        {more ? <div className="rise mt-5"><NotesInput notes={notes} onNotes={setNotes} file={file} onFile={setFile} /></div> : (
-          <div className="mt-3.5 flex flex-wrap gap-2">
-            {TOPICS.map((t) => <button type="button" key={t} onClick={() => setTopic(t)} aria-pressed={topic === t} className="chip">{t}</button>)}
+    <>
+      <SceneHead model={model} clarity={1} labels={!!known} teach>
+        <h1>What are you teaching today?</h1>
+        <p className="lead mt-4 max-w-xl">You get a lesson for the classroom board in under a minute. Students only need to watch.</p>
+        <form onSubmit={(e) => { e.preventDefault(); void make({ topic, notes, file, level, website }); }} className="mt-7">
+          <div className="ask-row on-night">
+            <span className="flex min-w-0 flex-1"><input value={topic} onChange={(e) => setTopic(e.target.value)} maxLength={120} placeholder="Type a topic" aria-label="Topic" aria-invalid={!!error} aria-describedby="topic-error" autoComplete="off" /><MicButton mic={mic} label="Say the topic" /></span>
+            <button className="btn">Make the lesson</button>
           </div>
-        )}
-        <button type="button" onClick={() => setMore(!more)} aria-expanded={more} className="link mt-3 min-h-11">{more ? "Just use a topic" : "Use my own notes"}</button>
-        <input type="text" name="website" value={website} onChange={(e) => setWebsite(e.target.value)} tabIndex={-1} autoComplete="off" aria-hidden className="absolute -left-[9999px] h-0 w-0 opacity-0" />
-      </form>
+          <FieldError id="topic-error">{error || mic.problem}</FieldError>
+          {more ? <div className="rise mt-5"><NotesInput notes={notes} onNotes={setNotes} file={file} onFile={setFile} /></div> : (
+            <div className="mt-3.5 flex flex-wrap gap-2">
+              {TOPICS.map((t) => <button type="button" key={t} onClick={() => setTopic(t)} aria-pressed={topic === t} className="chip">{t}</button>)}
+            </div>
+          )}
+          <p className="mb-2 mt-6 text-soft">Who is it for?</p>
+          <LevelPicker value={level} onChange={setLevel} />
+          <button type="button" onClick={() => setMore(!more)} aria-expanded={more} className="mt-3 min-h-11 text-soft underline underline-offset-4 hover:text-ink">{more ? "Just use a topic" : "Use my own notes"}</button>
+          <input type="text" name="website" value={website} onChange={(e) => setWebsite(e.target.value)} tabIndex={-1} autoComplete="off" aria-hidden className="absolute -left-[9999px] h-0 w-0 opacity-0" />
+        </form>
+      </SceneHead>
 
       {mine.length > 0 && (
-        <section className="mt-14">
+        <section className="mt-12">
           <h2>Teach one again</h2>
           <ul className="mt-5 grid grid-cols-2 gap-x-5 gap-y-7 sm:grid-cols-3">
             {mine.map((c) => (
@@ -62,6 +75,6 @@ export default function NewBoard() {
         </section>
       )}
       <p className="mt-14 border-t border-line pt-6 text-soft">Students on their own phones or laptops? <Link href="/teach" className="link">Start a live class</Link></p>
-    </div>
+    </>
   );
 }
