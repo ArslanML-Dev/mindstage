@@ -2,7 +2,10 @@ import type { Metadata, Viewport } from "next";
 import { Atkinson_Hyperlegible_Next } from "next/font/google";
 import Link from "next/link";
 import Mark from "@/components/Mark";
+import Offline from "@/components/Offline";
+import Search from "@/components/Search";
 import ServerStatus from "@/components/ServerStatus";
+import Toasts from "@/components/Toasts";
 import { BottomNav, ThemeButton, TopLinks } from "@/components/SiteNav";
 import "./globals.css";
 
@@ -31,6 +34,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
             <Link href="/" className="flex min-h-11 items-center gap-2.5 text-[1.3rem] font-bold tracking-tight" aria-label="MindStage home"><Mark />MindStage</Link>
             <div className="ml-auto flex items-center gap-1">
               <ServerStatus />
+              <Search />
               <TopLinks />
               <ThemeButton />
             </div>
@@ -45,6 +49,8 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
           </p>
         </footer>
         <BottomNav />
+        <Offline />
+        <Toasts />
       </body>
     </html>
   );

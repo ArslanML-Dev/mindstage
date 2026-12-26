@@ -3,6 +3,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import { Field, RecoveryCode, Submit } from "@/components/AccountFields";
+import Glide from "@/components/Glide";
 import { homeFor, resetPassword, safeNext, signIn, signUp, useAccount, type Account } from "@/lib/account";
 import { savedClasses } from "@/lib/classes";
 import { studentsHere } from "@/lib/student";
@@ -103,14 +104,14 @@ export default function SignInPage() {
 
       <form onSubmit={submit} className="space-y-5">
         {mode !== "reset" && (
-          <div role="group" aria-label="Sign in or create an account" className="grid grid-cols-2 border-b border-line">
+          <Glide role="group" aria-label="Sign in or create an account" className="grid grid-cols-2 rounded-[14px] bg-raise p-1">
             {(["in", "up"] as const).map((m) => (
               <button key={m} type="button" aria-pressed={mode === m} onClick={() => change(m)}
-                className={`-mb-px min-h-12 border-b-2 font-semibold transition-colors ${mode === m ? "border-main text-ink" : "border-transparent text-soft hover:text-ink"}`}>
+                className="min-h-11 rounded-xl font-semibold text-soft hover:text-ink">
                 {m === "in" ? "Sign in" : "Create account"}
               </button>
             ))}
-          </div>
+          </Glide>
         )}
         {mode === "up" && (
           <>

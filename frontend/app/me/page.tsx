@@ -3,11 +3,14 @@ import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
 import CopyButton from "@/components/CopyButton";
 import GainBar, { GainLegend } from "@/components/GainBar";
+import HoldButton from "@/components/HoldButton";
 import MistakeCoach from "@/components/MistakeCoach";
 import QuizCard from "@/components/QuizCard";
+import SceneHead from "@/components/SceneHead";
 import TopicPicture from "@/components/TopicPicture";
 import { useAccount } from "@/lib/account";
 import { api, sendReview, type PlanCard, type Progress } from "@/lib/api";
+import { modelById } from "@/lib/models";
 import { shuffledOrder } from "@/lib/revise";
 import { SAMPLE_PROGRESS } from "@/lib/sampleProgress";
 import { adoptKey, cleanCode, currentName, dropKey, existingKey, keepProgress, keptProgress, showCode } from "@/lib/student";
@@ -255,8 +258,8 @@ function Welcome({ onCode }: { onCode: (name: string, key: string) => void }) {
   }
 
   return (
-    <div className="grid gap-10 py-8 md:grid-cols-[1fr_minmax(0,420px)] md:gap-20">
-      <div>
+    <>
+      <SceneHead model={modelById("dna")!} clarity={0.55}>
         <h1>What you missed becomes what you know</h1>
         <p className="lead mt-5 max-w-[34em]">Join a class and answer its questions. The ones you miss come back here a few at a time, until they stick.</p>
         <div className="mt-8 flex flex-wrap gap-3">
@@ -264,9 +267,8 @@ function Welcome({ onCode }: { onCode: (name: string, key: string) => void }) {
           <Link href="/signin?next=/me" className="btn-2">Sign in</Link>
           <a href="/me?sample" className="btn-2">See a sample</a>
         </div>
-      </div>
-      <TopicPicture name="osmosis" clarity={0.5} count={4200} className="max-md:hidden" />
-      <form onSubmit={submit} className="max-w-xl border-t border-line pt-6">
+      </SceneHead>
+      <form onSubmit={submit} className="max-w-xl pt-12">
         <label htmlFor="progress-code" className="text-lg font-semibold">Have a progress code?</label>
         <p className="mt-1 text-soft">It&apos;s on the Progress page of your other device, if you use MindStage without an account.</p>
         <div className="mt-4 flex flex-col gap-2 sm:flex-row">
@@ -275,7 +277,7 @@ function Welcome({ onCode }: { onCode: (name: string, key: string) => void }) {
         </div>
         {error && <p className="mt-3 text-sm text-bad" role="alert">{error}</p>}
       </form>
-    </div>
+    </>
   );
 }
 
@@ -318,7 +320,7 @@ function YourData({ who, onForgotten }: { who: { name: string; key: string }; on
           <p className="text-ink">Delete your progress for good?</p>
           <p className="mt-1">Your revision history goes, and your name comes off your class answers. This can&apos;t be undone.</p>
           <div className="mt-3 flex flex-wrap gap-3">
-            <button onClick={forget} className="btn-2 btn-small !border-bad text-bad">Delete it</button>
+            <HoldButton onHeld={forget}>Hold to delete</HoldButton>
             <button onClick={() => setSure(false)} className="btn-2 btn-small text-ink">Keep it</button>
           </div>
           {error && <p className="mt-3 text-bad" role="alert">{error}</p>}

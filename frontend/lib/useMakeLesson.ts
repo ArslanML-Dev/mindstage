@@ -2,8 +2,9 @@ import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { api, type LessonOut } from "./api";
 import { rememberClass } from "./classes";
+import type { Level } from "./levels";
 
-export type LessonFrom = { topic: string; notes?: string; file?: File | null; website?: string };
+export type LessonFrom = { topic: string; notes?: string; file?: File | null; level?: Level; website?: string };
 
 /** Makes a class, has its lesson written from a topic or notes, then opens it on the board. */
 export function useMakeLesson() {
@@ -11,7 +12,7 @@ export function useMakeLesson() {
   const [making, setMaking] = useState(""); // the name of the lesson being made
   const [error, setError] = useState("");
 
-  async function make({ topic, notes = "", file = null, website = "" }: LessonFrom) {
+  async function make({ topic, notes = "", file = null, level = "", website = "" }: LessonFrom) {
     const name = topic.trim() || file?.name.replace(/\.[^.]+$/, "") || "Today's class";
     if (topic.trim().length < 3 && notes.trim().length < 40 && !file) {
       setError("Type a topic, or add your own notes.");
@@ -27,6 +28,7 @@ export function useMakeLesson() {
       const form = new FormData();
       form.append("topic", topic.trim().slice(0, 120));
       form.append("notes", notes);
+      if (level) form.append("level", level);
       if (file) form.append("file", file);
       await api<LessonOut>(`/api/classrooms/${room.code}/lesson`, {
         method: "POST", headers: { "x-teacher-token": room.teacher_token }, body: form, timeoutMs: 180_000,

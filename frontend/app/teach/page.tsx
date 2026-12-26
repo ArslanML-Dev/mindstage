@@ -2,10 +2,13 @@
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { useState } from "react";
-import TopicPicture from "@/components/TopicPicture";
+import HoldButton from "@/components/HoldButton";
+import SceneHead from "@/components/SceneHead";
 import { Spinner } from "@/components/GenerateProgress";
-import { api } from "@/lib/api";
-import { forgetClass, rememberClass, useMyClasses } from "@/lib/classes";
+import { api, tokenKey } from "@/lib/api";
+import { forgetClass, rememberClass, useMyClasses, type SavedClass } from "@/lib/classes";
+import { modelById } from "@/lib/models";
+import { toast } from "@/lib/toast";
 
 const IDEAS = ["Biology 9A", "Physics 11", "Computer Science 2nd year"];
 
@@ -21,8 +24,15 @@ export default function NewClass() {
   async function remove(code: string) {
     setDeleting("");
     setError("");
-    try { await api(`/api/account/classes/${code}/delete`, { method: "POST" }); } catch (e) { setError((e as Error).message); }
+    try { await api(`/api/account/classes/${code}/delete`, { method: "POST" }); toast("Class deleted"); } catch (e) { setError((e as Error).message); }
     void refresh();
+  }
+
+  function forget(c: SavedClass) {
+    const token = localStorage.getItem(tokenKey(c.code)) ?? "";
+    forgetClass(c.code);
+    void refresh();
+    toast(`${c.title} is off this device`, { undo: () => { rememberClass(c.code, c.title, token); void refresh(); } });
   }
 
   async function create(e: React.FormEvent) {
@@ -43,8 +53,8 @@ export default function NewClass() {
   }
 
   return (
-    <div className="grid gap-14 py-6 lg:grid-cols-2 lg:gap-24 sm:py-12">
-    <div>
+    <>
+    <SceneHead model={modelById("magnet")!} teach>
       <h1>Start a live class</h1>
       <p className="lead mt-4 max-w-[32em]">Students follow on their own phones or laptops. They answer, ask, and tell you when they&apos;re lost.</p>
       <form onSubmit={create} className="mt-8 max-w-xl">
@@ -56,10 +66,10 @@ export default function NewClass() {
       </form>
       <p className="mt-8 text-soft">Teaching from one screen? <Link href="/board" className="link">Use the classroom board</Link></p>
       {listError && <p className="mt-4 text-warn" role="alert">Your account&apos;s classes didn&apos;t load. {listError} <button type="button" onClick={refresh} className="underline underline-offset-4">Try again</button></p>}
-    </div>
+    </SceneHead>
 
-    {mine.length === 0 ? <TopicPicture name="magnet" clarity={1} count={4600} className="mx-auto max-w-[420px] max-lg:hidden" /> : (
-      <section>
+    {mine.length > 0 && (
+      <section className="mx-auto max-w-4xl pt-12">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <h2>My classes</h2>
           <Link href="/teach/overview" className="btn-2 btn-small">What to teach again</Link>
@@ -80,7 +90,7 @@ export default function NewClass() {
                 {c.owned ? (
                   <button type="button" onClick={() => setDeleting(c.code)} className="py-3 hover:text-bad" aria-label={`Delete ${c.title}`}>Delete</button>
                 ) : (
-                  <button type="button" onClick={() => { forgetClass(c.code); void refresh(); }}
+                  <button type="button" onClick={() => forget(c)}
                     className="py-3 hover:text-bad" aria-label={`Forget ${c.title}`}>Forget</button>
                 )}
               </div>
@@ -88,7 +98,7 @@ export default function NewClass() {
                 <div className="basis-full pt-2">
                   <p>Delete this class, its lessons and its students&apos; answers? This can&apos;t be undone.</p>
                   <div className="mt-2 flex gap-2">
-                    <button type="button" onClick={() => remove(c.code)} className="btn-2 btn-small !border-bad text-bad">Delete it</button>
+                    <HoldButton onHeld={() => remove(c.code)}>Hold to delete</HoldButton>
                     <button type="button" onClick={() => setDeleting("")} className="btn-2 btn-small">Keep it</button>
                   </div>
                 </div>
@@ -98,6 +108,6 @@ export default function NewClass() {
         </ul>
       </section>
     )}
-    </div>
+    </>
   );
 }

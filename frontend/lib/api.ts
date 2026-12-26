@@ -42,6 +42,13 @@ export class ApiError extends Error {
   constructor(message: string, readonly status: number) { super(message); }
 }
 
+/** The first thing a form got wrong, in words, from FastAPI's list of what it refused. */
+function invalid(detail: unknown): string | null {
+  const first = Array.isArray(detail) ? (detail[0] as { loc?: unknown[]; msg?: string }) : null;
+  if (!first?.msg) return null;
+  const field = String(first.loc?.at(-1) ?? "").replace(/_/g, " "), said = first.msg.replace(/^Value error, /, "");
+  return !field || field === "body" ? said : `${field[0].toUpperCase()}${field.slice(1)}: ${said[0].toLowerCase()}${said.slice(1)}.`;
+}
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
 /**
@@ -71,7 +78,7 @@ export async function api<T>(path: string, init?: RequestInit & { timeoutMs?: nu
     if ((res.status === 502 || res.status === 503) && attempt < retries) { await sleep(1500 * 2 ** attempt); continue; }
     if (res.status === 401 && token && !renewed) { renewed = true; dropAccess(); continue; }
     const body = await res.json().catch(() => ({}));
-    if (!res.ok) throw new ApiError(typeof body.detail === "string" ? body.detail : `Request failed (${res.status})`, res.status);
+    if (!res.ok) throw new ApiError(typeof body.detail === "string" ? body.detail : invalid(body.detail) ?? (res.status >= 500 ? "Something went wrong on the server. Try again in a moment." : `That didn't work (${res.status}). Try again.`), res.status);
     return body as T;
   }
 }

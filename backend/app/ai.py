@@ -202,7 +202,7 @@ def parse_lesson(raw_text: str, last_try: bool = False) -> Lesson:
     return Lesson.model_validate(data)
 
 
-def generate_lesson(notes: str, from_topic: bool = False) -> tuple[Lesson, str]:
+def generate_lesson(notes: str, from_topic: bool = False, audience: str = "") -> tuple[Lesson, str]:
     """Notes (or, with from_topic, just a topic name) -> validated Lesson and the engine that made it."""
     s = get_settings()
     if not s.ai_enabled:
@@ -211,6 +211,8 @@ def generate_lesson(notes: str, from_topic: bool = False) -> tuple[Lesson, str]:
 
     client, last_error = _client(LESSON_SECONDS), None
     source, rule = (TOPIC_SOURCE, TOPIC_RULE) if from_topic else (NOTES_SOURCE, NOTES_RULE)
+    if audience:
+        rule += f"\nThe class is {audience}: choose the words, the depth and the questions for them, not for a 15-year-old."
     prompt = LESSON_PROMPT.format(source=source.format(notes=notes[:15000]), rule=rule)
     models = LESSON_MODELS + [s.gemini_model]
     for attempt in range(1, MAX_TRIES + 1):
@@ -413,12 +415,12 @@ Return ONLY a JSON array: [{{"question": "max 150 chars", "options": ["4 options
 "answer_index": 0, "why": "one line, max 150 chars"}}]. Every fact must come from the notes."""
 
 
-def _json_call(prompt, temperature: float = 0.4, seconds: int = QUICK_SECONDS):
+def _json_call(prompt, temperature: float = 0.4, seconds: int = QUICK_SECONDS, models: list[str] | None = None):
     """One Gemini call that must return JSON. Returns (parsed, model)."""
     s = get_settings()
     from google.genai import types
     client = _client(seconds)
-    models = (QUICK_MODELS + [s.gemini_model] if seconds == QUICK_SECONDS
+    models = (models + [s.gemini_model] if models else QUICK_MODELS + [s.gemini_model] if seconds == QUICK_SECONDS
               else _candidates(s.gemini_model, TEXT_FALLBACKS))
     resp, model = _call(models, lambda m: client.models.generate_content(
         model=m, contents=prompt,

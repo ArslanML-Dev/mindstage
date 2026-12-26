@@ -7,12 +7,14 @@ import { Spinner } from "@/components/GenerateProgress";
 import GrainView from "@/components/GrainView";
 import { Options } from "@/components/QuizCard";
 import { DrawTaskCard } from "@/components/ClassDraws";
+import ModelWall from "@/components/ModelWall";
 import MemoryDraw from "@/components/MemoryDraw";
 import Sheet from "@/components/Sheet";
 import { Stage } from "@/components/Whiteboard";
 import { useAccount } from "@/lib/account";
 import { api, type AskOut, type LessonOut } from "@/lib/api";
 import { FIGURES } from "@/lib/figures";
+import { modelFor } from "@/lib/models";
 import { currentName, setCurrentName, studentKey } from "@/lib/student";
 import { useDrawTask } from "@/lib/useDrawTask";
 import { pageName, useInk } from "@/lib/useInk";
@@ -35,7 +37,7 @@ export default function StudentView({ params }: { params: Promise<{ code: string
   const [asked, setAsked] = useState<Asked[]>([]);
   const [asking, setAsking] = useState(false);
   const [error, setError] = useState("");
-  const [toast, setToast] = useState("");
+  const [toast, setToast] = useState(""), [solid, setSolid] = useState(false), closeSolid = useCallback(() => setSolid(false), []);
   const toastTimer = useRef<ReturnType<typeof setTimeout>>(undefined);
   const firstScene = useRef(true);
   const [opened, setOpened] = useState(""); // a saved whiteboard page the student is looking at
@@ -162,9 +164,11 @@ export default function StudentView({ params }: { params: Promise<{ code: string
         <p>{name}{results.length > 0 && <>, <b className="text-ink tabular-nums">{score} of {results.length}</b> right</>}</p>
       </div>
 
+      {solid && modelFor(current.title, lesson.topic) && <ModelWall model={modelFor(current.title, lesson.topic)!} onClose={closeSolid} />}
       <DrawTaskCard draws={draws} code={code} scene={draws.task ? lesson.scenes[draws.task.scene] : undefined} />
       <Stage lesson={lesson} scene={idx} board={board}>
         <div className="rise mt-6 flex flex-wrap gap-2.5" style={{ "--i": 5 } as React.CSSProperties}>
+          {modelFor(current.title, lesson.topic) && <button type="button" onClick={() => setSolid(true)} className="btn-2"><Icon name="cube" />Turn it in 3D</button>}
           <MemoryDraw code={code} index={idx} scene={current} />
           <button type="button" onClick={toggleLost} aria-pressed={!!lost[idx]} className="btn-2">{lost[idx] ? "Your teacher knows. Tap to undo" : "I'm lost here"}</button>
         </div>

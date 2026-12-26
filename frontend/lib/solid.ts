@@ -1,0 +1,231 @@
+/**
+ * Solid: the grains in three dimensions. A model is a set of parts made of lit grains that can be turned, opened and
+ * looked into. Everything that moves (turning, opening, a beating heart, an orbit) is worked out per part, so the
+ * grains themselves are uploaded once and phones stay smooth. Plain WebGL, no library.
+ */
+export type V3 = [number, number, number];
+export type Two = [en: string, hi: string];
+/** One grain from three evenly spread numbers: place, the way the surface faces, and how far along the part it sits. */
+export type Shape = (u: number, v: number, w: number, i: number) => number[] | null;
+export type Pose = { at?: V3; turn?: [axis: V3, angle: number]; size?: number };
+export type SolidPart = {
+  name: Two; fact: Two; colour: string; at: V3; shape: Shape; weight?: number;
+  out?: V3;                                       // where the part goes when the model is opened
+  cut?: boolean;                                  // sliced away when the model is opened
+  flow?: [speed: number, repeats: number];        // a pulse of light running along the part
+  wave?: 1 | 2;                                   // moves as a wave, up and down or side to side
+  pose?: (t: number, lab: number) => Pose;        // its own movement
+  tint?: (lab: number) => string;                 // a colour that depends on the slider
+};
+export type SolidModel = { id: string; parts: SolidPart[]; view?: [yaw: number, pitch: number]; size?: number; cutFrom?: V3;
+  still?: boolean; // has a front worth looking at, so it sways instead of turning right round
+};
+
+export const MOST_PARTS = 12;
+const VERT = `
+attribute vec3 p; attribute vec3 n; attribute vec4 q;
+uniform vec4 T[${MOST_PARTS}]; uniform vec4 R[${MOST_PARTS}]; uniform vec4 C[${MOST_PARTS}]; uniform vec4 F[${MOST_PARTS}];
+uniform mat3 V; uniform vec4 cut; uniform vec4 frame; uniform vec4 now; uniform vec3 waves;
+varying vec3 col;
+vec3 spin(vec4 r, vec3 a) { return a + 2.0 * cross(r.xyz, cross(r.xyz, a) + r.w * a); }
+void main() {
+  int i = int(q.x + 0.5);
+  vec4 f = F[i], c = C[i], pose = T[i];
+  float t = now.x, k = now.y, s = q.y;
+  vec3 a = p;
+  if (f.w > 0.5) { float lift = s * waves.z * sin(a.x * waves.x - t * waves.y); if (f.w > 1.5) a.z += lift; else a.y += lift; }
+  float gone = step(cut.w, dot(a, cut.xyz)) * f.x;
+  a = spin(R[i], a * pose.w) + pose.xyz;
+  // Scattered: a wide, slowly turning field with every colour mixed. Each grain sets off at its own moment.
+  float g = clamp(k * 1.9 - q.z * 0.9, 0.0, 1.0); g = g * g * (3.0 - 2.0 * g);
+  float an = q.w * 6.2832 + t * 0.03, rad = 0.7 + 2.6 * fract(q.z * 7.13 + q.w * 3.7);
+  vec3 far = vec3(cos(an) * rad, (fract(q.z * 13.7) - 0.5) * 2.6, sin(an) * rad * 0.8);
+  a = mix(far, a, g);
+  a.xz += sin(g * 3.1416) * 0.35 * vec2(cos(an + g * 2.0), sin(an + g * 2.0));
+  vec3 v = V * a, nv = V * spin(R[i], n);
+  float z = frame.w - v.z;
+  gl_Position = vec4(v.x * frame.x + now.z * z, v.y * frame.y + now.w * z, (z - frame.w + 4.0) / 8.0 * z * 2.0 - z, z);
+  if (gone > 0.5) gl_Position = vec4(2.0, 2.0, 2.0, 0.0);
+  float lit = 0.34 + 0.78 * max(dot(nv, normalize(vec3(-0.45, 0.7, 0.62))), 0.0) + 0.3 * pow(1.0 - abs(nv.z), 3.0);
+  lit *= nv.z < -0.05 ? 0.42 : 1.0;                     // the inside of a shell is in shade
+  lit = mix(0.75, lit, g) * mix(0.62, 1.12, clamp((v.z + 1.1) / 2.2, 0.0, 1.0));
+  float beat = f.y > 0.0 ? pow(0.5 + 0.5 * cos(6.2832 * (s * f.z - t * f.y)), 14.0) : 0.0;
+  col = c.rgb * lit + beat * (c.rgb * 0.7 + 0.3);
+  col = mix(vec3(dot(col, vec3(0.3, 0.5, 0.2))) * 0.3, col, c.a);
+  gl_PointSize = max(1.0, frame.z * (0.72 + 0.6 * q.w) * (1.0 + beat * 0.7) * mix(0.75, 1.0, c.a) / z);
+}`;
+const FRAG = `precision mediump float; varying vec3 col;
+void main() { vec2 d = gl_PointCoord - 0.5; if (dot(d, d) > 0.25) discard; gl_FragColor = vec4(col, 1.0); }`;
+
+const frac = (v: number) => v - Math.floor(v);
+const noise = (i: number) => frac(Math.sin(i * 127.1 + 311.7) * 43758.5453);
+const hex = (c: string): V3 => [1, 3, 5].map((i) => parseInt(c.slice(i, i + 2), 16) / 255) as V3;
+const norm = (v: number[]): V3 => { const l = Math.hypot(v[0], v[1], v[2]) || 1; return [v[0] / l, v[1] / l, v[2] / l]; };
+
+/** The i-th of a run of points spread evenly over a square (R2 sequence, nudged a little so no stripes show), and a third number. */
+export const even = (i: number): [number, number, number] => { const j = 0.35 / Math.sqrt(i + 1); return [frac(0.5 + i * 0.7548776662 + (noise(i) - 0.5) * j), frac(0.5 + i * 0.569840291 + (noise(i + 0.71) - 0.5) * j), noise(i + 0.23)]; };
+
+type Built = { data: Float32Array; n: number };
+const built = new Map<string, Built>();
+/** All grains of a model as one array: place, facing, and [part, how far along, two random numbers]. */
+function grainsOf(model: SolidModel, count: number): Built {
+  const key = `${model.id}/${count}`, had = built.get(key);
+  if (had) return had;
+  const total = model.parts.reduce((a, p) => a + (p.weight ?? 1), 0), data = new Float32Array(count * 10);
+  let n = 0;
+  model.parts.forEach((part, pi) => {
+    const want = Math.floor((count * (part.weight ?? 1)) / total);
+    for (let i = 0, got = 0; got < want && i < want * 6; i++) {
+      const g = part.shape(...even(i), i);
+      if (!g) continue;
+      data.set([g[0], g[1], g[2], g[3], g[4], g[5], pi, g[6] ?? 0, noise(n), noise(n + 0.37)], n * 10);
+      n++; got++;
+    }
+  });
+  const out = { data, n };
+  if (built.size > 6) built.delete(built.keys().next().value!);
+  built.set(key, out);
+  return out;
+}
+
+export type Labels = (spots: { x: number; y: number; front: boolean }[]) => void;
+type Options = { count: number; onLabels?: Labels; live?: boolean; shift?: V3 };
+
+export class Solid {
+  focus = -1; open = 0; lab = 0.5; clarity = 1; zoom = 1; spin = true; yaw = 0; pitch = 0; hidden = new Set<number>();
+  shift: V3; // [x, y] of the model's middle, from -1 to 1, and how much of the shorter side it fills
+  private gl: WebGLRenderingContext; private u: Record<string, WebGLUniformLocation | null> = {};
+  private model: SolidModel; private next: SolidModel | null = null; private n = 0;
+  private now = { open: 0, k: 0, yaw: 0, pitch: 0, zoom: 1, dim: new Float32Array(MOST_PARTS).fill(1), clock: 0 };
+  private raf = 0; private last = 0; private seen = true; private dead = false; private still: MediaQueryList;
+  private poses: { p: V3; r: [number, number, number, number]; s: number }[] = []; private V = new Float32Array(9); private f: number[] = [1, 1, 1, 5];
+  private stop: (() => void)[] = [];
+
+  /** Throws when the browser has no WebGL; the caller shows a picture instead. */
+  constructor(private canvas: HTMLCanvasElement, model: SolidModel, private o: Options) {
+    const gl = canvas.getContext("webgl", { alpha: true, antialias: false, powerPreference: "high-performance", preserveDrawingBuffer: true });
+    if (!gl) throw new Error("no WebGL");
+    this.gl = gl; this.model = model; this.shift = o.shift ?? [0, 0, 0.86];
+    this.still = matchMedia("(prefers-reduced-motion: reduce)");
+    if (this.still.matches) { this.spin = false; this.now.k = 1; }
+    this.setup();
+    this.load(model);
+    const size = new ResizeObserver(() => this.wake()); size.observe(canvas);
+    const view = new IntersectionObserver(([e]) => { this.seen = e.isIntersecting; if (this.seen) this.wake(); }); view.observe(canvas);
+    const lost = (e: Event) => { e.preventDefault(); cancelAnimationFrame(this.raf); this.raf = 0; };
+    const back = () => { this.setup(); this.load(this.model); this.wake(); };
+    canvas.addEventListener("webglcontextlost", lost); canvas.addEventListener("webglcontextrestored", back);
+    this.stop.push(() => size.disconnect(), () => view.disconnect(), () => canvas.removeEventListener("webglcontextlost", lost), () => canvas.removeEventListener("webglcontextrestored", back));
+    this.wake();
+  }
+
+  destroy() { this.dead = true; cancelAnimationFrame(this.raf); this.stop.forEach((f) => f());
+    // Browsers allow only a few WebGL canvases, so give this one back, unless React is only remounting it.
+    setTimeout(() => { if (!this.canvas.isConnected) this.gl.getExtension("WEBGL_lose_context")?.loseContext(); }, 500); }
+
+  private setup() {
+    const { gl } = this, prog = gl.createProgram()!;
+    for (const [kind, src] of [[gl.VERTEX_SHADER, VERT], [gl.FRAGMENT_SHADER, FRAG]] as const) {
+      const s = gl.createShader(kind)!; gl.shaderSource(s, src); gl.compileShader(s);
+      if (!gl.getShaderParameter(s, gl.COMPILE_STATUS) && !gl.isContextLost()) throw new Error(gl.getShaderInfoLog(s) ?? "shader");
+      gl.attachShader(prog, s);
+    }
+    gl.linkProgram(prog); gl.useProgram(prog); gl.enable(gl.DEPTH_TEST); gl.clearColor(0, 0, 0, 0);
+    for (const name of ["T", "R", "C", "F", "V", "cut", "frame", "now", "waves"]) this.u[name] = gl.getUniformLocation(prog, name);
+    gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer());
+    ([["p", 3, 0], ["n", 3, 12], ["q", 4, 24]] as const).forEach(([name, size, off]) => { const at = gl.getAttribLocation(prog, name); gl.enableVertexAttribArray(at); gl.vertexAttribPointer(at, size, gl.FLOAT, false, 40, off); });
+  }
+
+  private load(model: SolidModel) {
+    const { data, n } = grainsOf(model, this.o.count);
+    this.model = model; this.n = n;
+    this.gl.bufferData(this.gl.ARRAY_BUFFER, data, this.gl.STATIC_DRAW);
+    [this.yaw, this.pitch] = model.view ?? [0.4, 0.2]; this.now.yaw = this.yaw - (this.still.matches ? 0 : 0.9); this.now.pitch = this.pitch;
+  }
+
+  /** The old model scatters, and the new one settles out of the same grains. */
+  show(model: SolidModel) {
+    if (model.id === (this.next ?? this.model).id) return;
+    this.focus = -1; this.open = 0;
+    if (this.still.matches) this.load(model); else this.next = model;
+    this.wake();
+  }
+
+  turn(dx: number, dy: number) { this.yaw += dx; this.pitch = Math.max(-1.35, Math.min(1.35, this.pitch + dy)); this.wake(); }
+
+  /** Turn back to the side worth looking at, as when a model is cut open. */
+  face() { if (!this.model.view) return; const full = Math.PI * 2; this.yaw = this.model.view[0] + Math.round((this.yaw - this.model.view[0]) / full) * full; this.pitch = this.model.view[1]; this.wake(); }
+
+  wake() { if (!this.raf && this.seen && !this.dead) { this.last = 0; this.raf = requestAnimationFrame(this.tick); } }
+
+  private tick = (at: number) => {
+    this.raf = 0;
+    if (this.dead || !this.canvas.isConnected) return;
+    const dt = this.last ? Math.min(0.05, (at - this.last) / 1000) : 0.016, a = this.now, still = this.still.matches;
+    this.last = at;
+    const ease = (from: number, to: number, speed: number) => (still || Math.abs(to - from) < 0.0005 ? to : from + (to - from) * Math.min(1, dt * speed));
+    if (!still) a.clock += dt;
+    if (this.spin) this.yaw += dt * (this.model.still ? 0.13 * Math.cos(a.clock * 0.4) : 0.16);
+    a.yaw = ease(a.yaw, this.yaw, 7); a.pitch = ease(a.pitch, this.pitch, 7); a.zoom = ease(a.zoom, this.zoom, 6); a.open = ease(a.open, this.open, 6);
+    const goal = this.next ? 0.12 : this.clarity;
+    a.k += Math.max(-dt * 1.5, Math.min(dt * (this.clarity < 1 ? 0.5 : 0.62), goal - a.k));
+    if (this.next && a.k <= 0.13) { this.load(this.next); this.next = null; }
+    let busy = this.spin || !still || a.k !== goal || a.open !== this.open || a.yaw !== this.yaw || a.pitch !== this.pitch || a.zoom !== this.zoom;
+    this.model.parts.forEach((_, i) => { const to = this.focus < 0 || this.focus === i ? 1 : 0.16; a.dim[i] = ease(a.dim[i], to, 8); if (a.dim[i] !== to) busy = true; });
+    this.draw();
+    if (busy && this.seen) this.raf = requestAnimationFrame(this.tick);
+  };
+
+  private draw() {
+    const { gl, canvas, model, now, u } = this, w = canvas.clientWidth, h = canvas.clientHeight, d = Math.min(devicePixelRatio || 1, 2);
+    if (!w || !h || gl.isContextLost()) return;
+    if (canvas.width !== Math.round(w * d) || canvas.height !== Math.round(h * d)) { canvas.width = Math.round(w * d); canvas.height = Math.round(h * d); }
+    const [cy, sy, cp, sp] = [Math.cos(now.yaw), Math.sin(now.yaw), Math.cos(now.pitch), Math.sin(now.pitch)], V = this.V;
+    V.set([cy, sp * sy, -cp * sy, 0, cp, sp, sy, -sp * cy, cp * cy]); // columns: turn about the upright axis, then tip toward the viewer
+    const near = 5, side = Math.min(w, h * 1.05) * this.shift[2] * now.zoom * (model.size ?? 1), cx = this.shift[0], cyy = this.shift[1];
+    this.f = [(side / w) * near, (side / h) * near, 0, near];
+    const T: number[] = [], R: number[] = [], C: number[] = [], F: number[] = [], o = now.open * (2 - now.open);
+    this.poses = model.parts.map((part, i) => {
+      const pose = part.pose?.(now.clock, this.lab) ?? {}, at = pose.at ?? [0, 0, 0], out = part.out ?? [0, 0, 0], [ax, ang] = pose.turn ?? [[0, 1, 0] as V3, 0], s = Math.sin(ang / 2), e = norm(ax);
+      const out3 = { p: at.map((v, j) => v + out[j] * o) as V3, r: [e[0] * s, e[1] * s, e[2] * s, Math.cos(ang / 2)] as [number, number, number, number], s: this.hidden.has(i) ? 0 : pose.size ?? 1 };
+      T.push(...out3.p, out3.s); R.push(...out3.r); C.push(...hex(part.tint?.(this.lab) ?? part.colour), now.dim[i]);
+      F.push(part.cut ? 1 : 0, part.flow?.[0] ?? 0, part.flow?.[1] ?? 0, part.wave ?? 0);
+      return out3;
+    });
+    const face = norm(model.cutFrom ?? [0, 0, 1]);
+    gl.viewport(0, 0, canvas.width, canvas.height);
+    gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
+    gl.uniform4fv(u.T, T); gl.uniform4fv(u.R, R); gl.uniform4fv(u.C, C); gl.uniform4fv(u.F, F); gl.uniformMatrix3fv(u.V, false, V);
+    gl.uniform4f(u.cut, face[0], face[1], face[2], 1.35 - o * 1.35);
+    gl.uniform4f(u.frame, this.f[0], this.f[1], Math.sqrt((side * side * d * d) / this.n) * near * 1.5, near);
+    gl.uniform4f(u.now, now.clock, now.k, cx, cyy);
+    gl.uniform3f(u.waves, 4 + this.lab * 12, 2.4, 0.42);
+    gl.drawArrays(gl.POINTS, 0, this.n);
+    this.o.onLabels?.(model.parts.map((p, i) => this.project(p.at, i)));
+  }
+
+  /** Where a point of a part is on the canvas, in CSS pixels. */
+  private project(a: V3, i: number) {
+    const { p, r, s } = this.poses[i], V = this.V, w = this.canvas.clientWidth, h = this.canvas.clientHeight, [x, y, z] = a.map((v) => v * s);
+    const tx = 2 * (r[1] * z - r[2] * y), ty = 2 * (r[2] * x - r[0] * z), tz = 2 * (r[0] * y - r[1] * x);
+    const q = [x + r[3] * tx + r[1] * tz - r[2] * ty + p[0], y + r[3] * ty + r[2] * tx - r[0] * tz + p[1], z + r[3] * tz + r[0] * ty - r[1] * tx + p[2]];
+    const v = [0, 1, 2].map((j) => V[j] * q[0] + V[3 + j] * q[1] + V[6 + j] * q[2]), depth = this.f[3] - v[2];
+    return { x: ((v[0] * this.f[0]) / depth + 1 + this.shift[0]) * w / 2, y: (1 - (v[1] * this.f[1]) / depth - this.shift[1]) * h / 2, front: v[2] > -0.35, depth };
+  }
+
+  /** The part under a finger or the mouse, or -1. */
+  pick(x: number, y: number): number {
+    const { data, n } = grainsOf(this.model, this.o.count), step = Math.max(1, Math.floor(n / 9000)), face = norm(this.model.cutFrom ?? [0, 0, 1]), o = this.now.open * (2 - this.now.open);
+    let best = -1, near = Infinity;
+    for (let i = 0; i < n; i += step) {
+      const j = i * 10, part = data[j + 6], a: V3 = [data[j], data[j + 1], data[j + 2]];
+      if (this.model.parts[part].cut && a[0] * face[0] + a[1] * face[1] + a[2] * face[2] > 1.35 - o * 1.35) continue;
+      const s = this.project(a, part), far = Math.hypot(s.x - x, s.y - y);
+      if (far < 16 && s.depth + far * 0.012 < near) { near = s.depth + far * 0.012; best = part; }
+    }
+    return best;
+  }
+
+  /** The current picture, for a poster. Only the canvas; the caller draws the words. */
+  frame() { this.draw(); return this.canvas; }
+}
