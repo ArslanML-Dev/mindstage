@@ -1,6 +1,6 @@
 // Offline use: the 3D library is kept from the first visit, other pages once they have been opened.
 // Pages always come from the network when there is one, so a new release shows at once. Nothing from the API is kept here.
-const PAGES = "pages-1", FILES = "files-1", MOST_FILES = 260;
+const PAGES = "pages-2", FILES = "files-1", MOST_FILES = 260;
 const MODELS = ["heart", "cell", "solar", "dna", "earth", "neuron", "eye", "volcano", "atom", "light", "magnet", "salt", "water", "network"];
 const FIRST = ["/", "/explore", "/me", ...MODELS.map((id) => `/explore/${id}`)];
 

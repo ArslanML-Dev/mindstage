@@ -1,7 +1,8 @@
 import { useRouter } from "next/navigation";
 import { useState } from "react";
-import { api, type LessonOut } from "./api";
+import { api, once, type LessonOut } from "./api";
 import { rememberClass } from "./classes";
+import { dropDraft } from "./draft";
 import type { Level } from "./levels";
 
 export type LessonFrom = { topic: string; notes?: string; file?: File | null; level?: Level; website?: string };
@@ -22,7 +23,7 @@ export function useMakeLesson() {
     setError("");
     try {
       const room = await api<{ code: string; teacher_token: string }>("/api/classrooms", {
-        method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ title: name.slice(0, 120), website }), retries: 2,
+        method: "POST", headers: { "Content-Type": "application/json", ...once() }, body: JSON.stringify({ title: name.slice(0, 120), website }), retries: 2,
       });
       rememberClass(room.code, name, room.teacher_token);
       const form = new FormData();
@@ -34,6 +35,7 @@ export function useMakeLesson() {
       await api<LessonOut>(`/api/classrooms/${room.code}/lesson`, {
         method: "POST", headers: { "x-teacher-token": room.teacher_token }, body: form, timeoutMs: 180_000,
       });
+      dropDraft("board");
       router.push(`/board/${room.code}`);
     } catch (e) {
       setError((e as Error).message);

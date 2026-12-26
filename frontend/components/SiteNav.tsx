@@ -34,7 +34,7 @@ export function TopLinks() {
         { name: "Saved models", icon: "heart", href: "/explore?saved" }, { name: "Account", icon: "person", href: "/account" },
         { name: "Sign out", icon: "join", run: () => { signOut().then(() => toast("Signed out")).catch((e: Error) => toast(e.message, { bad: true })); } }]} />
       : <Link href="/signin" aria-current={accountOn(path) ? "page" : undefined}
-        className="press flex min-h-11 max-w-40 items-center rounded-xl border-[1.5px] border-line px-4 font-medium hover:border-ink max-sm:max-w-28 max-sm:px-3 lg:ml-2">
+        className="press flex min-h-11 max-w-40 items-center whitespace-nowrap rounded-xl border-[1.5px] border-line px-4 font-medium hover:border-ink max-sm:px-2.5 lg:ml-2">
         Sign in
       </Link>}
     </>

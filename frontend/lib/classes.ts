@@ -38,7 +38,16 @@ export function forgetClass(code: string) {
 export const classKey = (code: string): string | null => localStorage.getItem(tokenKey(code)) ?? (currentAccount() ? "" : null);
 
 type MyClass = { code: string; title: string; created_at: string; lessons: number };
-export const accountClasses = () => api<MyClass[]>("/api/account/classes");
+const PAGE = 100;
+/** Every class of the account, asked for a page at a time. */
+export async function accountClasses(): Promise<MyClass[]> {
+  const all: MyClass[] = [];
+  for (;;) {
+    const page = await api<MyClass[]>(`/api/account/classes?limit=${PAGE}${all.length ? `&before=${all[all.length - 1].code}` : ""}`);
+    all.push(...page);
+    if (page.length < PAGE) return all;
+  }
+}
 
 /** Classes from the account and from this browser, newest first. */
 export function useMyClasses() {

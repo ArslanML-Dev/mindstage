@@ -10,6 +10,7 @@ import FieldError from "./FieldError";
 import Glide from "./Glide";
 import MicButton from "./MicButton";
 import ModelCard from "./ModelCard";
+import { showTour } from "./Tour";
 import SolidView, { skyOf } from "./SolidView";
 import { FIGURES, type FigureName } from "@/lib/figures";
 import { useListen } from "@/lib/listen";
@@ -51,7 +52,7 @@ export function Hero() {
         <div className="mt-3.5 flex flex-wrap gap-2">
           {CHIPS.map((t) => <button key={t} type="button" className="chip" aria-pressed={topic === t} onClick={() => setTopic(topic === t ? "" : t)}>{t}</button>)}
         </div>
-        <p className="mt-4 text-[15px] text-soft">No account needed. <Link href="/board?notes" className="inline-block py-2.5 text-ink underline underline-offset-4">Use my own notes</Link></p>
+        <p className="mt-4 text-[15px] text-soft">No account needed. <Link href="/board?notes" className="inline-block py-2.5 text-ink underline underline-offset-4">Use my own notes</Link> or <button type="button" onClick={showTour} className="py-2.5 text-ink underline underline-offset-4">see how it works</button></p>
       </div>
       {!making && <Link href={`/explore/${model.id}`} className="hero-open btn-2 btn-small">Open the {model.name[0].toLowerCase().replace("dna", "DNA").replace("the ", "").replace("earth", "Earth")}<Icon name="fwd" /></Link>}
       {making && <div className="absolute inset-x-5 bottom-[max(9%,104px)]"><MakingText title={making} step={step} k={k} /></div>}

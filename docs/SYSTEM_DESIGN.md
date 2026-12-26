@@ -126,13 +126,14 @@ The main mode needs no student devices: `/board` creates a class and its lesson 
 | Cross-site calls and socket hijack | Only the origins in `ALLOWED_ORIGINS` may call the API or open a socket | `main.py`, `config.py` |
 | Huge or disguised uploads | 11 MB request cap, counted as it arrives when no length is given; files read up to 10 MB; the first bytes must fit the file name; a Word file may unpack to at most 60 MB | `security.py`, `notes.py` |
 | Script injection via names | Control characters and `< >` stripped, 40-character cap; React escapes output | `security.py` |
-| LLM output running in the browser | Lesson JSON validated by Pydantic; slider formulas whitelisted | `schemas.py` |
+| LLM output running in the browser | Lesson JSON validated by Pydantic; slider formulas whitelisted, then read by a small parser and never run as code | `schemas.py`, `lib/formula.ts` |
+| Scripts or data sent to other sites | Content-Security-Policy: only this site, the API and PostHog | `next.config.ts` |
 | Clickjacking, MIME sniffing | `X-Frame-Options: DENY`, `nosniff`, `Referrer-Policy`, `Permissions-Policy` on API and site; HSTS on the site | `security.py`, `next.config.ts` |
 | Secrets in the repo | Keys only in Render/Vercel env vars; `.env` blocked from git and from Claude reads | `.gitignore`, `.claude/settings.json` |
 
 **Client IP.** Behind Render's proxy the client IP is taken from `CF-Connecting-IP`, else the last `X-Forwarded-For` hop. Per-IP limits stay generous because a whole school can share one public IP; class actions are limited per class code instead.
 
-**Known limits.** Emails are not verified, because no email is sent. Sign-up says when an email already has an account. Rate limits are per instance and reset on restart, and anyone can use up an account's ten sign-in tries for 15 minutes. A guest student could still join under someone else's name; they would show up as a second student, not change the first one's record. There are no schools or shared classes yet: a class has one owner. There is no Content-Security-Policy yet.
+**Known limits.** Emails are not verified, because no email is sent. Sign-up says when an email already has an account. Rate limits are per instance and reset on restart, and anyone can use up an account's ten sign-in tries for 15 minutes. A guest student could still join under someone else's name; they would show up as a second student, not change the first one's record. There are no schools or shared classes yet: a class has one owner. The Content-Security-Policy still allows inline scripts, because the pages are built ahead of time and can't carry a fresh nonce.
 
 ## What is deliberately not here
 
