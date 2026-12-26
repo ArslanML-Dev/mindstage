@@ -1,14 +1,17 @@
 """MindStage API — FastAPI service for classrooms, AI lessons, RAG doubts and live sync."""
 import asyncio
+import contextlib
 import json
 import logging
 import re
 import secrets
 import string
+import time
 from concurrent.futures import ThreadPoolExecutor
 from datetime import timedelta
 from queue import Queue
 from threading import Thread
+from typing import Annotated
 
 from anyio import from_thread
 
@@ -18,12 +21,13 @@ from fastapi.concurrency import run_in_threadpool
 from fastapi.middleware.cors import CORSMiddleware
 from sqlalchemy import case, delete, func, select
 from sqlalchemy.dialects.postgresql import insert
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
-from . import accounts, ai, cache, progress, rag, ratelimit, study, whiteboard
+from . import accounts, ai, cache, housekeeping, observe, pools, progress, rag, ratelimit, study, whiteboard
 from .accounts import current_user, owns, student_identity, user_for_access
 from .config import get_settings
-from .db import Answer, Classroom, Doubt, Lesson, NoteChunk, Review, SessionLocal, User, get_db, now, release
+from .db import Answer, Classroom, Doubt, Lesson, NoteChunk, Review, SessionLocal, User, engine as database, get_db, now, release
 from .deps import get_classroom, require_teacher
 from .live import hub
 from .notes import MAX_BYTES, NotesError, extract_text
@@ -36,16 +40,38 @@ from .security import (HardeningMiddleware, clean_name, client_ip, hash_token, r
                        token_matches)
 
 redact_server_logs()
+observe.json_logs()
 log = logging.getLogger("uvicorn.error")
 
 MAX_WS_MESSAGE = 2048  # bytes; real live messages are under 100
 
-app = FastAPI(title="MindStage API", version="1.0.0",
+_writing: set[Thread] = set()  # lessons being written now
+LAST_LESSONS = 15  # seconds a stopping server gives them to finish; Render stops it for good after 30
+
+
+def finish_lessons() -> None:
+    until = time.monotonic() + LAST_LESSONS
+    for thread in list(_writing):
+        thread.join(max(0.0, until - time.monotonic()))
+
+
+@contextlib.asynccontextmanager
+async def lifespan(_: FastAPI):
+    tidying = asyncio.create_task(housekeeping.keep_tidy())
+    yield
+    tidying.cancel()
+    await run_in_threadpool(finish_lessons)
+
+
+app = FastAPI(title="MindStage API", version="1.0.0", lifespan=lifespan,
               description="AI classroom: notes → cinematic lessons, live sync, and RAG answers from the notes.")
 ORIGINS = [o.strip() for o in get_settings().allowed_origins.split(",") if o.strip()]
 app.add_middleware(CORSMiddleware, allow_origins=ORIGINS, allow_methods=["GET", "POST"],
-                   allow_headers=["Content-Type", "X-Teacher-Token", "X-Student-Key", "Authorization", "If-None-Match"], expose_headers=["ETag"])
+                   allow_headers=["Content-Type", "X-Teacher-Token", "X-Student-Key", "Authorization", "If-None-Match", "Idempotency-Key"],
+                   expose_headers=["ETag", "X-Request-ID", "Retry-After"], max_age=86_400)
 app.add_middleware(HardeningMiddleware)
+app.add_middleware(observe.Observe)
+observe.start_tracing(app, database)
 app.include_router(accounts.auth)
 app.include_router(accounts.account)
 app.include_router(whiteboard.router)
@@ -73,22 +99,44 @@ def health():
     return {"status": "ok", "ai": "gemini" if get_settings().ai_enabled else "demo"}
 
 
+RequestKey = Annotated[str | None, Header(min_length=16, max_length=80)]
+
+
+def request_hash(key: str | None, *whose) -> str | None:
+    """An Idempotency-Key as stored: hashed with who sent it, so nobody else can replay it."""
+    return cache.make_key("request", key, *whose) if key else None
+
+
+def _commit_once(db: Session) -> None:
+    """Save a row that carries a request key. The same request arriving twice at one moment is told to ask again."""
+    try:
+        db.commit()
+    except IntegrityError as e:
+        db.rollback()
+        raise HTTPException(503, "That is already being saved. Try again in a moment.", headers={"Retry-After": "1"}) from e
+
+
 @app.post("/api/classrooms", response_model=ClassroomCreated, status_code=201)
 def create_classroom(body: ClassroomCreate, request: Request, user: User | None = Depends(current_user),
-                     db: Session = Depends(get_db)):
+                     idempotency_key: RequestKey = None, db: Session = Depends(get_db)):
     if body.website:  # honeypot: the field is hidden from people, so only form-filling bots fill it
         raise HTTPException(400, "Could not create the class.")
     ratelimit.check("create_classroom_ip", request_ip(request))
     ratelimit.check("create_classroom")
+    token, once = secrets.token_urlsafe(32), request_hash(idempotency_key, user.id if user else 0)
+    if once and (room := db.scalar(select(Classroom).where(Classroom.request_id == once))):
+        # The browser asked again because the first answer got lost. Same class; the lost key is replaced.
+        room.teacher_token = hash_token(token)
+        db.commit()
+        return ClassroomCreated(code=room.code, title=room.title, teacher_token="" if user else token)
     while True:
         code = new_code()
         if not db.scalar(select(Classroom.id).where(Classroom.code == code)):
             break
-    token = secrets.token_urlsafe(32)
     room = Classroom(code=code, title=clean_name(body.title, "My class")[:120], teacher_token=hash_token(token),
-                     owner_id=user.id if user else None)
+                     owner_id=user.id if user else None, request_id=once)
     db.add(room)
-    db.commit()
+    _commit_once(db)
     return ClassroomCreated(code=room.code, title=room.title, teacher_token="" if user else token)  # shown once, stored hashed
 
 
@@ -97,6 +145,13 @@ def classroom_info(code: str, db: Session = Depends(get_db)):
     room = get_classroom(code, db)
     return ClassroomInfo(code=room.code, title=room.title, current_scene=room.current_scene,
                          has_lesson=room.lesson is not None)
+
+
+@app.get("/api/ready")
+def ready(db: Session = Depends(get_db)):
+    """Whether the database answers too. /api/health stays free of it, so keeping the server awake doesn't keep Neon awake."""
+    db.execute(select(1))
+    return {"status": "ready"}
 
 
 def lesson_text(lesson: LessonSchema) -> str:
@@ -187,8 +242,12 @@ def start_lesson(*job) -> LessonOut:
         except Exception as e:  # raised in the request if it is still waiting
             log.warning("lesson for %s ended early: %s", code, " ".join(str(e).split())[:200])
             ready.put(e)
+        finally:
+            _writing.discard(thread)
 
-    Thread(target=work, daemon=True).start()
+    thread = Thread(target=work, daemon=True)
+    _writing.add(thread)
+    thread.start()
     first = ready.get()
     if isinstance(first, Exception):
         raise first
@@ -196,6 +255,7 @@ def start_lesson(*job) -> LessonOut:
 
 
 @app.post("/api/classrooms/{code}/lesson", response_model=LessonOut)
+@pools.slow("lesson")
 def create_lesson(code: str, notes: str = Form(""), topic: str = Form("", max_length=120),
                   level: study.Level = Form(""), file: UploadFile | None = File(None), early: bool = Form(False),
                   x_teacher_token: str | None = Header(None), user: User | None = Depends(current_user),
@@ -249,14 +309,14 @@ async def ask(code: str, body: AskIn, x_student_key: str | None = Header(None),
         with SessionLocal() as db:
             room = get_classroom(code, db)
             key = cache.make_key("ask", room.id, room.lesson.id if room.lesson else 0, normalise(body.question))
-            out = cache.get(db, key)
-            if out is None:
-                hits = rag.search(db, room.id, body.question)
-                text = ai.answer(body.question, [c.text for c, _ in hits])
-                sources = [Source(position=c.position, text=c.text[:300], score=s) for c, s in hits]
-                out = AskOut(answer=text, sources=sources).model_dump()
-                if hits:
-                    cache.put(db, key, out)
+            with cache.turn(db, key) as out:
+                if out is None:
+                    hits = rag.search(db, room.id, body.question)
+                    text = ai.answer(body.question, [c.text for c, _ in hits])
+                    sources = [Source(position=c.position, text=c.text[:300], score=s) for c, s in hits]
+                    out = AskOut(answer=text, sources=sources).model_dump()
+                    if hits:
+                        cache.put(db, key, out)
             db.add(Doubt(classroom_id=room.id, lesson_id=room.lesson.id if room.lesson else None,
                          student_id=student_identity(user, x_student_key, room.id, student), student=student,
                          question=body.question, answer=out["answer"],
@@ -265,7 +325,7 @@ async def ask(code: str, body: AskIn, x_student_key: str | None = Header(None),
             return room.code, AskOut.model_validate(out)
 
     try:
-        room_code, out = await run_in_threadpool(work)
+        room_code, out = await pools.run("answer", work)
     except ai.AIError as e:
         raise HTTPException(502, str(e)) from e
     await hub.to_teachers(room_code, {"type": "doubt", "student": student, "question": body.question,
@@ -288,16 +348,17 @@ async def explain(code: str, body: ExplainIn):
             if body.scene >= len(lesson.scenes):
                 raise HTTPException(422, "That scene doesn't exist.")
             key = cache.make_key("explain", room.lesson.id, body.scene, body.style)
-            if hit := cache.get(db, key):
-                return hit["text"], hit["engine"]
-            sc = lesson.scenes[body.scene]
-            hits = rag.search(db, room.id, f"{sc.title}. {sc.story}", k=3)
-            text, engine = ai.explain(body.style, sc.title, sc.story, sc.analogy, [c.text for c, _ in hits])
-            cache.put(db, key, {"text": text, "engine": engine})
-            return text, engine
+            with cache.turn(db, key) as hit:
+                if hit:
+                    return hit["text"], hit["engine"]
+                sc = lesson.scenes[body.scene]
+                hits = rag.search(db, room.id, f"{sc.title}. {sc.story}", k=3)
+                text, engine = ai.explain(body.style, sc.title, sc.story, sc.analogy, [c.text for c, _ in hits])
+                cache.put(db, key, {"text": text, "engine": engine})
+                return text, engine
 
     try:
-        text, engine = await run_in_threadpool(work)
+        text, engine = await pools.run("answer", work)
     except ai.AIError as e:
         raise HTTPException(502, str(e)) from e
     return ExplainOut(style=body.style, text=text, engine=engine)
@@ -332,7 +393,7 @@ def report(code: str, x_teacher_token: str | None = Header(None), user: User | N
     lesson_id = room.lesson.id if room.lesson else None
     rows = db.execute(select(func.max(Answer.student), func.count(), func.sum(case((Answer.correct, 1), else_=0)))
                       .where(Answer.lesson_id == lesson_id).group_by(Answer.student_id)).all()
-    doubts = db.scalars(select(Doubt).where(Doubt.classroom_id == room.id, Doubt.lesson_id == lesson_id).order_by(Doubt.created_at)).all()
+    doubts = db.scalars(select(Doubt).where(Doubt.classroom_id == room.id, Doubt.lesson_id == lesson_id).order_by(Doubt.id.desc()).limit(500)).all()[::-1]
     questions = _question_stats(db, room) if room.lesson else []
     return {"students": [{"name": n, "answered": a, "correct": int(c or 0)} for n, a, c in rows],
             "doubts": [{"student": d.student, "question": d.question, "answer": d.answer} for d in doubts],
@@ -355,7 +416,7 @@ async def insights(code: str, x_teacher_token: str | None = Header(None),
                 raise HTTPException(404, "Generate a lesson first.")
             questions = _question_stats(db, room)
             doubts = db.scalars(select(Doubt.question).where(Doubt.lesson_id == room.lesson.id)
-                                .order_by(Doubt.created_at)).all()
+                                .order_by(Doubt.created_at).limit(500)).all()
             students = db.scalar(select(func.count(func.distinct(Answer.student_id)))
                                  .where(Answer.lesson_id == room.lesson.id)) or 0
             lost = hub.lost_counts(db, room.lesson.id)
@@ -367,7 +428,7 @@ async def insights(code: str, x_teacher_token: str | None = Header(None),
                                students=students, insights=result)
 
     try:
-        return await run_in_threadpool(work)
+        return await pools.run("answer", work)
     except ai.AIError as e:
         raise HTTPException(502, str(e)) from e
 
@@ -387,16 +448,17 @@ async def narration(code: str, body: NarrationIn):
             if body.lang == "en":
                 return NarrationOut(lang="en", engine="lesson", scenes=english)
             key = cache.make_key("narration", room.lesson.id, body.lang)
-            if hit := cache.get(db, key):
-                return NarrationOut.model_validate(hit)
-            ratelimit.check("narration", room.code)
-            scenes, engine = ai.translate(english, body.lang)
-            out = NarrationOut(lang=body.lang, engine=engine, scenes=scenes)
-            cache.put(db, key, out.model_dump())
-            return out
+            with cache.turn(db, key) as hit:
+                if hit:
+                    return NarrationOut.model_validate(hit)
+                ratelimit.check("narration", room.code)
+                scenes, engine = ai.translate(english, body.lang)
+                out = NarrationOut(lang=body.lang, engine=engine, scenes=scenes)
+                cache.put(db, key, out.model_dump())
+                return out
 
     try:
-        return await run_in_threadpool(work)
+        return await pools.run("answer", work)
     except ai.AIError as e:
         raise HTTPException(422, str(e)) from e
 
@@ -417,19 +479,20 @@ async def cue(code: str, body: CueIn, x_teacher_token: str | None = Header(None)
             if body.scene >= len(lesson.scenes):
                 raise HTTPException(422, "That scene doesn't exist.")
             key = cache.make_key("cue", room.lesson.id, body.scene)
-            if hit := cache.get(db, key):
-                return CueOut.model_validate(hit)
-            ratelimit.check("cue", room.code)
-            sc = lesson.scenes[body.scene]
-            hits = rag.search(db, room.id, f"{sc.title}. {sc.story}", k=3)
-            card, engine = ai.cue_card(sc.title, sc.story, sc.analogy, sc.mcqs[0].question, sc.mcqs[0].why,
-                                       [c.text for c, _ in hits])
-            out = CueOut(scene=body.scene, engine=engine, cue=card)
-            cache.put(db, key, out.model_dump())
-            return out
+            with cache.turn(db, key) as hit:
+                if hit:
+                    return CueOut.model_validate(hit)
+                ratelimit.check("cue", room.code)
+                sc = lesson.scenes[body.scene]
+                hits = rag.search(db, room.id, f"{sc.title}. {sc.story}", k=3)
+                card, engine = ai.cue_card(sc.title, sc.story, sc.analogy, sc.mcqs[0].question, sc.mcqs[0].why,
+                                           [c.text for c, _ in hits])
+                out = CueOut(scene=body.scene, engine=engine, cue=card)
+                cache.put(db, key, out.model_dump())
+                return out
 
     try:
-        return await run_in_threadpool(work)
+        return await pools.run("answer", work)
     except ai.AIError as e:
         raise HTTPException(502, str(e)) from e
 
@@ -444,18 +507,19 @@ async def challenge(code: str):
             if not room.lesson:
                 raise HTTPException(404, "The teacher hasn't started a lesson yet.")
             key = cache.make_key("challenge", room.lesson.id)
-            if hit := cache.get(db, key):
-                return ChallengeOut.model_validate(hit)
-            ratelimit.check("challenge", room.code)
-            lesson = LessonSchema.model_validate(room.lesson.content)
-            hits = rag.search(db, room.id, lesson.topic, k=4)
-            questions, engine = ai.challenge(lesson, [c.text for c, _ in hits])
-            out = ChallengeOut(engine=engine, questions=questions)
-            cache.put(db, key, out.model_dump())
-            return out
+            with cache.turn(db, key) as hit:
+                if hit:
+                    return ChallengeOut.model_validate(hit)
+                ratelimit.check("challenge", room.code)
+                lesson = LessonSchema.model_validate(room.lesson.content)
+                hits = rag.search(db, room.id, lesson.topic, k=4)
+                questions, engine = ai.challenge(lesson, [c.text for c, _ in hits])
+                out = ChallengeOut(engine=engine, questions=questions)
+                cache.put(db, key, out.model_dump())
+                return out
 
     try:
-        return await run_in_threadpool(work)
+        return await pools.run("answer", work)
     except ai.AIError as e:
         raise HTTPException(422, str(e)) from e
 
@@ -501,17 +565,20 @@ def forget_me(x_student_key: str | None = Header(None), user: User | None = Depe
 
 
 @app.post("/api/classrooms/{code}/review", response_model=ReviewOut)
-def review(code: str, body: ReviewIn, x_student_key: str | None = Header(None),
+def review(code: str, body: ReviewIn, x_student_key: str | None = Header(None), idempotency_key: RequestKey = None,
            user: User | None = Depends(current_user), db: Session = Depends(get_db)):
     """Log one revision answer. The server marks it, so progress can't be claimed, only earned."""
     student_id = require_student(user, x_student_key)
     ratelimit.check("review", student_id)
     ratelimit.check("review_class", code.upper())
     _, mcq = find_question(db, code, body.lesson_id, body.scene, body.question)
-    correct = mcq.answer_index == body.choice
+    correct, once = mcq.answer_index == body.choice, request_hash(idempotency_key, student_id)
+    if once and (sent := db.scalar(select(Review).where(Review.request_id == once))):  # a retry: already counted
+        return ReviewOut(correct=sent.correct,
+                         back_in_days=progress.days_until_back(db, student_id, sent.lesson_id, sent.scene, sent.question))
     db.add(Review(lesson_id=body.lesson_id, student_id=student_id, student=user.name if user else clean_name(body.student),
-                  scene=body.scene, question=body.question, correct=correct))
-    db.commit()
+                  scene=body.scene, question=body.question, correct=correct, request_id=once))
+    _commit_once(db)
     days = progress.days_until_back(db, student_id, body.lesson_id, body.scene, body.question)
     return ReviewOut(correct=correct, back_in_days=days)
 
@@ -527,16 +594,17 @@ async def coach(code: str, body: CoachIn):
             if body.choice == mcq.answer_index:
                 raise HTTPException(422, "That answer was right.")
             key = cache.make_key("coach", body.lesson_id, body.scene, body.question, body.choice)
-            if hit := cache.get(db, key):
-                return CoachOut.model_validate(hit)
-            ratelimit.check("coach", code.upper())
-            result, engine = ai.coach(scene.title, scene.story, scene.analogy, mcq, body.choice)
-            out = CoachOut(engine=engine, **result.model_dump())
-            cache.put(db, key, out.model_dump())
-            return out
+            with cache.turn(db, key) as hit:
+                if hit:
+                    return CoachOut.model_validate(hit)
+                ratelimit.check("coach", code.upper())
+                result, engine = ai.coach(scene.title, scene.story, scene.analogy, mcq, body.choice)
+                out = CoachOut(engine=engine, **result.model_dump())
+                cache.put(db, key, out.model_dump())
+                return out
 
     try:
-        return await run_in_threadpool(work)
+        return await pools.run("answer", work)
     except ai.AIError as e:
         raise HTTPException(502, str(e)) from e
 

@@ -3,7 +3,9 @@
 Forty students tapping "explain simpler" on one scene costs one Gemini call, not forty.
 """
 import hashlib
+from contextlib import contextmanager
 from datetime import timedelta
+from threading import Lock
 
 from sqlalchemy import delete, select
 from sqlalchemy.dialects.postgresql import insert
@@ -25,6 +27,32 @@ def get(db: Session, key: str) -> dict | None:
     if not row:
         release(db)
     return row.value if row else None
+
+
+_turns: dict[str, list] = {}  # key -> [lock, how many are using it]
+_guard = Lock()
+
+
+@contextmanager
+def turn(db: Session, key: str):
+    """The cached value, or None for exactly one caller at a time, who should then make it and `put` it. When a class
+    taps the same button together, the first request asks the AI and the others wait for its answer. If the first one
+    fails, the next in line tries. Per server: a second server would ask once more, which is fine."""
+    hit = get(db, key)
+    if hit is not None:
+        yield hit
+        return
+    with _guard:
+        mine = _turns.setdefault(key, [Lock(), 0])
+        mine[1] += 1
+    try:
+        with mine[0]:
+            yield get(db, key)
+    finally:
+        with _guard:
+            mine[1] -= 1
+            if not mine[1]:
+                _turns.pop(key, None)
 
 
 def put(db: Session, key: str, value: dict) -> None:

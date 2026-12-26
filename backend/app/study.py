@@ -11,7 +11,7 @@ from fastapi import APIRouter, Depends, HTTPException, Request
 from pydantic import BaseModel, Field, ValidationError, model_validator
 from sqlalchemy.orm import Session
 
-from . import ai, cache, ratelimit
+from . import ai, cache, pools, ratelimit
 from .config import get_settings
 from .db import get_db
 from .schemas import MCQ
@@ -85,6 +85,7 @@ def _demo_stuck(question: str) -> Stuck:
 
 
 @router.post("/stuck", response_model=StuckOut)
+@pools.slow("answer")
 def stuck(body: StuckIn, request: Request, db: Session = Depends(get_db)):
     """One call returns every step; the page opens them one at a time, so a slow connection waits only once."""
     ratelimit.check("study")
@@ -183,6 +184,7 @@ def _demo_plan(body: PlanIn) -> Plan:
 
 
 @router.post("/plan", response_model=PlanOut)
+@pools.slow("answer")
 def plan(body: PlanIn, request: Request, db: Session = Depends(get_db)):
     """A chapter split into periods, or one period done another way."""
     ratelimit.check("study")

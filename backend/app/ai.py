@@ -15,6 +15,7 @@ from threading import Event, Thread
 
 from pydantic import TypeAdapter, ValidationError
 
+from . import observe
 from .config import EMBED_DIM, get_settings
 from .schemas import Coach, Cue, DrawingPart, Fact, Insights, Lesson, MCQ, Scene, Shape, SketchCheck, Visual
 
@@ -137,7 +138,26 @@ def _is_timeout(e: Exception) -> bool:
     return any(c.__name__ == "TimeoutException" and c.__module__.split(".")[0] in ("httpx", "httpx2") for c in type(e).__mro__)
 
 
+TRIPS, OPEN_SECONDS = 3, 20
+_failed: dict[str, tuple[int, float]] = {}  # first model asked for -> (failures in a row, when the last one was)
+
+
 def _call(models: list[str], fn):
+    """`_try_models` behind a circuit breaker: after three failures in a row, callers hear at once that the AI is
+    down for 20 seconds, instead of each waiting out the full time limit and keeping a thread busy."""
+    count, last = _failed.get(models[0], (0, 0.0))
+    if count >= TRIPS and time.monotonic() - last < OPEN_SECONDS:
+        raise AIError("The AI isn't answering right now. Try again in half a minute.")
+    try:
+        out = _try_models(models, fn)
+    except AIError:
+        _failed[models[0]] = (count + 1, time.monotonic())
+        raise
+    _failed.pop(models[0], None)
+    return out
+
+
+def _try_models(models: list[str], fn):
     """Run fn(model) on the first model that exists and isn't overloaded. Any Gemini API failure becomes a readable AIError.
     A model that runs out of time gets one replacement, so the wait is at most two time limits."""
     from google.genai import errors
@@ -145,7 +165,8 @@ def _call(models: list[str], fn):
     for model in models:
         start = time.monotonic()
         try:
-            out = fn(model)
+            with observe.span("gemini", model=model):
+                out = fn(model)
             log.info("ai: %s answered in %.1fs", model, time.monotonic() - start)
             return out, model
         except errors.APIError as e:

@@ -84,6 +84,22 @@ One free Render instance holds a few hundred sockets comfortably; each class is 
    - No database connection is held while waiting on the AI (`release` in `db.py`): the pool is 15 for the whole server.
    - Lesson generation, the one slow call, embeds the notes in parallel with writing the lesson, and reuses a cached lesson for identical notes or topics (`build_lesson` in `main.py`, keyed by `ai.ENGINE_VERSION` so a prompt change invalidates it).
 
+## When things go wrong
+
+| Problem | What happens | Where |
+|---|---|---|
+| A whole class asks the AI at once | AI work has its own threads (8 for lessons, 24 for answers), so quiz answers and scene changes never wait behind it. Past 120 waiting, new ones get a 503 with `Retry-After` | `pools.py` |
+| Forty students tap the same button | One of them asks the AI, the rest wait for that answer | `cache.turn` |
+| Gemini is down | The next model is tried; after three failures in a row, callers hear so at once for 20 seconds | `ai._call` |
+| An answer is lost on the way back | The browser retries with the same `Idempotency-Key`: no second class, no double-counted revision | `main.py`, migration `0008` |
+| A query runs away | Postgres stops it after 30 seconds | migration `0008` |
+| A new version is deployed | Open lessons get up to 15 seconds to finish, sockets are closed and reconnect by themselves | `main.lifespan`, `Dockerfile` |
+| Something is slow or broken | JSON log per request with an id that is also in `X-Request-ID`; p50 and p95 per route every 5 minutes; `uptime.yml` checks site, API and database and GitHub emails a failure | `observe.py` |
+
+Set `OTEL_EXPORTER_OTLP_ENDPOINT` (and `OTEL_EXPORTER_OTLP_HEADERS`) to send traces of requests, SQL and Gemini calls to any OpenTelemetry service.
+
+**Load test, 26 Dec 2026** (`backend/scripts/loadtest.py`, 4 cores, demo mode, tracing on): 60 students in one class, all answering while the lesson was loaded 180 times and "explain simpler" tapped 40 times in the same second. No errors; answers p95 448 ms, joining p95 160 ms, loading the lesson p95 1.5 s.
+
 ## Smartboard mode and joining
 
 The main mode needs no student devices: `/board` creates a class and its lesson in one step (from a topic, notes or a file) and `/board/[code]` presents it. When the lesson came from a bare topic, its own summary and stories are indexed as the class notes, so "ask the board" still answers from something the class has seen. The presenter connects as the teacher, so any students who joined online follow the same scene. Joining online is a scan: the QR code encodes `/class/CODE`, drawn by a small dependency-free encoder in `frontend/lib/qr.ts` whose output was checked by decoding it with OpenCV for versions 1, 4, 7 and 10.
@@ -121,5 +137,8 @@ The main mode needs no student devices: `/board` creates a class and its lesson 
 ## What is deliberately not here
 
 - **Row level security.** Browsers never reach the database; only the API does, and every route checks the class or student it is asked about (`deps.py`, `accounts.py`). Policies would apply to one trusted login.
+- **Redis.** There is one server, and answers worth keeping are already shared in Postgres. It becomes useful with a second server, for shared limits and live messages.
+- **A job queue, workers and a dead-letter queue.** The only long job is a lesson, and its teacher is watching it. It runs on its own thread, streams, and is retried by the person who asked.
+- **Read replicas, partitions, materialized views, many regions, mTLS, service discovery, event streaming.** One server and one small database. The slowest report reads at most 60 lessons.
 - **Webhook signature checks.** Nothing sends webhooks to MindStage.
 - **A second CDN.** Vercel already serves pages and scripts from its edge, and scripts are cached for a year under names that change with every release.

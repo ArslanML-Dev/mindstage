@@ -12,11 +12,12 @@ import re
 import secrets
 from datetime import timedelta
 from threading import Semaphore
+from typing import Annotated
 
-from fastapi import APIRouter, Cookie, Depends, Header, HTTPException, Request, Response
+from fastapi import APIRouter, Cookie, Depends, Header, HTTPException, Query, Request, Response
 from cryptography.exceptions import InvalidKey
 from cryptography.hazmat.primitives.kdf.argon2 import Argon2id
-from sqlalchemy import String, and_, cast, delete, func, literal, or_, select, update
+from sqlalchemy import String, and_, cast, delete, func, literal, or_, select, true, update
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session, aliased
 
@@ -441,10 +442,14 @@ def rename(body: NameIn, user: User = Depends(require_user), db: Session = Depen
 
 
 @account.get("/classes", response_model=list[MyClass])
-def my_classes(user: User = Depends(require_user), db: Session = Depends(get_db)):
+def my_classes(before: Annotated[str, Query(max_length=8)] = "", limit: Annotated[int, Query(ge=1, le=200)] = 200,
+               user: User = Depends(require_user), db: Session = Depends(get_db)):
+    """Newest first, a page at a time: `before` is the code of the last class on the page before."""
+    last = select(Classroom.id).where(Classroom.code == before.upper(), Classroom.owner_id == user.id).scalar_subquery()
     lessons = select(Lesson.classroom_id, func.count().label("n")).group_by(Lesson.classroom_id).subquery()
     rows = db.execute(select(Classroom, lessons.c.n).outerjoin(lessons, lessons.c.classroom_id == Classroom.id)
-                      .where(Classroom.owner_id == user.id).order_by(Classroom.id.desc()).limit(200)).all()
+                      .where(Classroom.owner_id == user.id, Classroom.id < last if before else true())
+                      .order_by(Classroom.id.desc()).limit(limit)).all()
     return [MyClass(code=r.code, title=r.title, created_at=r.created_at, lessons=n or 0) for r, n in rows]
 
 
