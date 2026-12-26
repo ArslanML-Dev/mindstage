@@ -80,6 +80,8 @@ One free Render instance holds a few hundred sockets comfortably; each class is 
 4. **Cold starts.** The free Render service sleeps after 15 idle minutes and takes 30-60 s to wake; on 16 Dec 2026 the logs showed exactly that before a class was created. Three fixes:
    - `.github/workflows/keep-warm.yml` pings `/api/health` every 10 minutes from 07:30 to 22:30 IST. That is about 465 instance-hours a month, leaving room for the workspace's other free service inside Render's 750.
    - Every page pings the API as it opens (`ServerStatus`), retries GETs with backoff and says honestly when the server is still waking.
+   - A lesson is streamed. The board opens once two scenes are valid (`early` on `POST /lesson`), and the rest is added to the same lesson row, so answers already given still count. `lessons.writing_until` marks it as unfinished and expires by itself. If the first model says nothing for 8 seconds the next is asked too, and a model that stalled goes last for 10 minutes (`generate_lesson` in `ai.py`).
+   - No database connection is held while waiting on the AI (`release` in `db.py`): the pool is 15 for the whole server.
    - Lesson generation, the one slow call, embeds the notes in parallel with writing the lesson, and reuses a cached lesson for identical notes or topics (`build_lesson` in `main.py`, keyed by `ai.ENGINE_VERSION` so a prompt change invalidates it).
 
 ## Smartboard mode and joining
@@ -111,3 +113,9 @@ The main mode needs no student devices: `/board` creates a class and its lesson 
 **Client IP.** Behind Render's proxy the client IP is taken from `CF-Connecting-IP`, else the last `X-Forwarded-For` hop. Per-IP limits stay generous because a whole school can share one public IP; class actions are limited per class code instead.
 
 **Known limits.** Emails are not verified, because no email is sent. Sign-up says when an email already has an account. Rate limits are per instance and reset on restart, and anyone can use up an account's ten sign-in tries for 15 minutes. A guest student could still join under someone else's name; they would show up as a second student, not change the first one's record. There are no schools or shared classes yet: a class has one owner. There is no Content-Security-Policy yet.
+
+## What is deliberately not here
+
+- **Row level security.** Browsers never reach the database; only the API does, and every route checks the class or student it is asked about (`deps.py`, `accounts.py`). Policies would apply to one trusted login.
+- **Webhook signature checks.** Nothing sends webhooks to MindStage.
+- **A second CDN.** Vercel already serves pages and scripts from its edge, and scripts are cached for a year under names that change with every release.

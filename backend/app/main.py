@@ -1,9 +1,14 @@
 """MindStage API — FastAPI service for classrooms, AI lessons, RAG doubts and live sync."""
+import asyncio
 import json
+import logging
 import re
 import secrets
 import string
 from concurrent.futures import ThreadPoolExecutor
+from datetime import timedelta
+from queue import Queue
+from threading import Thread
 
 from anyio import from_thread
 
@@ -11,14 +16,14 @@ from fastapi import (Depends, FastAPI, File, Form, Header, HTTPException, Reques
                      WebSocketDisconnect)
 from fastapi.concurrency import run_in_threadpool
 from fastapi.middleware.cors import CORSMiddleware
-from sqlalchemy import case, func, select
+from sqlalchemy import case, delete, func, select
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.orm import Session
 
 from . import accounts, ai, cache, progress, rag, ratelimit, study, whiteboard
 from .accounts import current_user, owns, student_identity, user_for_access
 from .config import get_settings
-from .db import Answer, Classroom, Doubt, Lesson, Review, SessionLocal, User, get_db
+from .db import Answer, Classroom, Doubt, Lesson, NoteChunk, Review, SessionLocal, User, get_db, now, release
 from .deps import get_classroom, require_teacher
 from .live import hub
 from .notes import MAX_BYTES, NotesError, extract_text
@@ -31,6 +36,7 @@ from .security import (HardeningMiddleware, clean_name, client_ip, hash_token, r
                        token_matches)
 
 redact_server_logs()
+log = logging.getLogger("uvicorn.error")
 
 MAX_WS_MESSAGE = 2048  # bytes; real live messages are under 100
 
@@ -101,7 +107,7 @@ def lesson_text(lesson: LessonSchema) -> str:
     return "\n\n".join(p for p in parts if p)
 
 
-def build_lesson(db: Session, text: str, from_topic: bool = False, level: str = ""):
+def build_lesson(db: Session, text: str, from_topic: bool = False, level: str = "", on_draft=None):
     """Generate the lesson and embed the notes at the same time (two independent Gemini calls), and reuse a
     lesson already made from identical notes, so a repeat run or a second class with the same notes is instant.
     From a bare topic the notes are the lesson itself, so they are embedded after it is written."""
@@ -112,23 +118,93 @@ def build_lesson(db: Session, text: str, from_topic: bool = False, level: str = 
         if hit:
             lesson, engine = LessonSchema.model_validate(hit["lesson"]), hit["engine"]
         else:
-            lesson, engine = ai.generate_lesson(text, from_topic, *([study.LEVELS[level]] if level else []))
-            if engine != "demo":
+            lesson, engine = ai.generate_lesson(text, from_topic, *([study.LEVELS[level]] if level else []),
+                                                **({"on_draft": on_draft} if on_draft else {}))
+            if engine != "demo" and len(lesson.scenes) >= 3:
                 cache.put(db, key, {"lesson": lesson.model_dump(by_alias=True), "engine": engine})
-        if from_topic:
-            notes = lesson_text(lesson)
-            return lesson, engine, notes, rag.embed_notes(notes)
-        return lesson, engine, text, embedding.result()
+        notes = lesson_text(lesson) if from_topic else text
+        try:
+            return lesson, engine, notes, rag.embed_notes(notes) if from_topic else embedding.result()
+        except ai.AIError as e:
+            if not on_draft:
+                raise
+            # The class may already be looking at this lesson: without the index only "ask a doubt" is missing.
+            log.warning("ai: notes were not indexed: %s", e)
+            return lesson, engine, notes, ([], [])
+
+
+WRITING = timedelta(seconds=120)  # longer than the later scenes can take
+
+
+def is_writing(row: Lesson) -> bool:
+    return row.writing_until is not None and row.writing_until > now()
+
+
+def make_lesson(room_id: int, text: str, from_topic: bool, level: str, tell, on_first=None) -> LessonOut:
+    """Write a lesson, save it and tell the class. With `on_first`, the class gets the first scenes as soon as they
+    exist (`on_first` receives them) and the rest is added to the same lesson: earlier scenes never change, so
+    answers already given still count. `tell` sends one live message to the room."""
+    with SessionLocal() as db:
+        room, row = db.get(Classroom, room_id), None
+
+        def save(lesson: LessonSchema, engine: str, writing: bool) -> LessonOut:
+            nonlocal row
+            new, row = row is None, row or Lesson(classroom_id=room_id)
+            row.topic, row.content, row.engine = lesson.topic, lesson.model_dump(by_alias=True), engine
+            row.writing_until = now() + WRITING if writing else None
+            if new:  # earlier lessons stay: the newest is the live one, and students keep revising the rest
+                db.add(row)
+                room.current_scene, room.board_page = 0, ""
+            if writing:  # until the new notes are in, a doubt must not be answered from the last lesson's
+                db.execute(delete(NoteChunk).where(NoteChunk.classroom_id == room_id))
+            db.commit()
+            for message in ({"type": "lesson"}, {"type": "scene", "index": 0}) if new else ({"type": "lesson_ready"},):
+                tell(message)
+            return LessonOut(code=room.code, engine=engine, lesson=lesson, lesson_id=row.id, writing=writing)
+
+        def first(lesson: LessonSchema, engine: str) -> None:
+            on_first(save(lesson, engine, writing=True))
+
+        lesson, engine, indexed, embedded = build_lesson(db, text, from_topic, level, first if on_first else None)
+        chunks = rag.index_notes(db, room_id, indexed, embedded)
+        out = save(lesson, engine, writing=False)
+        out.chunks_indexed = chunks
+        return out
+
+
+def start_lesson(*job) -> LessonOut:
+    """Run make_lesson on its own thread and answer with whatever comes first: the first scenes, the lesson or an error."""
+    loop = from_thread.run_sync(asyncio.get_running_loop)
+    ready: Queue = Queue()
+    room_id, code, *rest = job
+
+    def tell(message: dict) -> None:
+        asyncio.run_coroutine_threadsafe(hub.to_all(code, message), loop)
+
+    def work() -> None:
+        try:
+            ready.put(make_lesson(room_id, *rest, tell, ready.put))
+        except Exception as e:  # raised in the request if it is still waiting
+            log.warning("lesson for %s ended early: %s", code, " ".join(str(e).split())[:200])
+            ready.put(e)
+
+    Thread(target=work, daemon=True).start()
+    first = ready.get()
+    if isinstance(first, Exception):
+        raise first
+    return first
 
 
 @app.post("/api/classrooms/{code}/lesson", response_model=LessonOut)
 def create_lesson(code: str, notes: str = Form(""), topic: str = Form("", max_length=120),
-                  level: study.Level = Form(""), file: UploadFile | None = File(None),
+                  level: study.Level = Form(""), file: UploadFile | None = File(None), early: bool = Form(False),
                   x_teacher_token: str | None = Header(None), user: User | None = Depends(current_user),
                   db: Session = Depends(get_db)):
+    """`early` answers as soon as the first scenes are written, with `writing: true` until the rest has arrived."""
     room = get_classroom(code, db)
     require_teacher(room, x_teacher_token, user)
     ratelimit.check("lesson", room.code)
+    release(db)
     text = notes.strip()
     try:
         if file is not None and file.filename:
@@ -139,19 +215,11 @@ def create_lesson(code: str, notes: str = Form(""), topic: str = Form("", max_le
             text = topic.strip()
         elif len(text) < 40:
             raise HTTPException(422, "Add a topic, a few sentences of notes, or upload a file.")
-        lesson, engine, indexed, embedded = build_lesson(db, text, from_topic, level)
-        chunks = rag.index_notes(db, room.id, indexed, embedded)
+        if early:
+            return start_lesson(room.id, room.code, text, from_topic, level)
+        return make_lesson(room.id, text, from_topic, level, lambda m: from_thread.run(hub.to_all, room.code, m))
     except (NotesError, ai.AIError) as e:
         raise HTTPException(422, str(e)) from e
-    # Earlier lessons stay: the newest is the live one, and students keep revising the rest.
-    row = Lesson(classroom_id=room.id, topic=lesson.topic, content=lesson.model_dump(by_alias=True), engine=engine)
-    db.add(row)
-    room.current_scene, room.board_page = 0, ""
-    db.commit()
-    # Tell students already waiting in the room to load the new lesson (no polling needed).
-    from_thread.run(hub.to_all, room.code, {"type": "lesson"})
-    from_thread.run(hub.to_all, room.code, {"type": "scene", "index": 0})
-    return LessonOut(code=room.code, engine=engine, lesson=lesson, chunks_indexed=chunks, lesson_id=row.id)
 
 
 @app.get("/api/classrooms/{code}/lesson", response_model=LessonOut)
@@ -161,12 +229,13 @@ def get_lesson(code: str, response: Response, if_none_match: str | None = Header
     room = get_classroom(code, db)
     if not room.lesson:
         raise HTTPException(404, "The teacher hasn't started a lesson yet.")
-    etag = f'"lesson-{room.lesson.id}"'
+    writing = is_writing(room.lesson)
+    etag = f'"lesson-{room.lesson.id}{"-writing" if writing else ""}"'
     headers = {"ETag": etag, "Cache-Control": "no-cache"}
     if if_none_match == etag:
         return Response(status_code=304, headers=headers)
     response.headers.update(headers)
-    return LessonOut(code=room.code, engine=room.lesson.engine, lesson_id=room.lesson.id,
+    return LessonOut(code=room.code, engine=room.lesson.engine, lesson_id=room.lesson.id, writing=writing,
                      lesson=LessonSchema.model_validate(room.lesson.content))
 
 
@@ -290,6 +359,7 @@ async def insights(code: str, x_teacher_token: str | None = Header(None),
             students = db.scalar(select(func.count(func.distinct(Answer.student_id)))
                                  .where(Answer.lesson_id == room.lesson.id)) or 0
             lost = hub.lost_counts(db, room.lesson.id)
+            release(db)
             result, engine = ai.class_insights(room.lesson.topic, questions, lost, list(doubts))
             answers = sum(sum(q["counts"]) for q in questions)
             right = sum(q["counts"][q["answer_index"]] for q in questions)
@@ -507,16 +577,20 @@ async def live(ws: WebSocket, code: str, role: str = "student", name: str = "Stu
     if not origin_allowed(ws.headers.get("origin")) or not ratelimit.allow("ws_connect_ip", ip):
         await ws.close(code=4429)
         return
-    with SessionLocal() as db:
-        room = db.scalar(select(Classroom).where(Classroom.code == code))
-        user = user_for_access(db, access_token)
-        if access_token and not user:  # expired: the page fetches a new one and connects again
-            await ws.close(code=4401)
-            return
-        if not room or (role == "teacher" and not owns(user, room) and not token_matches(token, room.teacher_token)):
-            await ws.close(code=4403)
-            return
-        room_id, current = room.id, room.current_scene
+
+    def look_up():
+        with SessionLocal() as db:
+            return db.scalar(select(Classroom).where(Classroom.code == code)), user_for_access(db, access_token)
+
+    # Database work runs on a worker thread, here and in _handle: one slow query must not freeze every live class.
+    room, user = await run_in_threadpool(look_up)
+    if access_token and not user:  # expired: the page fetches a new one and connects again
+        await ws.close(code=4401)
+        return
+    if not room or (role == "teacher" and not owns(user, room) and not token_matches(token, room.teacher_token)):
+        await ws.close(code=4403)
+        return
+    room_id, current = room.id, room.current_scene
     if user:
         name = user.name
     student_id = student_identity(user, key, room_id, name)
@@ -546,6 +620,33 @@ async def live(ws: WebSocket, code: str, role: str = "student", name: str = "Stu
         await hub.leave(code, ws)
 
 
+def _move(room_id: int, **where) -> None:
+    with SessionLocal() as db:
+        room = db.get(Classroom, room_id)
+        for field, value in where.items():
+            setattr(room, field, value)
+        db.commit()
+
+
+def _save_answer(room_id: int, student_id: str, name: str, scene: int, question: int, choice: int, lesson_id):
+    """Store a checkpoint answer. Returns the answer that counts and the new stats, or None if it came too late."""
+    with SessionLocal() as db:
+        row = db.get(Classroom, room_id).lesson
+        if lesson_id not in (None, row.id):  # sent late, after the teacher started a new lesson
+            return None
+        lesson = LessonSchema.model_validate(row.content)
+        correct = lesson.scenes[scene].mcqs[question].answer_index == choice
+        # Only the first answer counts: a refresh or a script can't stuff the live stats.
+        db.execute(insert(Answer).values(classroom_id=room_id, lesson_id=row.id, student_id=student_id, student=name,
+                                         scene=scene, question=question, choice=choice, correct=correct)
+                   .on_conflict_do_nothing(constraint="uq_answer_once"))
+        db.commit()
+        first = db.execute(select(Answer.choice, Answer.correct).where(
+            Answer.lesson_id == row.id, Answer.student_id == student_id, Answer.scene == scene,
+            Answer.question == question)).one()
+        return first, _scene_stats(db, row.id, scene, question)
+
+
 async def _handle(ws: WebSocket, code: str, room_id: int, role: str, student_id: str, name: str, msg: dict):
     """Apply one live message: teacher scene change, student checkpoint answer, or student 'I'm lost'."""
     kind = msg.get("type")
@@ -553,43 +654,27 @@ async def _handle(ws: WebSocket, code: str, room_id: int, role: str, student_id:
         index = int(msg.get("index", 0))
         if not 0 <= index < 50:  # a lesson has at most a handful of scenes
             return
-        with SessionLocal() as db:
-            room = db.get(Classroom, room_id)
-            room.current_scene, room.board_page = index, ""
-            db.commit()
+        await run_in_threadpool(_move, room_id, current_scene=index, board_page="")
         await hub.to_all(code, {"type": "scene", "index": index})
     elif role == "teacher" and kind == "page":  # a blank whiteboard page, or "" for the lesson
         page = str(msg.get("page", ""))
         if page and not re.fullmatch(BLANK_PAGE, page):
             return
-        with SessionLocal() as db:
-            db.get(Classroom, room_id).board_page = page
-            db.commit()
+        await run_in_threadpool(_move, room_id, board_page=page)
         await hub.to_all(code, {"type": "page", "page": page})
     elif role == "student" and kind == "answer":
         scene, question, choice = int(msg["scene"]), int(msg["question"]), int(msg["choice"])
         if min(scene, question, choice) < 0 or choice > 3:
             return
-        with SessionLocal() as db:
-            row = db.get(Classroom, room_id).lesson
-            if msg.get("lesson_id") not in (None, row.id):  # sent late, after the teacher started a new lesson
-                return
-            lesson = LessonSchema.model_validate(row.content)
-            correct = lesson.scenes[scene].mcqs[question].answer_index == choice
-            # Only the first answer counts: a refresh or a script can't stuff the live stats.
-            db.execute(insert(Answer).values(classroom_id=room_id, lesson_id=row.id, student_id=student_id, student=name,
-                                             scene=scene, question=question, choice=choice, correct=correct)
-                       .on_conflict_do_nothing(constraint="uq_answer_once"))
-            db.commit()
-            first = db.execute(select(Answer.choice, Answer.correct).where(
-                Answer.lesson_id == row.id, Answer.student_id == student_id, Answer.scene == scene,
-                Answer.question == question)).one()
-            stats = _scene_stats(db, row.id, scene, question)
+        saved = await run_in_threadpool(_save_answer, room_id, student_id, name, scene, question, choice, msg.get("lesson_id"))
+        if not saved:
+            return
+        first, stats = saved
         await ws.send_json({"type": "answer_result", "scene": scene, "question": question,
                             "choice": first.choice, "correct": first.correct})
         await hub.to_teachers(code, stats)
     elif role == "student" and kind == "lost":
         scene = int(msg["scene"])
         if 0 <= scene < 50:
-            count = hub.mark_lost(room_id, scene, student_id, name, bool(msg.get("on", True)))
+            count = await run_in_threadpool(hub.mark_lost, room_id, scene, student_id, name, bool(msg.get("on", True)))
             await hub.to_teachers(code, {"type": "lost", "scene": scene, "count": count})

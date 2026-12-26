@@ -1,6 +1,6 @@
 "use client";
 import { useState } from "react";
-import { Spinner } from "./GenerateProgress";
+import Spinner from "./Spinner";
 import Icon from "./Icon";
 import InkTools, { FIRST_INK } from "./InkTools";
 import Sheet from "./Sheet";

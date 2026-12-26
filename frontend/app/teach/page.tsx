@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useState } from "react";
 import HoldButton from "@/components/HoldButton";
 import SceneHead from "@/components/SceneHead";
-import { Spinner } from "@/components/GenerateProgress";
+import Spinner from "@/components/Spinner";
 import { api, tokenKey } from "@/lib/api";
 import { forgetClass, rememberClass, useMyClasses, type SavedClass } from "@/lib/classes";
 import { modelById } from "@/lib/models";

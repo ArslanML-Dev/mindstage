@@ -18,10 +18,10 @@ from sqlalchemy import String, and_, cast, delete, func, literal, select, update
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session, aliased
 
-from . import ratelimit
+from . import ratelimit, twostep
 from .db import AccessToken, Answer, Classroom, Doubt, Lesson, LostSignal, Review, Sketch, User, UserSession, get_db, now
-from .schemas import (AccountOut, ClaimIn, ClaimOut, LoginIn, MyClass, NameIn, PasswordChangeIn, PasswordIn, ResetIn,
-                      SignedIn, SignUpIn)
+from .schemas import (AccountOut, BackupCodes, ClaimIn, ClaimOut, CodeIn, LoginIn, MyClass, NameIn, PasswordChangeIn, PasswordIn,
+                      ResetIn, SignedIn, SignUpIn, TwoStepOffIn, TwoStepStart)
 from .security import CODE_LETTERS, clean_name, hash_token, is_student_key, request_ip, student_id_for, token_matches
 
 COOKIE = "__Host-mindstage"  # the prefix makes browsers insist on Secure, Path=/ and no other domain
@@ -159,7 +159,7 @@ def _signed_in(db: Session, response: Response, user: User, session: UserSession
 
 
 def _account(user: User) -> AccountOut:
-    return AccountOut(name=user.name, email=user.email, role=user.role)
+    return AccountOut(name=user.name, email=user.email, role=user.role, two_step=user.totp_on)
 
 
 def cookie_session(token: str | None = Cookie(None, alias=COOKIE), db: Session = Depends(get_db)) -> UserSession:
@@ -212,6 +212,9 @@ def log_in(body: LoginIn, request: Request, response: Response, db: Session = De
     user = db.scalar(select(User).where(User.email == email))
     if not password_matches(body.password, user.password_hash if user else _NOBODY) or not user:
         raise HTTPException(401, "Wrong email or password.")
+    if user.totp_on:
+        db.refresh(user, with_for_update=True)
+        twostep.check(user, body.code)
     return _signed_in(db, response, user, _start_session(db, response, user))
 
 
@@ -225,6 +228,7 @@ def reset_password(body: ResetIn, request: Request, response: Response, db: Sess
     code = re.sub(r"[^A-Z0-9]", "", body.recovery_code.upper())
     if not token_matches(code, user.recovery_hash if user else "0" * 64) or not user:
         raise HTTPException(401, "That email and recovery code don't go together.")
+    twostep.check(user, body.code)  # or a stolen recovery code would be a way around it
     _good_password(body.new_password, email)
     recovery = _recovery_code()
     user.password_hash, user.recovery_hash = hash_password(body.new_password), hash_token(recovery)
@@ -278,6 +282,45 @@ def new_recovery_code(body: PasswordIn, response: Response, session: UserSession
     db.commit()
     response.headers["Cache-Control"] = "no-store"
     return {"recovery_code": recovery}
+
+
+@auth.post("/two-step/start", response_model=TwoStepStart)
+def start_two_step(body: PasswordIn, response: Response, session: UserSession = Depends(cookie_session),
+                   db: Session = Depends(get_db)):
+    """A secret for the authenticator app. Nothing changes at sign-in until a code from the app has worked."""
+    user = _with_password(db, session, body.password)
+    if user.totp_on:
+        raise HTTPException(409, "Two-step sign-in is already on.")
+    user.totp_secret = twostep.new_secret()
+    db.commit()
+    response.headers["Cache-Control"] = "no-store"
+    return TwoStepStart(secret=user.totp_secret, uri=twostep.uri(user.totp_secret, user.email))
+
+
+@auth.post("/two-step/confirm", response_model=BackupCodes)
+def confirm_two_step(body: CodeIn, response: Response, session: UserSession = Depends(cookie_session),
+                     db: Session = Depends(get_db)):
+    ratelimit.check("auth_email", f"sure:{session.user_id}")
+    user = db.get(User, session.user_id, with_for_update=True)
+    if user.totp_on or not user.totp_secret:
+        raise HTTPException(409, "Start again from the account page.")
+    if not twostep.app_code_ok(user, body.code):
+        raise HTTPException(422, "That code isn't right. Use the one showing now, and check your phone's clock is set by the network.")
+    user.totp_on = True
+    codes = twostep.new_backup_codes(user)
+    db.commit()
+    response.headers["Cache-Control"] = "no-store"
+    return BackupCodes(account=_account(user), backup_codes=codes)
+
+
+@auth.post("/two-step/off", response_model=AccountOut)
+def stop_two_step(body: TwoStepOffIn, session: UserSession = Depends(cookie_session), db: Session = Depends(get_db)):
+    user = _with_password(db, session, body.password)
+    db.refresh(user, with_for_update=True)
+    twostep.check(user, body.code)
+    twostep.turn_off(user)
+    db.commit()
+    return _account(user)
 
 
 @auth.post("/delete")

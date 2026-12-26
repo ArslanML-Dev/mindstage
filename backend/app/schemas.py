@@ -223,6 +223,7 @@ class LessonOut(BaseModel):
     lesson: Lesson
     chunks_indexed: int = 0
     lesson_id: int = 0
+    writing: bool = False  # more scenes are on their way
 
 
 class AskIn(BaseModel):
@@ -473,19 +474,42 @@ class SignUpIn(BaseModel):
     website: str = ""  # honeypot
 
 
+Code = Annotated[str, Field(max_length=20)]  # six digits from the app, or a backup code
+
+
 class LoginIn(BaseModel):
     email: Email
     password: AnyPassword
+    code: Code = ""  # only when two-step sign-in is on
 
 
 class ResetIn(BaseModel):
     email: Email
     recovery_code: Annotated[str, Field(min_length=1, max_length=40)]
     new_password: Password
+    code: Code = ""
 
 
 class PasswordIn(BaseModel):
     password: AnyPassword
+
+
+class CodeIn(BaseModel):
+    code: Code
+
+
+class TwoStepOffIn(PasswordIn):
+    code: Code
+
+
+class TwoStepStart(BaseModel):
+    secret: str
+    uri: str  # what the QR code holds
+
+
+class BackupCodes(BaseModel):
+    account: "AccountOut"
+    backup_codes: list[str]
 
 
 class PasswordChangeIn(PasswordIn):
@@ -500,6 +524,7 @@ class AccountOut(BaseModel):
     name: str
     email: str
     role: Literal["teacher", "student"]
+    two_step: bool = False
 
 
 class SignedIn(BaseModel):

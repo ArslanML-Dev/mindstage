@@ -2,7 +2,7 @@
 import { useEffect, useId, useState } from "react";
 import CopyButton from "./CopyButton";
 import FieldError from "./FieldError";
-import { Spinner } from "./GenerateProgress";
+import Spinner from "./Spinner";
 import { showCode } from "@/lib/student";
 
 type FieldProps = Omit<React.InputHTMLAttributes<HTMLInputElement>, "onChange" | "id"> & { label: string; hint?: string; onChange: (v: string) => void };

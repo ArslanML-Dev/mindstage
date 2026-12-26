@@ -1,8 +1,8 @@
 "use client";
+import dynamic from "next/dynamic";
 import Link from "next/link";
 import { use, useCallback, useEffect, useRef, useState } from "react";
-import { Spinner } from "@/components/GenerateProgress";
-import ModelWall from "@/components/ModelWall";
+import Spinner from "@/components/Spinner";
 import QRCode from "@/components/QRCode";
 import Icon, { type IconName } from "@/components/Icon";
 import { DrawWall } from "@/components/ClassDraws";
@@ -19,6 +19,8 @@ import { useInk } from "@/lib/useInk";
 import { usePull } from "@/lib/usePull";
 import { useLesson } from "@/lib/useLesson";
 import { useLive } from "@/lib/useLive";
+
+const ModelWall = dynamic(() => import("@/components/ModelWall")); // the 3D viewer loads when someone opens it
 
 type Recognition = {
   lang: string; interimResults: boolean; start(): void; stop(): void;
@@ -246,8 +248,9 @@ export default function Board({ params }: { params: Promise<{ code: string }> })
               </button>
             </li>
           ))}
+          {data.writing && <li className="flex-1 pt-1 text-[15px] leading-tight text-soft" role="status"><span className="shimmer block h-1.5 w-full rounded-full" /><span className="mt-2 hidden xl:block">Writing the next ideas</span></li>}
         </ol>
-        {scene + 1 < total ? <button type="button" onClick={() => goto(scene + 1)} className="btn">Next<Icon name="fwd" /></button> : <Link href="/board" className="btn-2">New lesson</Link>}
+        {data.writing && scene + 1 >= total ? <button type="button" disabled className="btn"><Spinner />Next</button> : scene + 1 < total ? <button type="button" onClick={() => goto(scene + 1)} className="btn">Next<Icon name="fwd" /></button> : <Link href="/board" className="btn-2">New lesson</Link>}
         </div>
       </footer>
 

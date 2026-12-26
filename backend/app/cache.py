@@ -9,7 +9,7 @@ from sqlalchemy import delete, select
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.orm import Session
 
-from .db import AICache, now
+from .db import AICache, now, release
 
 TTL = timedelta(days=7)
 
@@ -20,8 +20,10 @@ def make_key(*parts: object) -> str:
 
 
 def get(db: Session, key: str) -> dict | None:
-    """Return a cached value younger than TTL, or None."""
+    """Return a cached value younger than TTL, or None. A miss means the AI is asked next, so the connection goes back."""
     row = db.scalar(select(AICache).where(AICache.key == key, AICache.created_at > now() - TTL))
+    if not row:
+        release(db)
     return row.value if row else None
 
 

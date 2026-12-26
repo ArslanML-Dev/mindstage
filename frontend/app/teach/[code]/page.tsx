@@ -17,6 +17,7 @@ import { classKey } from "@/lib/classes";
 import { SAMPLE_NOTES } from "@/lib/sample";
 import { useDrawTask } from "@/lib/useDrawTask";
 import { useInk } from "@/lib/useInk";
+import { useRest } from "@/lib/useLesson";
 import { useLive, type LiveMessage } from "@/lib/useLive";
 
 type Stats = Record<string, number[]>; // "scene-question" -> counts per option
@@ -66,6 +67,8 @@ export default function TeacherConsole({ params }: { params: Promise<{ code: str
     }
   }, [code, account?.email]);
 
+  useRest(code, data, setData);
+
   const onMessage = (m: LiveMessage) => {
     live.current.board.onMessage(m);
     live.current.draws.onMessage(m);
@@ -112,13 +115,13 @@ export default function TeacherConsole({ params }: { params: Promise<{ code: str
   useEffect(() => { gotoRef.current = goto; });
   useEffect(() => {
     if (!autopilot || !total) return;
-    if (scene >= total - 1) { setAutopilot(false); return; }
+    if (scene >= total - 1) { if (!data?.writing) setAutopilot(false); return; }
     if (holdNow) return;
     setLeft(pace);
     const tick = setInterval(() => setLeft((l) => Math.max(0, l - 1)), 1000);
     const move = setTimeout(() => gotoRef.current(scene + 1), pace * 1000);
     return () => { clearInterval(tick); clearTimeout(move); };
-  }, [autopilot, scene, total, pace, holdNow]);
+  }, [autopilot, scene, total, pace, holdNow, data?.writing]);
 
   function toggleFullscreen() {
     if (document.fullscreenElement) document.exitFullscreen().catch(() => {});
@@ -131,6 +134,7 @@ export default function TeacherConsole({ params }: { params: Promise<{ code: str
     setError("");
     const form = new FormData();
     form.append("notes", notes);
+    form.append("early", "true");
     if (file) form.append("file", file);
     try {
       setData(await api<LessonOut>(`/api/classrooms/${code}/lesson`, {
@@ -227,9 +231,10 @@ export default function TeacherConsole({ params }: { params: Promise<{ code: str
                 </button>
               </li>
             ))}
+            {data?.writing && <li className="flex flex-1 items-center" role="status" aria-label="More ideas are being written"><span className="shimmer block h-1.5 w-full rounded-full" /></li>}
           </ol>
           <button onClick={toggleFullscreen} title="Full screen (F)" aria-label="Full screen" className="icon-btn max-sm:hidden"><Icon name="full" /></button>
-          <button onClick={() => goto(scene + 1)} disabled={scene === total - 1} className="btn">Next<Icon name="fwd" /></button>
+          <button onClick={() => goto(scene + 1)} disabled={scene === total - 1} className="btn">{data?.writing && scene === total - 1 ? "Writing more" : "Next"}<Icon name="fwd" /></button>
           </div>
         </div>
       </div>
