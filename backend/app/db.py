@@ -97,6 +97,7 @@ class Classroom(Base):
     teacher_token: Mapped[str] = mapped_column(String(64))  # SHA-256 hash of the token, never the token
     owner_id: Mapped[int | None] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), index=True)  # null: made without an account
     current_scene: Mapped[int] = mapped_column(Integer, default=0)
+    request_id: Mapped[str | None] = mapped_column(String(64), unique=True)  # hash of the Idempotency-Key that made it
     board_page: Mapped[str] = mapped_column(String(4), default="")  # the blank page on show, or "" for the lesson
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now)
 
@@ -183,6 +184,7 @@ class Review(Base):
     scene: Mapped[int] = mapped_column(Integer)
     question: Mapped[int] = mapped_column(Integer)
     correct: Mapped[bool]
+    request_id: Mapped[str | None] = mapped_column(String(64), unique=True)  # hash of the Idempotency-Key that sent it
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now)
 
 

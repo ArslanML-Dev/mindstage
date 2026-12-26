@@ -13,7 +13,7 @@ from sqlalchemy import select
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.orm import Session
 
-from . import ai, ratelimit
+from . import ai, pools, ratelimit
 from .accounts import current_user, student_identity
 from .db import Classroom, DrawTask, InkPage, Lesson, Sketch, User, get_db, now
 from .deps import get_classroom, is_teacher, require_teacher
@@ -165,6 +165,7 @@ def save_sketch(code: str, task_id: int, body: SketchIn, x_student_key: str | No
 
 
 @router.post("/sketch-check", response_model=SketchCheckOut)
+@pools.slow("answer")
 def check_sketch(code: str, body: SketchCheckIn, db: Session = Depends(get_db)):
     """GenAI looks at one drawing and says what it got, what is missing and what to add next. Nothing is stored."""
     room = get_classroom(code, db)
