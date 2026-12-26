@@ -22,10 +22,10 @@ import { currentName, setCurrentName, studentKey } from "@/lib/student";
 import { useDrawTask } from "@/lib/useDrawTask";
 import { pageName, useInk } from "@/lib/useInk";
 import { useRest } from "@/lib/useLesson";
-import { useSolidSoon } from "@/lib/useSolidSoon";
+import { loadWall, useSolidSoon } from "@/lib/useSolidSoon";
 import { useLive, type LiveMessage } from "@/lib/useLive";
 
-const ModelWall = dynamic(() => import("@/components/ModelWall")); // the 3D viewer loads when someone opens it
+const ModelWall = dynamic(loadWall); // the 3D viewer loads when someone opens it
 
 type Picked = Record<string, { choice: number; correct?: boolean }>;
 const NO_KEY = {};

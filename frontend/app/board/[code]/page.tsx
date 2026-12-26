@@ -22,10 +22,10 @@ import { useDrawTask } from "@/lib/useDrawTask";
 import { useInk } from "@/lib/useInk";
 import { usePull } from "@/lib/usePull";
 import { useLesson } from "@/lib/useLesson";
-import { useSolidSoon } from "@/lib/useSolidSoon";
+import { loadWall, useSolidSoon } from "@/lib/useSolidSoon";
 import { useLive } from "@/lib/useLive";
 
-const ModelWall = dynamic(() => import("@/components/ModelWall")); // the 3D viewer loads when someone opens it
+const ModelWall = dynamic(loadWall); // the 3D viewer loads when someone opens it
 
 type Recognition = {
   lang: string; interimResults: boolean; start(): void; stop(): void;
