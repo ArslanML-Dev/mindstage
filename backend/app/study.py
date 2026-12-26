@@ -13,12 +13,12 @@ from sqlalchemy.orm import Session
 from . import ai, cache, pools, ratelimit
 from .config import get_settings
 from .db import get_db
-from .languages import NAMES, Lang
+from .languages import NAMES, Lang, in_script
 from .schemas import MCQ
 from .security import request_ip
 
 router = APIRouter(prefix="/api/study", tags=["study"])
-VERSION = 2  # bump when a prompt here changes
+VERSION = 3  # bump when a prompt here changes
 
 Level = Literal["", "6-8", "9-10", "11-12", "college"]
 LEVELS = {"": "a school or first-year college student", "6-8": "a student of class 6 to 8 (age 11 to 14)",
@@ -69,7 +69,7 @@ Return JSON only:
   "answer": "the full answer worked out step by step, each step on its own line, max 170 words. Check the arithmetic",
   "check": {{"question": "a NEW question on the same idea with other numbers or another situation, max 150 characters",
     "options": ["exactly 4 options, max 75 characters each, one right"], "answer_index": 0, "why": "one sentence, max 150 characters"}},
-  "before": "one short question about the ONE earlier idea, from a lower class, that this question needs and students most often lack. Empty if it needs none"}}
+  "before": "the ONE earlier idea, from a lower class, that this question needs and students most often lack, as a short question the student can ask next, like: What does percent mean? Empty if it needs none"}}
 Write everything except topic in {lang}. Plain words, no markdown, no LaTeX: write powers as x^2.
 If the photo cannot be read, say so in idea and leave hints empty, answer "", before "" and check null.
 If this is not a question about studies, put one kind sentence in idea saying that this page helps with studies, leave hints
@@ -107,7 +107,7 @@ def stuck(body: StuckIn, request: Request, db: Session = Depends(get_db)):
         if not photo.startswith(b"\xff\xd8"):
             raise HTTPException(422, "That photo could not be read. Try another one.")
         contents = [prompt, types.Part.from_bytes(data=photo, mime_type="image/jpeg")]
-    out, engine = ai.ask_json(Stuck, contents)
+    out, engine = ai.ask_json(Stuck, contents, check=lambda s: in_script(body.lang, [s.idea, *s.hints, s.before]))
     done = StuckOut(engine=engine, **out.model_dump())
     if not body.image:
         cache.put(db, key, done.model_dump())
@@ -256,7 +256,8 @@ def basics(body: BasicsIn, request: Request, db: Session = Depends(get_db)):
     key = cache.make_key("basics", VERSION, " ".join(body.topic.lower().split()), body.level, body.lang)
     if hit := cache.get(db, key):
         return BasicsOut.model_validate(hit)
-    out, engine = ai.ask_json(Basics, BASICS_PROMPT.format(level=LEVELS[body.level], topic=body.topic, lang=NAMES[body.lang]))
+    out, engine = ai.ask_json(Basics, BASICS_PROMPT.format(level=LEVELS[body.level], topic=body.topic, lang=NAMES[body.lang]),
+                              check=lambda b: in_script(body.lang, [t for x in b.basics for t in (x.recall, x.check.question)]))
     done = BasicsOut(engine=engine, **out.model_dump())
     cache.put(db, key, done.model_dump())
     return done
