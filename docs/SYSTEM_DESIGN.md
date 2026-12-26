@@ -119,4 +119,3 @@ The main mode needs no student devices: `/board` creates a class and its lesson 
 - **Row level security.** Browsers never reach the database; only the API does, and every route checks the class or student it is asked about (`deps.py`, `accounts.py`). Policies would apply to one trusted login.
 - **Webhook signature checks.** Nothing sends webhooks to MindStage.
 - **A second CDN.** Vercel already serves pages and scripts from its edge, and scripts are cached for a year under names that change with every release.
-- **A vector index.** A doubt searches one class's few dozen chunks, found through `classroom_id`; an exact scan of those is faster and more accurate than an approximate index.
