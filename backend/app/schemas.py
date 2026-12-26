@@ -541,6 +541,20 @@ class MyClass(BaseModel):
     lessons: int
 
 
+class DeviceOut(BaseModel):
+    id: int
+    device: str
+    signed_in: datetime
+    last_seen: datetime
+    here: bool  # the browser that is asking
+
+
+class ActivityOut(BaseModel):
+    at: datetime
+    event: str
+    detail: str
+
+
 class ClaimIn(BaseModel):
     student_key: Annotated[str, Field(max_length=40)] | None = None
     classes: Annotated[list[ClassKey], Field(max_length=50)] = []

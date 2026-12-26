@@ -94,6 +94,11 @@ export const startTwoStep = (password: string) => auth<{ secret: string; uri: st
 export const confirmTwoStep = (code: string) => auth<{ account: Account; backup_codes: string[] }>("two-step/confirm", { code })
   .then((out) => { show(out.account); return out.backup_codes; });
 export const stopTwoStep = (password: string, code: string) => auth<Account>("two-step/off", { password, code }).then(show);
+export type Device = { id: number; device: string; signed_in: string; last_seen: string; here: boolean };
+export type Activity = { at: string; event: string; detail: string };
+export const myDevices = () => auth<Device[]>("devices", undefined, 3);
+export const myActivity = () => auth<Activity[]>("activity", undefined, 3);
+export const signOutDevice = (id: number) => auth(`devices/${id}/sign-out`);
 export const signOutOthers = () => auth<{ signed_out: number }>("logout-others");
 export const showAccount = show;
 

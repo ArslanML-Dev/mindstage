@@ -5,10 +5,11 @@ import { useCallback, useEffect, useState } from "react";
 import { Field, RecoveryCode, Submit } from "@/components/AccountFields";
 import QRCode from "@/components/QRCode";
 import CopyButton from "@/components/CopyButton";
-import { changePassword, confirmTwoStep, deleteAccount, homeFor, newRecoveryCode, showAccount, signOut, signOutOthers, startTwoStep, stopTwoStep, useAccount, type Account } from "@/lib/account";
+import { changePassword, confirmTwoStep, deleteAccount, homeFor, myActivity, myDevices, newRecoveryCode, showAccount, signOut, signOutDevice, signOutOthers, startTwoStep, stopTwoStep, useAccount, type Account, type Activity, type Device } from "@/lib/account";
 import { api, tokenKey } from "@/lib/api";
 import { accountClasses, forgetClass, savedClasses, type SavedClass } from "@/lib/classes";
 import { dropKey, studentsHere } from "@/lib/student";
+import { toast } from "@/lib/toast";
 
 const quiet = "btn-2 btn-small";
 const count = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
@@ -197,8 +198,53 @@ function TwoStep({ on, onDone }: { on: boolean; onDone: (note: string) => void }
   );
 }
 
+const EVENTS: Record<string, string> = {
+  signed_up: "Account made", signed_in: "Signed in", signed_out: "Signed out", wrong_password: "Wrong password tried", password_changed: "Password changed",
+  password_reset: "Password reset with the recovery code", new_recovery_code: "New recovery code", two_step_on: "Two-step sign-in turned on", two_step_off: "Two-step sign-in turned off",
+  device_signed_out: "Device signed out", others_signed_out: "Other devices signed out", copied_sign_in: "A copied sign-in was blocked", class_deleted: "Class deleted",
+};
+const when = (iso: string) => new Date(iso).toLocaleString(undefined, { day: "numeric", month: "short", hour: "numeric", minute: "2-digit" });
+
+/** Every browser signed in to this account, each with its own way out, and the account's latest events. */
+function Devices() {
+  const [devices, setDevices] = useState<Device[] | null>(null), [events, setEvents] = useState<Activity[]>([]), [error, setError] = useState("");
+  const load = useCallback(() => {
+    setError("");
+    Promise.all([myDevices(), myActivity()]).then(([d, a]) => { setDevices(d); setEvents(a); }).catch((e: Error) => setError(e.message));
+  }, []);
+  useEffect(load, [load]);
+  /** The row goes at once and comes back if the server says no. */
+  async function out(gone: Device[], work: () => Promise<unknown>) {
+    const before = devices;
+    setDevices((l) => l && l.filter((d) => !gone.includes(d)));
+    try { await work(); toast(gone.length === 1 ? `${gone[0].device} is signed out.` : "Your other devices are signed out."); } catch (e) { setDevices(before); setError((e as Error).message); }
+  }
+  if (error && !devices) return <p className="text-bad" role="alert">{error} <button type="button" className="link" onClick={load}>Try again</button></p>;
+  if (!devices) return <div className="shimmer h-28" aria-label="Loading your devices" />;
+  const others = devices.filter((d) => !d.here);
+  return (
+    <div>
+      <ul className="divide-y divide-line">
+        {devices.map((d) => (
+          <li key={d.id} className="flex min-h-16 items-center justify-between gap-3 py-3">
+            <div className="min-w-0"><p className="font-semibold">{d.device}</p><p className="text-[15px] text-soft">{d.here ? "This device" : `Last used ${when(d.last_seen)}`}</p></div>
+            {!d.here && <button type="button" className={quiet} aria-label={`Sign out ${d.device}`} onClick={() => out([d], () => signOutDevice(d.id))}>Sign out</button>}
+          </li>
+        ))}
+      </ul>
+      {others.length > 1 && <button type="button" className={`${quiet} mt-3`} onClick={() => out(others, signOutOthers)}>Sign out all {others.length} others</button>}
+      {error && <p className="mt-3 text-[15px] text-bad" role="alert">{error}</p>}
+      <h4 className="mt-7 font-semibold">Lately</h4>
+      <ul className="mt-2 space-y-1.5 text-[15px] text-soft">
+        {events.map((e) => <li key={e.at} className="flex justify-between gap-4"><span>{EVENTS[e.event] ?? e.event}{e.detail && e.event !== "others_signed_out" ? `, ${e.detail}` : ""}</span><time dateTime={e.at} className="shrink-0">{when(e.at)}</time></li>)}
+      </ul>
+      <p className="mt-4 text-[15px]">Something you don&apos;t recognise? Change your password: that signs out every other device.</p>
+    </div>
+  );
+}
+
 function Security({ twoStep }: { twoStep: boolean }) {
-  const [open, setOpen] = useState<"" | "password" | "code" | "two">("");
+  const [open, setOpen] = useState<"" | "password" | "code" | "two" | "devices">("");
   const [password, setPassword] = useState("");
   const [fresh, setFresh] = useState("");
   const [code, setCode] = useState("");
@@ -206,7 +252,7 @@ function Security({ twoStep }: { twoStep: boolean }) {
   const [error, setError] = useState("");
   const [note, setNote] = useState("");
 
-  function toggle(which: "password" | "code" | "two") {
+  function toggle(which: "password" | "code" | "two" | "devices") {
     setOpen(open === which ? "" : which);
     setPassword(""); setFresh(""); setCode(""); setError(""); setNote("");
   }
@@ -242,18 +288,10 @@ function Security({ twoStep }: { twoStep: boolean }) {
       <Row title="Two-step sign-in" about={twoStep ? "On. Signing in takes your password and a code from your phone." : "Off. Add a code from your phone, so a stolen password isn't enough."} action={twoStep ? "Turn off" : "Set up"} open={open === "two"} onToggle={() => toggle("two")}>
         <TwoStep on={twoStep} onDone={(done) => { setOpen(""); setNote(done); }} />
       </Row>
-      <div className="flex flex-wrap items-center justify-between gap-3 border-y border-line py-5">
-        <div className="min-w-0 flex-1 basis-60">
-          <h3 className="!text-[1.05rem]">Other devices</h3>
-          <p className="mt-0.5 text-[15px] text-soft">Left yourself signed in on a school computer?</p>
-        </div>
-        <button disabled={busy} className={quiet} onClick={() => run(async () => {
-          const n = (await signOutOthers()).signed_out;
-          setNote(n ? `Signed out on ${count(n, "other device", "other devices")}.` : "You weren't signed in anywhere else.");
-        })}>Sign them out</button>
-      </div>
+      <Row title="Devices" about="Where you're signed in, and what happened lately. Left yourself signed in on a school computer?" action="Show" open={open === "devices"} onToggle={() => toggle("devices")}>
+        <Devices />
+      </Row>
       {note && <p className="mt-4 text-good" role="status">{note}</p>}
-      {!open && error && <div className="mt-4">{problem}</div>}
     </section>
   );
 }

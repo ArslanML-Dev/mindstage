@@ -1,5 +1,6 @@
 """Turn an uploaded file into plain text (text, .docx, text PDFs; photos/scanned PDFs via the AI)."""
 import io
+import zipfile
 
 from . import ai
 
@@ -7,8 +8,26 @@ MAX_BYTES = 10 * 1024 * 1024
 IMAGE_TYPES = {".jpg": "image/jpeg", ".jpeg": "image/jpeg", ".png": "image/png", ".webp": "image/webp"}
 
 
+MAX_UNPACKED = 60 * 1024 * 1024  # a Word file is a zip: a tiny one can unpack to gigabytes
+
+
 class NotesError(Exception):
     pass
+
+
+def _looks_like(ext: str, data: bytes) -> bool:
+    """A name proves nothing, so the first bytes must fit it too."""
+    if ext == ".pdf":
+        return b"%PDF-" in data[:1024]
+    if ext == ".docx":
+        return data.startswith(b"PK\x03\x04")
+    if ext in (".jpg", ".jpeg"):
+        return data.startswith(b"\xff\xd8\xff")
+    if ext == ".png":
+        return data.startswith(b"\x89PNG\r\n\x1a\n")
+    if ext == ".webp":
+        return data[:4] == b"RIFF" and data[8:12] == b"WEBP"
+    return b"\x00" not in data[:4096]  # text
 
 
 def extract_text(filename: str, data: bytes) -> str:
@@ -18,12 +37,18 @@ def extract_text(filename: str, data: bytes) -> str:
         raise NotesError("File is too big — upload something under 10 MB.")
     name = (filename or "").lower()
     ext = name[name.rfind("."):] if "." in name else ""
+    if ext in (".txt", ".md", ".docx", ".pdf", *IMAGE_TYPES) and not _looks_like(ext, data):
+        raise NotesError(f"That file isn't really a {ext[1:].upper()} file. Save it again and upload the new copy.")
     if ext in (".txt", ".md"):
         return data.decode("utf-8", errors="ignore")
     if ext == ".docx":
         from docx import Document
         try:
+            if sum(f.file_size for f in zipfile.ZipFile(io.BytesIO(data)).infolist()) > MAX_UNPACKED:
+                raise NotesError("That Word file is too big once it is opened. Copy the text in instead.")
             doc = Document(io.BytesIO(data))
+        except NotesError:
+            raise
         except Exception as e:
             raise NotesError("Could not open that Word file.") from e
         parts = [p.text for p in doc.paragraphs if p.text.strip()]

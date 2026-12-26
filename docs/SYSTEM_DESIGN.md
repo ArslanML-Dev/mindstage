@@ -93,7 +93,11 @@ The main mode needs no student devices: `/board` creates a class and its lesson 
 | Threat | Control | Where |
 |---|---|---|
 | Stolen database dump gives access | Teacher tokens and student keys stored as SHA-256 hashes; compared in constant time | `security.py`, migration `0002` |
-| Stolen password database | scrypt (N=2^14, r=8, p=5) with a salt per password; at most two hashes at a time so live classes keep their CPU | `accounts.py` |
+| Stolen password database | Argon2id (19 MB, 2 passes) with a salt per password; passwords from before it (scrypt) are upgraded at the next sign-in. At most two hashes at a time so live classes keep their CPU | `accounts.py` |
+| Stolen database shows two-step secrets | AES-256-GCM with `FIELD_KEY`, which is only in the server's settings | `vault.py` |
+| Copied sign-in cookie | The token changes at every refresh. An old one shown again after a minute ends the whole session, unless the new one never reached the browser | `accounts.py`, migration `0007` |
+| Someone else is signed in | The account page lists every device and the last 20 events, and signs out any one of them | `accounts.py` |
+| Changing the record of what happened | Audit rows are chained by hash (HMAC with `FIELD_KEY`), and database triggers refuse edits. Check with `python -m app.audit` | `audit.py` |
 | Page script steals a session | The 30-day token is in an HttpOnly cookie; scripts only ever see a 15-minute token | `accounts.py`, `lib/account.ts` |
 | Another site uses the session | `SameSite=Strict`, `__Host-` prefix, and `Sec-Fetch-Site` checked on every `/api/auth` call | `accounts.py` |
 | Password guessing | 10 tries per account in 15 minutes, limits per IP and for the server; same answer and same work for an unknown email | `accounts.py`, `ratelimit.py` |
@@ -103,8 +107,8 @@ The main mode needs no student devices: `/board` creates a class and its lesson 
 | Student claims progress they did not earn | The server marks every revision answer; early repeats do not move a card | `main.py`, `progress.py` |
 | Teacher opens someone else's class report | Only the owning account, or the key of a class made without one | `main.py` |
 | Socket flooding | 2 KB message cap, token bucket (5/s, burst 20), disconnect after 50 dropped messages, 300 sockets per class, 240 new sockets per minute per IP | `main.py`, `ratelimit.py`, `live.py` |
-| Cross-site socket hijack | Origin check on the WebSocket upgrade when `CORS_ORIGINS` is not `*` | `main.py` |
-| Huge uploads | 11 MB request cap before the body is read; files read up to 10 MB | `security.py`, `notes.py` |
+| Cross-site calls and socket hijack | Only the origins in `ALLOWED_ORIGINS` may call the API or open a socket | `main.py`, `config.py` |
+| Huge or disguised uploads | 11 MB request cap, counted as it arrives when no length is given; files read up to 10 MB; the first bytes must fit the file name; a Word file may unpack to at most 60 MB | `security.py`, `notes.py` |
 | Script injection via names | Control characters and `< >` stripped, 40-character cap; React escapes output | `security.py` |
 | LLM output running in the browser | Lesson JSON validated by Pydantic; slider formulas whitelisted | `schemas.py` |
 | Clickjacking, MIME sniffing | `X-Frame-Options: DENY`, `nosniff`, `Referrer-Policy`, `Permissions-Policy` on API and site; HSTS on the site | `security.py`, `next.config.ts` |

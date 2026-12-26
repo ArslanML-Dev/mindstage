@@ -42,7 +42,7 @@ MAX_WS_MESSAGE = 2048  # bytes; real live messages are under 100
 
 app = FastAPI(title="MindStage API", version="1.0.0",
               description="AI classroom: notes → cinematic lessons, live sync, and RAG answers from the notes.")
-ORIGINS = [o.strip() for o in get_settings().cors_origins.split(",") if o.strip()]
+ORIGINS = [o.strip() for o in get_settings().allowed_origins.split(",") if o.strip()]
 app.add_middleware(CORSMiddleware, allow_origins=ORIGINS, allow_methods=["GET", "POST"],
                    allow_headers=["Content-Type", "X-Teacher-Token", "X-Student-Key", "Authorization", "If-None-Match"], expose_headers=["ETag"])
 app.add_middleware(HardeningMiddleware)

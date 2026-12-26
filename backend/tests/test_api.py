@@ -39,7 +39,7 @@ def test_text_file_upload(client, classroom):
 
 def test_photo_upload_needs_ai_key(client, classroom):
     r = client.post(f"/api/classrooms/{classroom['code']}/lesson",
-                    files={"file": ("notes.jpg", b"\xff\xd8fake", "image/jpeg")},
+                    files={"file": ("notes.jpg", b"\xff\xd8\xfffake", "image/jpeg")},
                     headers={"x-teacher-token": classroom["teacher_token"]})
     assert r.status_code == 422 and "GEMINI_API_KEY" in r.json()["detail"]
 

@@ -8,6 +8,8 @@ const PARTS: [string, string[]][] = [
     "Your name, your email and whether you teach or study. The email is only for signing in: we send nothing to it, and we don't check that it's yours.",
     "Your password and recovery code are kept as one-way hashes, so nobody can read them, including us.",
     "If you turn on two-step sign-in, we keep the key your authenticator app shares with us, and one-way hashes of your backup codes. Turning it off deletes them.",
+    "For each device you sign in on, we keep its kind, such as \"Chrome on Android\", and when it was last used. Your account page shows them.",
+    "A security log notes sign-ins, password changes and deletions, with your account's number but no name, email or address. It can't be edited, so it stays after an account is deleted.",
     "One cookie keeps you signed in for 30 days after your last visit. There are no advertising or tracking cookies.",
   ]],
   ["Without an account", [
