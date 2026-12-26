@@ -7,8 +7,20 @@ const HELPS = [
   ["Waits for the class", "Lessons can move on by themselves, and stop when too many students tap “I'm lost”."],
   ["Looks at drawings", "A student draws an idea from memory, and hears what they got and what is missing."],
   ["Runs the room", "A timer the back row can see, and a fair pick that asks everyone once before anyone twice."],
-  ["Speaks English and Hindi", "Any lesson can be replayed at home as a narrated story."],
+  ["Reads itself aloud", "Any lesson can be replayed at home as a narrated story."],
   ["Prints on one page", "The lesson, its key points and a quiz, for students without a phone."],
+];
+
+/** What keeps students from following a lesson, where that is shown, and what MindStage does about it. */
+const GAPS: { does: string; how: string; go: [string, string]; why: string; source: [string, string] }[] = [
+  { does: "In their own language", how: "Read the lesson, its questions and its handout in any of 12 languages. The English terms stay beside the words, because exams use them.", go: ["/join", "Join a class"],
+    why: "In a review of 45 studies, children taught in the language they speak at home understood more of what they read and wrote better.", source: ["https://doi.org/10.1002/cl2.1351", "Campbell Systematic Reviews, 2023"] },
+  { does: "From what they already know", how: "Before a lesson, three quick questions show which basics the class is missing. Any of them can be taught first.", go: ["/board", "Make a lesson"],
+    why: "In a study of students from Delhi's government schools, those in class 9 were about four and a half years behind in maths.", source: ["https://www.nber.org/papers/w22923", "Muralidharan, Singh and Ganimian"] },
+  { does: "With or without internet", how: "A lesson opened once stays on the device, with its pictures and questions. Revision answers are sent when the connection is back.", go: ["/board", "Open a lesson"],
+    why: "67.4% of schools in India have internet. The rest, about one in three, don't.", source: ["https://static.pib.gov.in/WriteReadData/specificdocs/documents/2026/aug/doc2026817960201.pdf", "UDISE+ 2025-26, Ministry of Education"] },
+  { does: "By thinking, not copying", how: "Stuck on a question? You get one hint at a time, then the step before it if it still isn't clear.", go: ["/stuck", "Get a hint"],
+    why: "Nearly 1,000 students practised maths with AI. With a plain chatbot they scored 17% lower in the exam than students without AI. With hints instead of answers, that harm mostly went away.", source: ["https://doi.org/10.1073/pnas.2422633122", "Bastani and others, PNAS 2025"] },
 ];
 
 const Dots = ({ n, children }: { n: number; children: React.ReactNode }) => (
@@ -46,6 +58,18 @@ export default function Home() {
           </div>
           <ClarityRow items={[{ big: "1 day", text: "after missing it", figure: "leaf", k: 0.3 }, { big: "3 days", text: "later", figure: "leaf", k: 0.5 },
             { big: "7 days", text: "later", figure: "leaf", k: 0.68 }, { big: "16 days", text: "answers from memory", figure: "leaf", k: 1 }]} />
+        </div>
+      </section>
+
+      <section className="pt-20 md:pt-32">
+        <h2 className="max-w-[17em] !text-[clamp(1.9rem,3.6vw,3.1rem)]">Every student can follow the lesson</h2>
+        <div className="mt-10">
+          {GAPS.map((g) => (
+            <div key={g.does} className="grid gap-x-20 gap-y-4 border-t border-line py-8 lg:grid-cols-2">
+              <div><h3 className="!text-[1.45rem]">{g.does}</h3><p className="mt-2">{g.how}</p><a href={g.go[0]} className="link mt-1 inline-block py-2.5">{g.go[1]}</a></div>
+              <p className="text-soft lg:pt-1">{g.why} <a href={g.source[0]} className="underline underline-offset-4 hover:text-ink">{g.source[1]}</a></p>
+            </div>
+          ))}
         </div>
       </section>
 

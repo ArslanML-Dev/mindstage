@@ -101,7 +101,6 @@ async function ask<T>(path: string, init?: Init): Promise<T> {
 }
 
 export const tokenKey = (code: string) => `mindstage-teacher-${code}`;
-export type NarrationOut = { lang: "en" | "hi"; engine: string; scenes: string[] };
 
 export type ReviewOut = { correct: boolean; back_in_days: number };
 export type PlanCard = {

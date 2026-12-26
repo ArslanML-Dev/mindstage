@@ -286,18 +286,6 @@ class InsightsOut(BaseModel):
     insights: Insights
 
 
-# ---------- Story mode narration ----------
-
-class NarrationIn(BaseModel):
-    lang: Literal["en", "hi"] = "en"
-
-
-class NarrationOut(BaseModel):
-    lang: Literal["en", "hi"]
-    engine: str
-    scenes: Annotated[list[Annotated[str, Field(max_length=1500)]], Field(min_length=1, max_length=6)]
-
-
 # ---------- Teacher cue cards and the revision challenge round ----------
 
 class Cue(BaseModel):

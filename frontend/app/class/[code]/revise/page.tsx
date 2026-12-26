@@ -4,8 +4,11 @@ import { use, useEffect, useMemo, useState } from "react";
 import { BOX_DAYS, cardsOf, dueCards, grade, loadDeck, nextDueText, saveDeck, shuffledOrder, type Card, type Deck } from "@/lib/revise";
 import QuizCard from "@/components/QuizCard";
 import TopicPicture from "@/components/TopicPicture";
+import LanguagePicker from "@/components/LanguagePicker";
 import Spinner from "@/components/Spinner";
-import { api, sendReview, type MCQ } from "@/lib/api";
+import { api, type MCQ } from "@/lib/api";
+import { inLang, useSaid } from "@/lib/language";
+import { answerReview } from "@/lib/later";
 import { useAccount } from "@/lib/account";
 import { currentName, existingKey } from "@/lib/student";
 import { useLesson } from "@/lib/useLesson";
@@ -26,8 +29,8 @@ export default function Revise({ params }: { params: Promise<{ code: string }> }
   const [extra, setExtra] = useState<Card[]>([]);
   const [challengeMsg, setChallengeMsg] = useState("");
   const [loadingChallenge, setLoadingChallenge] = useState(false);
-  const [unsaved, setUnsaved] = useState(false);
-  const lesson = data?.lesson;
+  const [unsaved, setUnsaved] = useState<"" | "later" | "lost">("");
+  const lesson = data?.lesson, { want, setWant, lang, lesson: shown, busy } = useSaid(code, data);
   const cards = useMemo(() => (lesson ? [...cardsOf(lesson), ...extra] : []), [lesson, extra]);
 
   useEffect(() => {
@@ -56,11 +59,11 @@ export default function Revise({ params }: { params: Promise<{ code: string }> }
   }
 
   if (error) return <p className="mt-20 text-center text-soft">{error} <Link href={`/class/${code}`} className="link">Back to class</Link></p>;
-  if (!lesson || !queue) return <div className="grid gap-10 py-10 md:grid-cols-2" role="status" aria-label="Opening your questions"><div className="shimmer aspect-square" /><div className="shimmer h-72 self-center" /></div>;
+  if (!lesson || !shown || !queue) return <div className="grid gap-10 py-10 md:grid-cols-2" role="status" aria-label="Opening your questions"><div className="shimmer aspect-square" /><div className="shimmer h-72 self-center" /></div>;
 
   const mastered = cards.filter((c) => (deck[c.id]?.box ?? 0) >= 3).length;
   const card = queue[0];
-  const mcqOf = (c: Card) => c.mcq ?? lesson.scenes[c.scene].mcqs[c.q];
+  const mcqOf = (c: Card) => c.mcq ?? shown.scenes[c.scene].mcqs[c.q];
 
   function choose(oi: number) {
     if (picked !== null || !card || !lesson) return;
@@ -72,8 +75,8 @@ export default function Revise({ params }: { params: Promise<{ code: string }> }
     // Students who joined a class also have it counted in My progress. Challenge cards aren't part of the lesson.
     const name = currentName(), key = existingKey(name);
     if ((account || key) && data && !card.mcq) {
-      sendReview(code, key, { student: account?.name || name, lesson_id: data.lesson_id, scene: card.scene, question: card.q, choice: oi })
-        .catch(() => setUnsaved(true));
+      answerReview(code, key, { student: account?.name || name, lesson_id: data.lesson_id, scene: card.scene, question: card.q, choice: oi })
+        .then((how) => { if (how !== "sent") setUnsaved(how); });
     }
   }
 
@@ -89,7 +92,7 @@ export default function Revise({ params }: { params: Promise<{ code: string }> }
     setDone(done + 1);
   }
 
-  const sc = card && !card.mcq ? lesson.scenes[card.scene] : null;
+  const sc = card && !card.mcq ? shown.scenes[card.scene] : null, words = inLang(card?.mcq ? "en" : lang);
   const q = card && mcqOf(card);
   const right = !!q && picked === q.answer_index;
   const known = cards.length ? mastered / cards.length : 0;
@@ -98,15 +101,15 @@ export default function Revise({ params }: { params: Promise<{ code: string }> }
     <div className="pb-8">
       <div className="flex flex-wrap items-center justify-between gap-x-5 text-soft">
         <p>Revising {lesson.topic}. You know <b className="text-ink tabular-nums">{mastered} of {cards.length}</b></p>
-        <Link href={`/class/${code}`} className="link inline-block py-2.5">Back to the class</Link>
+        <span className="flex items-center gap-3"><LanguagePicker value={want} onChange={setWant} busy={busy} /><Link href={`/class/${code}`} className="link inline-block py-2.5">Back to the class</Link></span>
       </div>
 
       {card && q ? (
         <div className="mt-4 grid items-center gap-6 md:grid-cols-2 md:gap-20">
-          <TopicPicture key={done} name={sc?.title ?? lesson.topic} visual={sc?.visual} start={0.2} clarity={right ? 1 : 0.35} count={4200} className="max-md:mx-auto max-md:max-w-[min(240px,60vw)]" />
-          <QuizCard key={`${card.id}-${done}`} topic={sc ? sc.title : "A harder question"} q={q} order={order} picked={picked} onPick={choose}>
-            <p><b className="block text-[1.2rem]">{right ? "That's right" : "Not this time"}</b>{q.why}</p>
-            {!right && sc?.analogy && <p className="text-soft">{sc.analogy}</p>}
+          <TopicPicture key={done} name={sc ? lesson.scenes[card.scene].title : lesson.topic} visual={sc?.visual} start={0.2} clarity={right ? 1 : 0.35} count={4200} className="max-md:mx-auto max-md:max-w-[min(240px,60vw)]" />
+          <QuizCard key={`${card.id}-${done}`} topic={sc ? sc.title : "A harder question"} q={q} order={order} picked={picked} onPick={choose} said={words}>
+            <p><b className="block text-[1.2rem]">{right ? "That's right" : "Not this time"}</b><span {...words}>{q.why}</span></p>
+            {!right && sc?.analogy && <p className="text-soft" {...words}>{sc.analogy}</p>}
             <p className="text-soft">{right ? `It comes back in ${BOX_DAYS[deck[card.id].box]} day${BOX_DAYS[deck[card.id].box] === 1 ? "" : "s"}.` : "You'll see it again in a moment."}</p>
             <button onClick={nextCard} autoFocus className="btn">Next question</button>
           </QuizCard>
@@ -136,7 +139,7 @@ export default function Revise({ params }: { params: Promise<{ code: string }> }
             {challengeMsg && <p className="w-full text-warn" role="status">{challengeMsg}</p>}
           </div>
         )}
-        {unsaved && <p className="text-warn" role="status">Some answers couldn&apos;t reach the server, so they won&apos;t show in your progress.</p>}
+        {unsaved && <p className={unsaved === "lost" ? "text-warn" : ""} role="status">{unsaved === "lost" ? "Some answers couldn't reach the server, so they won't show in your progress." : "No connection. Your answers are kept on this device and sent when it's back."}</p>}
         <p>If you joined this class, your teacher can see which topics you revised. <Link href="/me" className="link">See all your progress</Link></p>
       </div>
     </div>

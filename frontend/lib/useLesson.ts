@@ -1,6 +1,7 @@
 "use client";
 import { useEffect, useState } from "react";
 import { api, ApiError, type LessonOut } from "./api";
+import { dropLesson, keepLesson, keptLesson } from "./keep";
 
 /** While later ideas are still being written, look again every few seconds until the lesson is whole. */
 export function useRest(code: string, data: LessonOut | null, setData: (d: LessonOut) => void, seconds = 4) {
@@ -15,17 +16,22 @@ export function useRest(code: string, data: LessonOut | null, setData: (d: Lesso
   }, [code, writing, id, seconds, setData]);
 }
 
-/** Load a class's lesson once (for the self-paced pages: story, revise, handout). */
+/** Load a class's lesson once (for the board, story, revise and handout). A copy kept on this device shows at once, and is all there is without internet. */
 export function useLesson(code: string) {
   const [data, setData] = useState<LessonOut | null>(null);
   const [error, setError] = useState("");
   const [missing, setMissing] = useState(false); // no such class or no lesson yet, as opposed to a failed load
   useEffect(() => {
-    api<LessonOut>(`/api/classrooms/${code}/lesson`).then(setData).catch((e: Error) => {
-      setMissing(e instanceof ApiError && e.status === 404);
+    const kept = keptLesson(code);
+    if (kept) setData(kept);
+    api<LessonOut>(`/api/classrooms/${code}/lesson`).then((d) => { if (d.lesson_id !== kept?.lesson_id) setData(d); else keepLesson(code, d); }).catch((e: Error) => {
+      const gone = e instanceof ApiError && e.status === 404;
+      if (gone) { dropLesson(code); setData(null); } else if (kept) return;
+      setMissing(gone);
       setError(e.message);
     });
   }, [code]);
+  useEffect(() => { if (data) keepLesson(code, data); }, [code, data]);
   useRest(code, data, setData);
   return { data, error, missing };
 }

@@ -6,18 +6,19 @@ import SceneView from "./SceneView";
 import Sheet from "./Sheet";
 import type { Lesson } from "@/lib/api";
 import { savePicture, type Ink } from "@/lib/ink";
+import type { Lang } from "@/lib/language";
 import type { InkState } from "@/lib/useInk";
 
-type StageProps = { lesson: Lesson; scene: number; board: InkState; ink?: Ink | null; big?: boolean; spoken?: number; children?: React.ReactNode };
+type StageProps = { lesson: Lesson; scene: number; board: InkState; ink?: Ink | null; big?: boolean; spoken?: number; lang?: Lang; children?: React.ReactNode };
 
 /** What the class is looking at: the current idea, with ink on its picture once there is any, or a blank page. */
-export function Stage({ lesson, scene, board, ink = null, big, spoken, children }: StageProps) {
+export function Stage({ lesson, scene, board, ink = null, big, spoken, lang, children }: StageProps) {
   const page = board.page || `s${scene}`, strokes = board.at(page), current = lesson.scenes[scene];
   const draw = { strokes, ink, onAdd: (s: (typeof strokes)[number]) => board.change(page, [s], []), onErase: (gone: typeof strokes) => board.change(page, [], gone) };
   if (board.page) return <Sheet key={page} {...draw} label={`Whiteboard, page ${board.page.slice(1)}`} className="sheet-page" />;
-  if (!ink && !strokes.length) return <SceneView scene={current} big={big} spoken={spoken}>{children}</SceneView>;
+  if (!ink && !strokes.length) return <SceneView scene={current} big={big} spoken={spoken} lang={lang}>{children}</SceneView>;
   return (
-    <SceneView scene={current} big={big} spoken={spoken} sheet={(focus, onFocus) => <Sheet key={page} {...draw} visual={current.visual} focus={focus} onFocus={onFocus} label={`${current.title}, with your teacher's drawing on it`} />}>{children}</SceneView>
+    <SceneView scene={current} big={big} spoken={spoken} lang={lang} sheet={(focus, onFocus) => <Sheet key={page} {...draw} visual={current.visual} focus={focus} onFocus={onFocus} label={`${current.title}, with your teacher's drawing on it`} />}>{children}</SceneView>
   );
 }
 

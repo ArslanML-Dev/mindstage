@@ -15,7 +15,7 @@ const PAGES: Hit[] = [
   { href: "/plan", name: "Plan a chapter", text: "Every period, with dates", icon: "plan", words: "planner periods timetable calendar syllabus homework" },
   { href: "/teach", name: "Start a live class", text: "Students follow on their phones", icon: "join", words: "code online class students quiz whiteboard" },
   { href: "/teach/overview", name: "Class report", text: "What to teach again, and who needs help", icon: "bars", words: "report weak topics students marks" },
-  { href: "/stuck", name: "I'm stuck", text: "Hints first, then the answer", icon: "help", words: "help doubt homework question solve photo hint" },
+  { href: "/stuck", name: "I'm stuck", text: "Hints first, then the answer", icon: "help", words: "help doubt homework question solve photo hint basics language" },
   { href: "/join", name: "Join a class", text: "With the code from the teacher", icon: "join", words: "code student enter" },
   { href: "/me", name: "My progress", text: "Today's questions, and what is shaky", icon: "again", words: "revise revision practice weak streak" },
   { href: "/explore", name: "Explore in 3D", text: `${MODELS.length} models to turn and open`, icon: "cube", words: "models library 3d science" },

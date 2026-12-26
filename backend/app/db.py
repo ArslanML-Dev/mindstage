@@ -222,7 +222,7 @@ class Sketch(Base):
 
 
 class AICache(Base):
-    """Shared cache of AI responses (re-explanations, doubt answers, narration), keyed by a SHA-256."""
+    """Shared cache of AI responses (re-explanations, doubt answers, translations), keyed by a SHA-256."""
     __tablename__ = "ai_cache"
     key: Mapped[str] = mapped_column(String(64), primary_key=True)
     value: Mapped[dict] = mapped_column(JSON)

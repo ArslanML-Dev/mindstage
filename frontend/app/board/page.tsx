@@ -64,6 +64,7 @@ export default function NewBoard() {
       {mine.length > 0 && (
         <section className="mt-12">
           <h2>Teach one again</h2>
+          <p className="mt-2 text-soft">Lessons you have opened on this device also open without internet.</p>
           <ul className="mt-5 grid grid-cols-2 gap-x-5 gap-y-7 sm:grid-cols-3">
             {mine.map((c) => (
               <li key={c.code}>

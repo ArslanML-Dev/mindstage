@@ -23,6 +23,17 @@
 
 A word in the text has the colour of the part it names. Tap either one and that part comes forward while the rest fades.
 
+## Every student can follow the lesson
+
+In their own language, from what they already know, with or without internet.
+
+| What gets in the way | What MindStage does |
+|---|---|
+| Lessons in a language the student doesn't speak at home. A [review of 45 studies](https://doi.org/10.1002/cl2.1351) found better reading comprehension and writing when children were taught in their own | Lessons, questions, story and handout in 11 Indian languages, with the English terms kept beside the words |
+| Missing basics. In a [study of Delhi government school students](https://www.nber.org/papers/w22923), class 9 was about four and a half years behind in maths | **Check the basics first**: three questions before a lesson, and whatever the class misses can be taught first. **Stuck** offers the step before the question |
+| No internet. [67.4% of schools in India](https://static.pib.gov.in/WriteReadData/specificdocs/documents/2026/aug/doc2026817960201.pdf) have it | A lesson opened once stays on the device, and revision answers wait until the connection is back |
+| AI that gives the answer away. In a [trial with nearly 1,000 students](https://doi.org/10.1073/pnas.2422633122), a plain chatbot led to 17% lower exam marks; hints mostly removed the harm | **Stuck** gives one hint at a time |
+
 ## What the AI does
 
 | | |
@@ -32,7 +43,7 @@ A word in the text has the colour of the part it names. Tap either one and that 
 | **Answers the class** | Anyone can ask the board out loud. It answers only from today's notes and shows the lines it used. |
 | **Prepares the teacher** | For each idea: what to say, what to ask, and the mistake to expect. |
 | **Explains a mistake** | Why that exact wrong answer is wrong, with a new question on the same idea. |
-| **Speaks** | The board reads aloud, and any lesson can be replayed as a story in English or Hindi. |
+| **Speaks** | The board reads aloud, and any lesson can be read, printed or played as a story in 12 languages: English and 11 Indian ones. |
 
 ## Before and between classes
 
@@ -107,7 +118,7 @@ sequenceDiagram
 
 Every lesson also keeps three pages open after class:
 
-- **Story** `/class/CODE/story` plays the lesson by itself with a narrator, at the student's speed. The voice is the browser's own speech engine, so it costs nothing. Hindi is one Gemini translation per lesson, cached for the whole class.
+- **Story** `/class/CODE/story` plays the lesson by itself with a narrator, at the student's speed. The voice is the browser's own speech engine, so it costs nothing. Other languages are one Gemini call per lesson, then shared by the whole class.
 - **Revise** `/class/CODE/revise` turns the checkpoint questions into flashcards on a Leitner schedule. A right answer waits 1, 3, 7, then 16 days; a wrong one comes back two cards later. Options are shuffled, so you learn the answer and not its position. **Give me harder questions** asks Gemini for four new, harder questions, validated like the lesson's own.
 - **Handout** `/class/CODE/handout` prints the story, key points, a quiz and an answer key, for students without a phone in class.
 
@@ -169,7 +180,7 @@ What breaks first when a whole class shows up, and what I did about each ([full 
 | RAG: chunking, indexing, vector search | [`backend/app/rag.py`](backend/app/rag.py) |
 | Live rooms: join, leave, broadcast | [`backend/app/live.py`](backend/app/live.py) |
 | Rate limits and the per-socket token bucket | [`backend/app/ratelimit.py`](backend/app/ratelimit.py) |
-| Teacher notes, harder questions, translations | [`backend/app/ai.py`](backend/app/ai.py) (`cue_card`, `challenge`, `translate`) |
+| Teacher notes, harder questions, translations | [`backend/app/ai.py`](backend/app/ai.py) (`cue_card`, `challenge`), [`backend/app/languages.py`](backend/app/languages.py) |
 | The learning loop: spaced questions, weak topics, who needs help | [`backend/app/progress.py`](backend/app/progress.py) |
 | Shared AI cache in Postgres | [`backend/app/cache.py`](backend/app/cache.py) |
 | Accounts, sessions, moving guest work in | [`backend/app/accounts.py`](backend/app/accounts.py) |
