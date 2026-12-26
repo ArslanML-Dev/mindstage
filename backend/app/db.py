@@ -46,7 +46,7 @@ class User(Base):
     password_hash: Mapped[str] = mapped_column(String(200))
     recovery_hash: Mapped[str] = mapped_column(String(64))
     # Two-step sign-in (twostep.py). The secret has to be readable to check a code; it is useless without the password.
-    totp_secret: Mapped[str | None] = mapped_column(String(40))
+    totp_secret: Mapped[str | None] = mapped_column(String(200))  # encrypted, see vault.py
     totp_on: Mapped[bool] = mapped_column(default=False)
     totp_step: Mapped[int] = mapped_column(BigInteger, default=0)  # the last code used, so it can't be used twice
     backup_codes: Mapped[list] = mapped_column(JSON, default=list)  # SHA-256 hashes; each works once
@@ -59,8 +59,26 @@ class UserSession(Base):
     id: Mapped[int] = mapped_column(primary_key=True)
     user_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), index=True)
     token_hash: Mapped[str] = mapped_column(String(64), unique=True)
+    prev_hash: Mapped[str | None] = mapped_column(String(64), index=True)  # the token before this one
+    rotated_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    confirmed: Mapped[bool] = mapped_column(default=True)  # the browser has used the newest token
+    device: Mapped[str] = mapped_column(String(60), default="Unknown device")  # "Chrome on Android"
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now)
+    last_seen: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now)
     expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+
+
+class AuditLog(Base):
+    """What happened to accounts. Rows are chained and can't be edited (see audit.py). No link to users on purpose:
+    the row stays when the account goes."""
+    __tablename__ = "audit_log"
+    id: Mapped[int] = mapped_column(BigInteger, primary_key=True)
+    at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    user_id: Mapped[int | None] = mapped_column(Integer, index=True)
+    event: Mapped[str] = mapped_column(String(30))
+    detail: Mapped[str] = mapped_column(String(80))
+    prev_hash: Mapped[str] = mapped_column(String(64))
+    hash: Mapped[str] = mapped_column(String(64))
 
 
 class AccessToken(Base):

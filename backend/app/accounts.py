@@ -1,7 +1,7 @@
 """Accounts: sign up, sign in, sessions, and moving guest classes and progress into an account.
 
 Two tokens, because the site (Vercel) and this API (Render) are on different domains:
-- The session token lives 30 days in an HttpOnly cookie that page scripts can't read. The site forwards
+- The session token lives 30 days, changes every time it is used to refresh, and sits in an HttpOnly cookie that page scripts can't read. The site forwards
   /api/auth/* to this API, so the browser treats the cookie as the site's own (Safari blocks it otherwise).
 - The access token lives 15 minutes in the page's memory and is sent as a Bearer header on every other call and
   on the live socket. Those calls carry no cookie, so another site can't make them on someone's behalf.
@@ -14,15 +14,17 @@ from datetime import timedelta
 from threading import Semaphore
 
 from fastapi import APIRouter, Cookie, Depends, Header, HTTPException, Request, Response
-from sqlalchemy import String, and_, cast, delete, func, literal, select, update
+from cryptography.exceptions import InvalidKey
+from cryptography.hazmat.primitives.kdf.argon2 import Argon2id
+from sqlalchemy import String, and_, cast, delete, func, literal, or_, select, update
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session, aliased
 
-from . import ratelimit, twostep
-from .db import AccessToken, Answer, Classroom, Doubt, Lesson, LostSignal, Review, Sketch, User, UserSession, get_db, now
-from .schemas import (AccountOut, BackupCodes, ClaimIn, ClaimOut, CodeIn, LoginIn, MyClass, NameIn, PasswordChangeIn, PasswordIn,
+from . import audit, ratelimit, twostep, vault
+from .db import AccessToken, Answer, AuditLog, Classroom, Doubt, Lesson, LostSignal, Review, Sketch, User, UserSession, get_db, now
+from .schemas import (AccountOut, ActivityOut, BackupCodes, ClaimIn, ClaimOut, CodeIn, DeviceOut, LoginIn, MyClass, NameIn, PasswordChangeIn, PasswordIn,
                       ResetIn, SignedIn, SignUpIn, TwoStepOffIn, TwoStepStart)
-from .security import CODE_LETTERS, clean_name, hash_token, is_student_key, request_ip, student_id_for, token_matches
+from .security import CODE_LETTERS, clean_name, device_name, hash_token, is_student_key, request_ip, student_id_for, token_matches
 
 COOKIE = "__Host-mindstage"  # the prefix makes browsers insist on Secure, Path=/ and no other domain
 SESSION_DAYS = 30
@@ -31,31 +33,35 @@ _EMAIL = re.compile(r"^[^@\s<>]+@[^@\s<>.]+(\.[^@\s<>.]+)+\Z")
 _COMMON = {"password", "password1", "password123", "12345678", "123456789", "1234567890", "qwerty123", "qwertyuiop",
            "11111111", "00000000", "iloveyou", "abcd1234", "admin123", "mindstage"}
 
-# scrypt settings from the OWASP password storage guide, in the version that needs 16 MB, for a 512 MB server.
-_N, _R, _P = 2 ** 14, 8, 5
+# Argon2id with the OWASP password storage guide's settings: 19 MB, two passes, on a 512 MB server.
+_ARGON = {"length": 32, "iterations": 2, "lanes": 1, "memory_cost": 19_456}
 _hashing = Semaphore(2)  # a rush of sign-ins must not starve the live classes of memory and CPU
 
 
 # ---------- passwords ----------
 
-def _scrypt(password: str, salt: bytes, n: int, r: int, p: int) -> bytes:
-    with _hashing:
-        return hashlib.scrypt(password.encode(), salt=salt, n=n, r=r, p=p, maxmem=64 * 1024 * 1024, dklen=32)
-
-
 def hash_password(password: str) -> str:
     """The settings are stored with the hash, so they can be raised later without breaking old passwords."""
-    salt = secrets.token_bytes(16)
-    return f"scrypt${_N}${_R}${_P}${salt.hex()}${_scrypt(password, salt, _N, _R, _P).hex()}"
+    with _hashing:
+        return Argon2id(salt=secrets.token_bytes(16), **_ARGON).derive_phc_encoded(password.encode())
 
 
 def password_matches(password: str, stored: str) -> bool:
-    _, n, r, p, salt, digest = stored.split("$")
-    return secrets.compare_digest(_scrypt(password, bytes.fromhex(salt), int(n), int(r), int(p)).hex(), digest)
+    with _hashing:
+        if stored.startswith("scrypt$"):  # made before Argon2id; replaced at the next sign-in
+            _, n, r, p, salt, digest = stored.split("$")
+            made = hashlib.scrypt(password.encode(), salt=bytes.fromhex(salt), n=int(n), r=int(r), p=int(p),
+                                  maxmem=64 * 1024 * 1024, dklen=32)
+            return secrets.compare_digest(made.hex(), digest)
+        try:
+            Argon2id.verify_phc_encoded(password.encode(), stored)
+            return True
+        except InvalidKey:
+            return False
 
 
 # Checked when the email is unknown, so a wrong email takes as long as a wrong password.
-_NOBODY = f"scrypt${_N}${_R}${_P}${'00' * 16}${'00' * 32}"
+_NOBODY = hash_password(secrets.token_urlsafe(32))
 
 
 def _good_password(password: str, email: str) -> None:
@@ -80,10 +86,18 @@ def _recovery_code() -> str:
 def user_for_access(db: Session, token: str | None) -> User | None:
     if not token:
         return None
-    return db.scalar(select(User).join(UserSession, UserSession.user_id == User.id)
-                     .join(AccessToken, AccessToken.session_id == UserSession.id)
-                     .where(AccessToken.token_hash == hash_token(token), AccessToken.expires_at > now(),
-                            UserSession.expires_at > now()))
+    found = db.execute(select(User, UserSession, AccessToken.expires_at)
+                       .join(UserSession, UserSession.user_id == User.id)
+                       .join(AccessToken, AccessToken.session_id == UserSession.id)
+                       .where(AccessToken.token_hash == hash_token(token), AccessToken.expires_at > now(),
+                              UserSession.expires_at > now())).first()
+    if not found:
+        return None
+    user, session, until = found
+    if not session.confirmed and until >= session.rotated_at + timedelta(minutes=ACCESS_MINUTES):
+        session.confirmed = True  # it came with the newest cookie, so that cookie arrived (see _find_session)
+        db.commit()
+    return user
 
 
 def current_user(authorization: str | None = Header(None), db: Session = Depends(get_db)) -> User | None:
@@ -128,10 +142,11 @@ def _limit(request: Request) -> None:
     ratelimit.check("auth")
 
 
-def _start_session(db: Session, response: Response, user: User) -> UserSession:
+def _start_session(db: Session, request: Request, response: Response, user: User) -> UserSession:
     token = secrets.token_urlsafe(32)
     db.execute(delete(UserSession).where(UserSession.user_id == user.id, UserSession.expires_at < now()))
-    row = UserSession(user_id=user.id, token_hash=hash_token(token), expires_at=now() + timedelta(days=SESSION_DAYS))
+    row = UserSession(user_id=user.id, token_hash=hash_token(token), expires_at=now() + timedelta(days=SESSION_DAYS),
+                      device=device_name(request.headers.get("user-agent")))
     db.add(row)
     db.flush()
     _set_cookie(response, token)
@@ -162,9 +177,31 @@ def _account(user: User) -> AccountOut:
     return AccountOut(name=user.name, email=user.email, role=user.role, two_step=user.totp_on)
 
 
+GRACE = timedelta(seconds=60)  # two tabs can send the same token at the same moment
+
+
+def _find_session(db: Session, token: str | None, lock: bool = False) -> UserSession | None:
+    """The session a cookie belongs to. Its token is replaced at every refresh, and the one before it still works for
+    a minute, or longer if the browser never received the new one, because an answer can get lost on a school network.
+    After that, the old one can only be a copy, so the whole session ends."""
+    if not token:
+        return None
+    mine = hash_token(token)
+    find = select(UserSession).where(or_(UserSession.token_hash == mine, UserSession.prev_hash == mine),
+                                     UserSession.expires_at > now())
+    row = db.scalar(find.with_for_update() if lock else find)
+    if row and row.token_hash == mine:
+        row.confirmed = True
+    elif row and row.confirmed and row.rotated_at < now() - GRACE:
+        audit.record(db, "copied_sign_in", row.user_id, row.device)
+        db.delete(row)
+        db.commit()
+        return None
+    return row
+
+
 def cookie_session(token: str | None = Cookie(None, alias=COOKIE), db: Session = Depends(get_db)) -> UserSession:
-    row = db.scalar(select(UserSession).where(UserSession.token_hash == hash_token(token),
-                                              UserSession.expires_at > now())) if token else None
+    row = _find_session(db, token)
     if not row:
         raise HTTPException(401, "You're signed out.")
     return row
@@ -201,7 +238,9 @@ def sign_up(body: SignUpIn, request: Request, response: Response, db: Session = 
     except IntegrityError as e:  # two sign-ups with one email at the same moment
         db.rollback()
         raise taken from e
-    return _signed_in(db, response, user, _start_session(db, response, user), recovery)
+    session = _start_session(db, request, response, user)
+    audit.record(db, "signed_up", user.id, session.device)
+    return _signed_in(db, response, user, session, recovery)
 
 
 @auth.post("/login", response_model=SignedIn)
@@ -211,11 +250,18 @@ def log_in(body: LoginIn, request: Request, response: Response, db: Session = De
     ratelimit.check("auth_email", f"login:{hash_token(email)}")
     user = db.scalar(select(User).where(User.email == email))
     if not password_matches(body.password, user.password_hash if user else _NOBODY) or not user:
+        if user:
+            audit.record(db, "wrong_password", user.id, device_name(request.headers.get("user-agent")))
+            db.commit()
         raise HTTPException(401, "Wrong email or password.")
     if user.totp_on:
         db.refresh(user, with_for_update=True)
         twostep.check(user, body.code)
-    return _signed_in(db, response, user, _start_session(db, response, user))
+    if user.password_hash.startswith("scrypt$"):
+        user.password_hash = hash_password(body.password)
+    session = _start_session(db, request, response, user)
+    audit.record(db, "signed_in", user.id, session.device)
+    return _signed_in(db, response, user, session)
 
 
 @auth.post("/reset", response_model=SignedIn)
@@ -233,23 +279,35 @@ def reset_password(body: ResetIn, request: Request, response: Response, db: Sess
     recovery = _recovery_code()
     user.password_hash, user.recovery_hash = hash_password(body.new_password), hash_token(recovery)
     db.execute(delete(UserSession).where(UserSession.user_id == user.id))
-    return _signed_in(db, response, user, _start_session(db, response, user), recovery)
+    session = _start_session(db, request, response, user)
+    audit.record(db, "password_reset", user.id, session.device)
+    return _signed_in(db, response, user, session, recovery)
 
 
 @auth.post("/refresh", response_model=SignedIn)
-def refresh(response: Response, token: str | None = Cookie(None, alias=COOKIE),
-            session: UserSession = Depends(cookie_session), db: Session = Depends(get_db)):
-    """Swap the cookie for a new access token. Coming back within 30 days keeps someone signed in."""
-    if session.expires_at < now() + timedelta(days=SESSION_DAYS - 1):
+def refresh(request: Request, response: Response, token: str | None = Cookie(None, alias=COOKIE),
+            db: Session = Depends(get_db)):
+    """Swap the cookie for a new one and a new access token. Coming back within 30 days keeps someone signed in."""
+    session = _find_session(db, token, lock=True)
+    if not session:
+        raise HTTPException(401, "You're signed out.")
+    mine = hash_token(token)
+    if session.token_hash == mine or session.rotated_at < now() - GRACE:
+        fresh = secrets.token_urlsafe(32)
+        session.prev_hash, session.token_hash, session.confirmed = mine, hash_token(fresh), False
+        session.rotated_at = session.last_seen = now()
         session.expires_at = now() + timedelta(days=SESSION_DAYS)
-        _set_cookie(response, token)
+        session.device = device_name(request.headers.get("user-agent"))
+        _set_cookie(response, fresh)
+    # else: another tab has just been given the new cookie, and this browser has it too
     return _signed_in(db, response, db.get(User, session.user_id), session)
 
 
 @auth.post("/logout")
 def log_out(response: Response, token: str | None = Cookie(None, alias=COOKIE), db: Session = Depends(get_db)):
-    if token:
-        db.execute(delete(UserSession).where(UserSession.token_hash == hash_token(token)))
+    if session := _find_session(db, token):
+        audit.record(db, "signed_out", session.user_id, session.device)
+        db.delete(session)
         db.commit()
     _clear_cookie(response)
     return {"status": "signed out"}
@@ -258,8 +316,36 @@ def log_out(response: Response, token: str | None = Cookie(None, alias=COOKIE), 
 @auth.post("/logout-others")
 def log_out_others(session: UserSession = Depends(cookie_session), db: Session = Depends(get_db)):
     gone = db.execute(delete(UserSession).where(UserSession.user_id == session.user_id, UserSession.id != session.id))
+    if gone.rowcount:
+        audit.record(db, "others_signed_out", session.user_id, str(gone.rowcount))
     db.commit()
     return {"signed_out": gone.rowcount}
+
+
+@auth.post("/devices", response_model=list[DeviceOut])
+def my_devices(session: UserSession = Depends(cookie_session), db: Session = Depends(get_db)):
+    """Every browser signed in to this account, the latest first."""
+    rows = db.scalars(select(UserSession).where(UserSession.user_id == session.user_id, UserSession.expires_at > now())
+                      .order_by(UserSession.last_seen.desc()).limit(50))
+    return [DeviceOut(id=r.id, device=r.device, signed_in=r.created_at, last_seen=r.last_seen, here=r.id == session.id)
+            for r in rows]
+
+
+@auth.post("/devices/{device_id}/sign-out")
+def sign_out_device(device_id: int, session: UserSession = Depends(cookie_session), db: Session = Depends(get_db)):
+    row = db.scalar(select(UserSession).where(UserSession.id == device_id, UserSession.user_id == session.user_id))
+    if row:
+        audit.record(db, "device_signed_out", session.user_id, row.device)
+        db.delete(row)
+        db.commit()
+    return {"status": "signed out"}
+
+
+@auth.post("/activity", response_model=list[ActivityOut])
+def my_activity(session: UserSession = Depends(cookie_session), db: Session = Depends(get_db)):
+    """The last things that happened to this account, so its owner can spot what they didn't do."""
+    rows = db.scalars(select(AuditLog).where(AuditLog.user_id == session.user_id).order_by(AuditLog.id.desc()).limit(20))
+    return [ActivityOut(at=r.at, event=r.event, detail=r.detail) for r in rows]
 
 
 @auth.post("/password")
@@ -269,6 +355,7 @@ def change_password(body: PasswordChangeIn, session: UserSession = Depends(cooki
     _good_password(body.new_password, user.email)
     user.password_hash = hash_password(body.new_password)
     db.execute(delete(UserSession).where(UserSession.user_id == user.id, UserSession.id != session.id))
+    audit.record(db, "password_changed", user.id, session.device)
     db.commit()
     return {"status": "changed"}
 
@@ -279,6 +366,7 @@ def new_recovery_code(body: PasswordIn, response: Response, session: UserSession
     user = _with_password(db, session, body.password)
     recovery = _recovery_code()
     user.recovery_hash = hash_token(recovery)
+    audit.record(db, "new_recovery_code", user.id, session.device)
     db.commit()
     response.headers["Cache-Control"] = "no-store"
     return {"recovery_code": recovery}
@@ -291,10 +379,11 @@ def start_two_step(body: PasswordIn, response: Response, session: UserSession = 
     user = _with_password(db, session, body.password)
     if user.totp_on:
         raise HTTPException(409, "Two-step sign-in is already on.")
-    user.totp_secret = twostep.new_secret()
+    secret = twostep.new_secret()
+    user.totp_secret = vault.seal(secret, twostep.owner(user))
     db.commit()
     response.headers["Cache-Control"] = "no-store"
-    return TwoStepStart(secret=user.totp_secret, uri=twostep.uri(user.totp_secret, user.email))
+    return TwoStepStart(secret=secret, uri=twostep.uri(secret, user.email))
 
 
 @auth.post("/two-step/confirm", response_model=BackupCodes)
@@ -308,6 +397,7 @@ def confirm_two_step(body: CodeIn, response: Response, session: UserSession = De
         raise HTTPException(422, "That code isn't right. Use the one showing now, and check your phone's clock is set by the network.")
     user.totp_on = True
     codes = twostep.new_backup_codes(user)
+    audit.record(db, "two_step_on", user.id, session.device)
     db.commit()
     response.headers["Cache-Control"] = "no-store"
     return BackupCodes(account=_account(user), backup_codes=codes)
@@ -319,6 +409,7 @@ def stop_two_step(body: TwoStepOffIn, session: UserSession = Depends(cookie_sess
     db.refresh(user, with_for_update=True)
     twostep.check(user, body.code)
     twostep.turn_off(user)
+    audit.record(db, "two_step_off", user.id, session.device)
     db.commit()
     return _account(user)
 
@@ -330,6 +421,7 @@ def delete_account(body: PasswordIn, response: Response, session: UserSession = 
     class totals, without a name."""
     user = _with_password(db, session, body.password)
     forget_student(db, f"user:{user.id}")
+    audit.record(db, "account_deleted", user.id)
     db.delete(user)  # sessions and classes go with it
     db.commit()
     _clear_cookie(response)
@@ -362,6 +454,7 @@ def delete_class(code: str, user: User = Depends(require_user), db: Session = De
     if not room:
         raise HTTPException(404, "You have no class with that code.")
     db.execute(delete(Classroom).where(Classroom.id == room.id))
+    audit.record(db, "class_deleted", user.id, room.code)
     db.commit()
     return {"status": "deleted"}
 

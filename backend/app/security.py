@@ -65,6 +65,20 @@ def request_ip(request: Request) -> str:
     return client_ip(request.headers, request.client.host if request.client else None)
 
 
+_BROWSERS = (("Edg", "Edge"), ("OPR/", "Opera"), ("SamsungBrowser", "Samsung Internet"), ("Firefox", "Firefox"),
+             ("FxiOS", "Firefox"), ("CriOS", "Chrome"), ("Chrome", "Chrome"), ("Safari", "Safari"))
+_SYSTEMS = (("Android", "Android"), ("iPhone", "iPhone"), ("iPad", "iPad"), ("CrOS", "Chromebook"),
+            ("Windows", "Windows"), ("Mac OS", "Mac"), ("Linux", "Linux"))
+
+
+def device_name(user_agent: str | None) -> str:
+    """"Chrome on Android": enough to recognise your own device. The full browser string is not kept."""
+    ua = user_agent or ""
+    browser = next((name for mark, name in _BROWSERS if mark in ua), "")
+    system = next((name for mark, name in _SYSTEMS if mark in ua), "")
+    return " on ".join(p for p in (browser, system) if p) or "Unknown device"
+
+
 class HardeningMiddleware:
     """Rejects oversized bodies early and adds security headers to every HTTP response."""
 
@@ -74,17 +88,30 @@ class HardeningMiddleware:
     async def __call__(self, scope: Scope, receive: Receive, send: Send):
         if scope["type"] != "http":
             return await self.app(scope, receive, send)
+        seen, refused = 0, False
         length = dict(scope["headers"]).get(b"content-length")
         if length and length.isdigit() and int(length) > MAX_BODY:
             return await JSONResponse({"detail": "That upload is too large (10 MB max)."}, 413)(scope, receive, send)
 
+        async def counted():
+            """A body sent in pieces has no length up front, so it is counted as it arrives."""
+            nonlocal seen, refused
+            message = await receive()
+            seen += len(message.get("body", b""))
+            if seen > MAX_BODY and not refused:
+                refused = True
+                await JSONResponse({"detail": "That upload is too large (10 MB max)."}, 413)(scope, receive, send)
+            return {"type": "http.disconnect"} if refused else message
+
         async def send_with_headers(message):
+            if refused:
+                return
             if message["type"] == "http.response.start":
                 message.setdefault("headers", [])
                 message["headers"] = list(message["headers"]) + HEADERS
             await send(message)
 
-        await self.app(scope, receive, send_with_headers)
+        await self.app(scope, counted, send_with_headers)
 
 
 class RedactTokens:

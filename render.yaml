@@ -12,5 +12,5 @@ services:
         sync: false # Neon pooled connection string, set in the Render dashboard
       - key: GEMINI_API_KEY
         sync: false # paste it in the Render dashboard
-      - key: CORS_ORIGINS
-        value: "*"
+      - key: FIELD_KEY
+        generateValue: true # encrypts two-step secrets and signs the audit log; never change it

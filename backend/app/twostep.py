@@ -13,6 +13,7 @@ from urllib.parse import quote
 
 from fastapi import HTTPException
 
+from . import vault
 from .db import User
 from .security import CODE_LETTERS, hash_token
 
@@ -37,13 +38,17 @@ def uri(secret: str, email: str) -> str:
     return f"otpauth://totp/MindStage:{name}?secret={secret}&issuer=MindStage"
 
 
+def owner(user: User) -> str:
+    return f"totp:{user.id}"
+
+
 def app_code_ok(user: User, code: str) -> bool:
     """Accepts the code before and after too, because phone clocks drift. A code works once."""
     code = re.sub(r"\D", "", code)
-    here = int(time.time()) // STEP
+    here, secret = int(time.time()) // STEP, vault.unseal(user.totp_secret, owner(user))
     for step in (here - 1, here, here + 1):
-        if step > user.totp_step and secrets.compare_digest(code_at(user.totp_secret, step), code):
-            user.totp_step = step
+        if step > user.totp_step and secrets.compare_digest(code_at(secret, step), code):
+            user.totp_step, user.totp_secret = step, vault.seal(user.totp_secret, owner(user))
             return True
     return False
 

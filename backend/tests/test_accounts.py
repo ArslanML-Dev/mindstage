@@ -47,7 +47,7 @@ def test_cookie_is_locked_down_and_nothing_is_stored_in_the_clear():
     assert r.headers["cache-control"] == "no-store" and r.json()["account"]["email"] == "asha@school.in"
     with SessionLocal() as db:
         user, session, access = db.scalar(select(User)), db.scalar(select(UserSession)), db.scalar(select(AccessToken))
-    assert PASSWORD not in user.password_hash and user.password_hash.startswith("scrypt$")
+    assert PASSWORD not in user.password_hash and user.password_hash.startswith("$argon2id$")
     assert session.token_hash != b.cookies[COOKIE] and access.token_hash != r.json()["access_token"]
     assert user.recovery_hash != r.json()["recovery_code"]
 
