@@ -1,0 +1,21 @@
+# MindStage
+
+> Type a topic and MindStage draws the lesson for a classroom board. Students follow, answer, and revise what they missed.
+
+Made by Arslan Khan (https://arslan-portfolio-dusky.vercel.app). No account needed. Lessons are written by AI, so a teacher should check them. They can be shown in 11 Indian languages as well as English.
+
+## For teachers
+- [Teach on the board](https://mindstage-ai.vercel.app/board): a topic becomes a full-screen lesson with questions
+- [Start a live class](https://mindstage-ai.vercel.app/teach): students follow on their own screens
+- [Plan a chapter](https://mindstage-ai.vercel.app/plan)
+- [Several classes in one room](https://mindstage-ai.vercel.app/plan/room)
+- [Reading and numbers check](https://mindstage-ai.vercel.app/reading): two minutes, counts only, no names
+
+## For students
+- [Explore in 3D](https://mindstage-ai.vercel.app/explore): models to turn and open, such as the heart, a cell and DNA
+- [Stuck on a question](https://mindstage-ai.vercel.app/stuck): one hint at a time
+- [Join a class](https://mindstage-ai.vercel.app/join)
+
+## About
+- [What we keep](https://mindstage-ai.vercel.app/privacy)
+- [Source code](https://github.com/ArslanML-Dev/mindstage)

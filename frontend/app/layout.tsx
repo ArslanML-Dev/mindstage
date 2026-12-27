@@ -15,6 +15,10 @@ import "./globals.css";
 const atkinson = Atkinson_Hyperlegible_Next({ subsets: ["latin"], variable: "--font-atkinson", adjustFontFallback: false });
 
 export const metadata: Metadata = {
+  metadataBase: new URL("https://mindstage-ai.vercel.app"),
+  alternates: { canonical: "./" },
+  openGraph: { type: "website", siteName: "MindStage", locale: "en_IN", url: "./" },
+  twitter: { card: "summary_large_image" },
   title: "MindStage · see the idea",
   description: "Type a topic and MindStage draws the lesson for your classroom board. Students follow, answer, and revise what they missed.",
 };
