@@ -904,11 +904,11 @@ DEMO_LESSON = {
 }
 
 
-def ask_json(shape, contents, check=lambda out: True, seconds: int = QUICK_SECONDS):
+def ask_json(shape, contents, check=lambda out: True, seconds: int = QUICK_SECONDS, models: list[str] = QUICK_MODELS):
     """Ask up to MAX_TRIES times for JSON that fits `shape`. The person sees one plain sentence if it never does."""
     try:
         for attempt in range(1, MAX_TRIES + 1):
-            data, engine = _json_call(contents, 0.4, seconds, models=QUICK_MODELS)
+            data, engine = _json_call(contents, 0.4, seconds, models=models)
             try:
                 out = shape.model_validate(data)
                 if check(out):

@@ -16,7 +16,7 @@ export default function AtWork({ topic, lang, onClose }: { topic: string; lang: 
   useEffect(() => {
     let on = true;
     setError(""); setWork(null);
-    api<Work>("/api/study/work", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ topic: topic.slice(0, 120), level: keptLevel(), lang }), timeoutMs: 90_000, retries: 2 })
+    api<Work>("/api/study/work", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ topic: topic.slice(0, 120), level: keptLevel(), lang }), timeoutMs: 180_000, retries: 2 })
       .then((w) => { if (on) setWork(w); }).catch((e: Error) => { if (on) setError(e.message); });
     return () => { on = false; };
   }, [topic, lang, tries]);

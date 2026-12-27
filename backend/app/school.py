@@ -16,7 +16,7 @@ from .security import request_ip
 from .study import LEVELS, Level, fit_minutes
 
 router = APIRouter(prefix="/api/study", tags=["study"])
-VERSION = 1  # bump when a prompt here changes
+VERSION = 2  # bump when a prompt here changes
 
 Line = Annotated[str, Field(min_length=1, max_length=300)]
 Name = Annotated[str, Field(min_length=1, max_length=100)]
@@ -103,7 +103,7 @@ def room(body: RoomIn, request: Request, db: Session = Depends(get_db)):
         return RoomOut.model_validate(hit)
     prompt = ROOM_PROMPT.format(classes=", ".join(map(str, body.classes)), count=len(body.classes), minutes=body.minutes,
                                 topic=body.topic, note=note or "none", lang=NAMES[body.lang])
-    out, engine = ai.ask_json(Room, prompt, seconds=ai.LESSON_SECONDS, check=lambda r: _room_works(r, body.classes)
+    out, engine = ai.ask_json(Room, prompt, seconds=ai.LESSON_SECONDS, models=ai.LESSON_MODELS, check=lambda r: _room_works(r, body.classes)
                               and in_script(body.lang, r.goals + [t for s in r.steps for t in s.does]))
     done = RoomOut(engine=engine, classes=body.classes, **fit_minutes(out, body.minutes).model_dump())
     cache.put(db, key, done.model_dump())
@@ -148,7 +148,10 @@ Exactly 3 jobs that differ: one a student meets in their own town or village, on
 Jobs are open to everyone: never tie one to women, men, caste or region. Promise no salary.
 The task takes 30 to 60 minutes, costs nothing, needs no internet, and ends in something to show: a measured table, a drawing to scale, a
 notice, a small thing that works, a decision with reasons. It cannot be finished by copying from a book.
-It must be safe for a child without an adult: no mains electricity, fire, heat, chemicals, medicine, blades, heights, water bodies or traffic, and
+Prefer to measure, count, compare, design, explain or decide. Use an experiment only if its result surely shows within the hour, and never
+let "good" depend on a result that may not happen.
+It must be safe for a child without an adult: never touch, move, open or look behind anything electrical (give typical values in the steps
+instead), and no fire, heat, chemicals, medicine, blades, heights, water bodies or traffic, and
 no collecting of names, health or money details from people.
 Write everything in {lang}. Plain words, no markdown, no LaTeX."""
 
@@ -171,6 +174,7 @@ def work(body: WorkIn, request: Request, db: Session = Depends(get_db)):
     with cache.turn(db, key) as hit:
         if not hit:
             out, engine = ai.ask_json(Work, WORK_PROMPT.format(level=LEVELS[body.level], topic=body.topic, lang=NAMES[body.lang]),
+                                      seconds=ai.LESSON_SECONDS, models=ai.LESSON_MODELS,  # what a child is told to do deserves the better model
                                       check=lambda w: in_script(body.lang, [w.task, w.story, *w.steps, *w.good, *(t for j in w.jobs for t in (j.who, j.uses))]))
             hit = {**out.model_dump(), "engine": engine}
             cache.put(db, key, hit)
