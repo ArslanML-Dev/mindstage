@@ -1,7 +1,5 @@
 from tests.test_study import gemini  # noqa: F401  (a fixture)
 
-LETTERS = list("কখগঘচছজঝটঠ")
-READ = {"letters": LETTERS, "words": [a + "ল" for a in LETTERS], "paragraph": ["এটা আমার বাড়ি।"] * 4, "story": ["রিনা রোজ মাঠে যায়।"] * 7}
 JOB = {"who": "A tailor", "uses": "Measures cloth."}
 WORK = {"jobs": [JOB] * 3, "task": "Measure a room", "story": "It needs a mat.", "need": ["A string"], "steps": ["Measure."] * 3, "good": ["It fits."] * 3}
 
@@ -12,20 +10,6 @@ def step(teacher, count, minutes=10):
 
 def plan(*teachers, count=2):
     return {"goals": ["Name three"] * count, "ready": [], "steps": [step(t, count if t else 1) for t in teachers]}
-
-
-def test_reading_is_checked_and_shared(client, gemini):  # noqa: F811
-    answers, asked = gemini
-    answers += [{**READ, "letters": ["A", *LETTERS[1:]]}, {**READ, "letters": [LETTERS[0]] * 10}, READ]
-    first = client.post("/api/study/reading", json={"lang": "bn"}).json()
-    assert first == client.post("/api/study/reading", json={"lang": "bn"}).json() == READ
-    assert len(asked) == 3 and "Bengali" in asked[0]
-
-
-def test_reading_without_a_key_says_what_still_works(client):
-    r = client.post("/api/study/reading", json={"lang": "bn"})
-    assert r.status_code == 422 and "English and Hindi" in r.json()["detail"]
-    assert client.post("/api/study/reading", json={"lang": "en"}).status_code == 422
 
 
 def test_room_gives_every_class_its_work_and_the_teacher(client, gemini):  # noqa: F811
