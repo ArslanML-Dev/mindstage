@@ -15,7 +15,7 @@ export default function SolidView({ model, hi = false, focus = -1, onFocus, open
   const canvas = useRef<HTMLCanvasElement>(null), box = useRef<HTMLDivElement>(null), tags = useRef<(HTMLButtonElement | null)[]>([]);
   const it = useRef<Solid | null>(null), [flat, setFlat] = useState(false), held = useRef(new Map<number, [number, number]>()), moved = useRef(0);
   const state = useRef({ labels, focus }); state.current = { labels, focus };
-  useImperativeHandle(solid, () => it.current!, []);
+  useImperativeHandle(solid, () => it.current!); // kept fresh: the model is made after the first draw
 
   useEffect(() => {
     const small = window.innerWidth < 800, placed: { x: number; y: number; w: number }[] = [];

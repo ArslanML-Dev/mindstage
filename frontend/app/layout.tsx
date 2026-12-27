@@ -1,5 +1,5 @@
 import type { Metadata, Viewport } from "next";
-import { Atkinson_Hyperlegible_Next } from "next/font/google";
+import { Atkinson_Hyperlegible_Next, Literata } from "next/font/google";
 import Link from "next/link";
 import Everywhere from "@/components/Everywhere";
 import Mark from "@/components/Mark";
@@ -13,6 +13,9 @@ import "./globals.css";
 
 // One family, drawn by the Braille Institute so that every letter stays distinct from the back of a room.
 const atkinson = Atkinson_Hyperlegible_Next({ subsets: ["latin"], variable: "--font-atkinson", adjustFontFallback: false });
+
+// Headings on the home page. Literata was drawn for reading books on screens, so it feels like a good textbook.
+const literata = Literata({ subsets: ["latin"], variable: "--font-book", display: "swap" });
 
 export const metadata: Metadata = {
   metadataBase: new URL("https://mindstage-ai.vercel.app"),
@@ -32,7 +35,7 @@ const THEME = `try{var t=localStorage.getItem("mindstage-theme");if(t)document.d
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
-    <html lang="en" className={atkinson.variable} suppressHydrationWarning>
+    <html lang="en" className={`${atkinson.variable} ${literata.variable}`} suppressHydrationWarning>
       <head><script dangerouslySetInnerHTML={{ __html: THEME }} /></head>
       <body className="min-h-screen font-sans antialiased">
         <a href="#main" className="skip">Skip to content</a>
