@@ -2,6 +2,7 @@
 import dynamic from "next/dynamic";
 import Link from "next/link";
 import { use, useCallback, useEffect, useRef, useState } from "react";
+import AtWork from "@/components/AtWork";
 import Basics from "@/components/Basics";
 import LanguagePicker from "@/components/LanguagePicker";
 import Spinner from "@/components/Spinner";
@@ -55,6 +56,7 @@ export default function Board({ params }: { params: Promise<{ code: string }> })
   const [wall, setWall] = useState(false);
   const [solid, setSolid] = useState(false);
   const [basics, setBasics] = useState(false), closeBasics = useCallback(() => setBasics(false), []);
+  const [work, setWork] = useState(false), closeWork = useCallback(() => setWork(false), []);
   const closeSolid = useCallback(() => setSolid(false), []);
   const closePanels = () => { setAskOpen(false); setShowNotes(false); setShowQR(false); setShowRoom(false); };
   const pull = usePull(closePanels);
@@ -241,11 +243,13 @@ export default function Board({ params }: { params: Promise<{ code: string }> })
 
       <div data-stage className="grid items-center px-[clamp(20px,3vw,56px)] py-3 [&>.idea-drawing]:self-stretch"><Stage lesson={shown} scene={Math.min(scene, total - 1)} board={board.current} ink={drawing || board.current.page ? ink : null} big spoken={spoken} lang={lang}>
         {scene === 0 && <button type="button" onClick={() => { stopSpeaking(); setBasics(true); }} className="btn-2 mt-6"><Icon name="ask" />Check the basics first</button>}
+        {scene > 0 && scene === total - 1 && !data.writing && <button type="button" onClick={() => { stopSpeaking(); setWork(true); }} className="btn-2 mt-6"><Icon name="many" />Use it for real</button>}
       </Stage></div>
       <TimerChip timer={timer} />
       {wall && <DrawWall draws={draws.current} scene={s} index={Math.min(scene, total - 1)} students={students.length} hideNames onClose={() => setWall(false)} />}
 
       {basics && <Basics topic={lesson.topic} lang={lang} onClose={closeBasics} />}
+      {work && <AtWork topic={lesson.topic} lang={lang} onClose={closeWork} />}
       {solid && model && <ModelWall model={model} onClose={closeSolid} />}
 
       <footer className="sticky bottom-0 z-10 border-t border-line bg-page px-[clamp(20px,3vw,56px)] pb-[calc(10px+env(safe-area-inset-bottom))] pt-2.5">

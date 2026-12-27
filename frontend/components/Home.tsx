@@ -61,7 +61,7 @@ export function Hero() {
 }
 
 const TASKS: [string, IconName, string, string][] = [
-  ["/board", "board", "Teach today", "A lesson for the board in a minute"], ["/plan", "plan", "Plan a chapter", "Every period, with dates"],
+  ["/board", "board", "Teach today", "A lesson for the board in a minute"], ["/plan", "plan", "Plan a chapter", "Every period, with dates"], ["/reading", "notes", "Check reading", "Who can read and count yet"],
   ["/explore", "cube", "Explore in 3D", "Hearts, atoms, planets"], ["/stuck", "help", "I'm stuck", "Hints first, then the answer"], ["/join", "join", "Join my class", "With the teacher's code"],
 ];
 /** What people come to do, one tap away. */

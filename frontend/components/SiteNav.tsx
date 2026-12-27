@@ -9,7 +9,7 @@ import { toast } from "@/lib/toast";
 
 const PLACES: { href: string; label: string; icon: IconName; also?: string[] }[] = [
   { href: "/explore", label: "Explore", icon: "cube" },
-  { href: "/board", label: "Teach", icon: "board", also: ["/teach", "/plan"] },
+  { href: "/board", label: "Teach", icon: "board", also: ["/teach", "/plan", "/reading"] },
   { href: "/stuck", label: "I'm stuck", icon: "help" },
   { href: "/join", label: "Join", icon: "join" },
   { href: "/me", label: "Progress", icon: "bars" },

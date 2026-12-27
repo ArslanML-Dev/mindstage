@@ -24,7 +24,7 @@ from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
-from . import accounts, ai, cache, housekeeping, languages, observe, pools, progress, rag, ratelimit, study, whiteboard
+from . import accounts, ai, cache, housekeeping, languages, observe, pools, progress, rag, ratelimit, school, study, whiteboard
 from .accounts import current_user, owns, student_identity, user_for_access
 from .config import get_settings
 from .db import Answer, Classroom, Doubt, Lesson, NoteChunk, Review, SessionLocal, User, engine as database, get_db, now, release
@@ -76,6 +76,7 @@ app.include_router(accounts.auth)
 app.include_router(accounts.account)
 app.include_router(whiteboard.router)
 app.include_router(study.router)
+app.include_router(school.router)
 app.include_router(languages.router)
 
 CODE_ALPHABET = string.ascii_uppercase.replace("O", "").replace("I", "") + "23456789"

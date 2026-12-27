@@ -8,6 +8,7 @@ const HELPS = [
   ["Looks at drawings", "A student draws an idea from memory, and hears what they got and what is missing."],
   ["Runs the room", "A timer the back row can see, and a fair pick that asks everyone once before anyone twice."],
   ["Reads itself aloud", "Any lesson can be replayed at home as a narrated story."],
+  ["Shows who uses it at work", "Every lesson ends with three jobs that use the topic and one real task to do."],
   ["Prints on one page", "The lesson, its key points and a quiz, for students without a phone."],
 ];
 
@@ -15,6 +16,10 @@ const HELPS = [
 const GAPS: { does: string; how: string; go: [string, string]; why: string; source: [string, string] }[] = [
   { does: "In their own language", how: "Read the lesson, its questions and its handout in any of 12 languages. The English terms stay beside the words, because exams use them.", go: ["/join", "Join a class"],
     why: "In a review of 45 studies, children taught in the language they speak at home understood more of what they read and wrote better.", source: ["https://doi.org/10.1002/cl2.1351", "Campbell Systematic Reviews, 2023"] },
+  { does: "Starting with reading", how: "Two minutes with each child show who can't read or count yet. Children then sit in groups by what they can do, and each group gets something to do.", go: ["/reading", "Check reading"],
+    why: "In 2024, 23.4% of class 3 children in rural government schools could read a class 2 text.", source: ["https://asercentre.org/wp-content/uploads/2022/12/ASER-2024-National-findings.pdf", "ASER 2024"] },
+  { does: "Even with one teacher for the whole school", how: "Two to four classes in one room get one plan: what each class does, minute by minute, and which one the teacher sits with.", go: ["/plan/room", "Plan for the room"],
+    why: "In 2025-26, 1,00,843 schools in India had a single teacher.", source: ["https://static.pib.gov.in/WriteReadData/specificdocs/documents/2026/aug/doc2026817960201.pdf", "UDISE+ 2025-26, Ministry of Education"] },
   { does: "From what they already know", how: "Before a lesson, three quick questions show which basics the class is missing. Any of them can be taught first.", go: ["/board", "Make a lesson"],
     why: "In a study of students from Delhi's government schools, those in class 9 were about four and a half years behind in maths.", source: ["https://www.nber.org/papers/w22923", "Muralidharan, Singh and Ganimian"] },
   { does: "With or without internet", how: "A lesson opened once stays on the device, with its pictures and questions. Revision answers are sent when the connection is back.", go: ["/board", "Open a lesson"],

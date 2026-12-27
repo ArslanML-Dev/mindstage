@@ -2,6 +2,7 @@
 import dynamic from "next/dynamic";
 import Link from "next/link";
 import { use, useCallback, useEffect, useMemo, useRef, useState } from "react";
+import AtWork from "@/components/AtWork";
 import Icon from "@/components/Icon";
 import ExplainBox from "@/components/ExplainBox";
 import LanguagePicker from "@/components/LanguagePicker";
@@ -45,6 +46,7 @@ export default function StudentView({ params }: { params: Promise<{ code: string
   const [asking, setAsking] = useState(false);
   const [error, setError] = useState("");
   const [toast, setToast] = useState(""), [solid, setSolid] = useState(false), closeSolid = useCallback(() => setSolid(false), []);
+  const [work, setWork] = useState(false), closeWork = useCallback(() => setWork(false), []);
   const toastTimer = useRef<ReturnType<typeof setTimeout>>(undefined);
   const firstScene = useRef(true);
   const [opened, setOpened] = useState(""); // a saved whiteboard page the student is looking at
@@ -260,10 +262,12 @@ export default function StudentView({ params }: { params: Promise<{ code: string
           <p className="w-full text-[15px] text-soft">This lesson stays on this device and opens without internet.</p>
           <Link href={`/class/${code}/story`} className="btn-2"><Icon name="play" />Hear it as a story</Link>
           <Link href={`/class/${code}/revise`} className="btn-2"><Icon name="again" />Revise this lesson</Link>
+          <button type="button" onClick={() => setWork(true)} className="btn-2"><Icon name="many" />Use it for real</button>
           <Link href={`/class/${code}/handout`} className="btn-2"><Icon name="print" />Print it</Link>
         </div>
       </section>
 
+      {work && <AtWork topic={lesson.topic} lang={lang} onClose={closeWork} />}
       {toast && <div role="status" className="rise fixed inset-x-0 bottom-6 z-40 mx-auto w-fit max-w-[90vw] rounded-[14px] bg-ink px-5 py-3 text-center font-medium text-page">{toast}</div>}
     </div>
   );

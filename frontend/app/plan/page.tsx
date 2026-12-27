@@ -7,6 +7,7 @@ import Icon from "@/components/Icon";
 import LevelPicker from "@/components/LevelPicker";
 import MicButton from "@/components/MicButton";
 import Menu from "@/components/Menu";
+import PlanTabs from "@/components/PlanTabs";
 import ProgressButton from "@/components/ProgressButton";
 import SceneHead from "@/components/SceneHead";
 import { api } from "@/lib/api";
@@ -71,6 +72,7 @@ export default function ChapterPlan() {
   if (!plan) return (
     <>
       <SceneHead model={model} clarity={busy ? 0.12 + k * 0.7 : 1} teach>
+          <PlanTabs />
           <form onSubmit={make} aria-busy={busy}>
             <h1>Plan a whole chapter</h1>
             <p className="lead mt-4 max-w-xl">Every period with its steps, homework and date. Then open any of them as a lesson.</p>

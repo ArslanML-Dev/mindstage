@@ -20,8 +20,9 @@ from .security import request_ip
 router = APIRouter(prefix="/api/study", tags=["study"])
 VERSION = 3  # bump when a prompt here changes
 
-Level = Literal["", "6-8", "9-10", "11-12", "college"]
-LEVELS = {"": "a school or first-year college student", "6-8": "a student of class 6 to 8 (age 11 to 14)",
+Level = Literal["", "3-5", "6-8", "9-10", "11-12", "college"]
+LEVELS = {"": "a school or first-year college student", "3-5": "a child of class 3 to 5 (age 8 to 11), who needs short sentences and everyday words",
+          "6-8": "a student of class 6 to 8 (age 11 to 14)",
           "9-10": "a student of class 9 or 10 (age 14 to 16)", "11-12": "a student of class 11 or 12 (age 16 to 18)",
           "college": "a first or second year college student"}
 Text = Annotated[str, Field(min_length=1, max_length=400)]
@@ -162,8 +163,8 @@ PLAN_ALL = "Plan exactly {n} periods. If there are 4 or more, the last one is re
 PLAN_ONE = "The plan now has these periods:\n{titles}\nReturn exactly 1 period to replace number {n}: the same place in the chapter, taught in a clearly different way."
 
 
-def _fit_minutes(period: Period, minutes: int) -> Period:
-    """Make the steps add up to the length of the period, keeping their proportions."""
+def fit_minutes(period, minutes: int):
+    """Make the steps of a plan add up to the length of the period, keeping their proportions."""
     total, left = sum(s.minutes for s in period.steps), minutes
     for i, s in enumerate(period.steps):
         rest = len(period.steps) - 1 - i
@@ -191,7 +192,7 @@ def plan(body: PlanIn, request: Request, db: Session = Depends(get_db)):
     ratelimit.check("study_ip", request_ip(request))
     count = 1 if body.swap is not None else body.periods
     if not get_settings().ai_enabled:
-        return PlanOut(engine="demo", periods=[_fit_minutes(p, body.minutes) for p in _demo_plan(body).periods])
+        return PlanOut(engine="demo", periods=[fit_minutes(p, body.minutes) for p in _demo_plan(body).periods])
     key = cache.make_key("plan", VERSION, body.chapter.strip().lower(), body.level, body.periods, body.minutes, body.note.strip())
     if body.swap is None and (hit := cache.get(db, key)):
         return PlanOut.model_validate(hit)
@@ -199,7 +200,7 @@ def plan(body: PlanIn, request: Request, db: Session = Depends(get_db)):
         n=body.swap + 1, titles="\n".join(f"{i + 1}. {t}" for i, t in enumerate(body.titles)))
     out, engine = ai.ask_json(Plan, PLAN_PROMPT.format(level=LEVELS[body.level], chapter=body.chapter, note=body.note or "none", job=job, minutes=body.minutes),
                          check=lambda p: len(p.periods) == count, seconds=ai.LESSON_SECONDS)
-    done = PlanOut(engine=engine, periods=[_fit_minutes(p, body.minutes) for p in out.periods])
+    done = PlanOut(engine=engine, periods=[fit_minutes(p, body.minutes) for p in out.periods])
     if body.swap is None:
         cache.put(db, key, done.model_dump())
     return done
