@@ -185,9 +185,10 @@ body:has(.under-header, .hero) > header { position: absolute; inset-inline: 0; t
 .rail { display: grid; grid-auto-flow: column; grid-auto-columns: min(74vw, 290px); gap: 18px; overflow-x: auto; scroll-snap-type: x proximity; scrollbar-width: none; margin-inline: calc(50% - 50vw); padding-inline: max(20px, calc(50vw - 600px)); scroll-padding-inline: max(20px, calc(50vw - 600px)); }
 .rail > * { scroll-snap-align: start; }
 .ask-row.on-night { background: #0b0911b3; border-color: #ffffff59; backdrop-filter: blur(10px); }
-.tasks { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); border: 1.5px solid var(--line); border-radius: 22px; background: var(--bg); overflow: hidden; }
+.tasks { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); border: 1.5px solid var(--line); border-radius: 22px; background: var(--bg); overflow: hidden; }
 .tasks a { padding: 22px 20px 20px; border-left: 1.5px solid var(--line); transition: background-color .16s; }
-.tasks li:first-child a { border-left: 0; }
+.tasks li:nth-child(3n + 1) a { border-left: 0; }
+.tasks li:nth-child(n + 4) a { border-top: 1.5px solid var(--line); }
 .tasks a:hover { background: var(--raise); }
 @media (max-width: 960px) {
   .tasks { grid-template-columns: minmax(0, 1fr); }
@@ -313,4 +314,9 @@ body:has(.under-header, .hero) > header { position: absolute; inset-inline: 0; t
 .grip { display: none; }
 @media (max-width: 639px) { .grip { display: grid; place-items: center; height: 32px; margin: -20px -24px 4px; touch-action: none; cursor: grab; } .grip::before { content: ""; width: 44px; height: 5px; border-radius: 3px; background: var(--line); } }
 @media (prefers-reduced-motion: reduce) { .search[data-unroll] .search-box { animation: none !important; } .hold[data-down] .hold-fill { transition: clip-path 1.4s linear !important; } .progress-btn.is-busy > i { transition: transform 1s linear !important; } }
+/* one period for several classes: a column for each, the teacher's own class marked */
+.room { display: grid; gap: 12px clamp(16px, 2vw, 32px); }
+.room-cell { min-width: 0; }
+.with-you { padding-inline-start: 14px; border-inline-start: 4px solid var(--g-haldi); }
+@media (min-width: 760px), print { .room { grid-template-columns: repeat(var(--n), minmax(0, 1fr)); } }
 @media print { .print-plain .btn-2, .toasts { display: none !important; } }

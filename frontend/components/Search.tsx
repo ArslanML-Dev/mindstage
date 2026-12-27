@@ -13,6 +13,8 @@ type Hit = { href: string; run?: () => void; kind?: Kind; name: string; text: st
 const PAGES: Hit[] = [
   { href: "/board", name: "Teach on the board", text: "A lesson from a topic or your notes", icon: "board", words: "present lesson make teach notes pdf classroom" },
   { href: "/plan", name: "Plan a chapter", text: "Every period, with dates", icon: "plan", words: "planner periods timetable calendar syllabus homework" },
+  { href: "/plan/room", name: "Several classes in one room", text: "One teacher, one plan for all of them", icon: "many", words: "multigrade multi grade single teacher school combined classes" },
+  { href: "/reading", name: "Check reading and numbers", text: "Two minutes a child, then groups", icon: "notes", words: "foundational literacy numeracy fln nipun aser level primary letters words story maths" },
   { href: "/teach", name: "Start a live class", text: "Students follow on their phones", icon: "join", words: "code online class students quiz whiteboard" },
   { href: "/teach/overview", name: "Class report", text: "What to teach again, and who needs help", icon: "bars", words: "report weak topics students marks" },
   { href: "/stuck", name: "I'm stuck", text: "Hints first, then the answer", icon: "help", words: "help doubt homework question solve photo hint basics language" },

@@ -24,7 +24,7 @@ self.addEventListener("activate", (e) => e.waitUntil((async () => {
 
 // A lesson was opened: fetch every page that shows it, so each opens later without internet.
 self.addEventListener("message", (e) => {
-  const paths = Array.isArray(e.data?.keep) ? e.data.keep.filter((p) => /^\/(class|board)\/[A-Za-z0-9/]+$/.test(p)) : [];
+  const paths = Array.isArray(e.data?.keep) ? e.data.keep.filter((p) => /^\/((class|board)\/[A-Za-z0-9/]+|reading)$/.test(p)) : [];
   const files = Array.isArray(e.data?.files) ? e.data.files.filter((f) => /^\/_next\/static\/[^?#]+$/.test(f)) : [];
   if (paths.length) e.waitUntil(Promise.allSettled(paths.map(keepPage)));
   if (files.length) e.waitUntil(Promise.allSettled(files.map((f) => file(new Request(f)))));
