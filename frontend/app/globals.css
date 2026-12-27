@@ -354,7 +354,7 @@ body:has(.home) :is(nav.fixed, header [role="status"], header p) { opacity: .99;
 .day-part > div > * { pointer-events: auto; }
 .day-part > div > form { align-self: stretch; }
 .day-part p { margin-top: 18px; font-size: clamp(1.08rem, 1.35vw, 1.25rem); line-height: 1.5; max-width: 31em; text-shadow: 0 1px 12px #070d0b; }
-.day-part .lead { color: var(--ink); }
+.day-part .lead { max-width: 24em; color: var(--ink); }
 .day-part .btn-2 { margin-top: 26px; background: #0b1210a6; }
 .lesson-day.is-making .day-words { opacity: 0; }
 .day-making { position: absolute; inset: auto 20px max(9%, 104px); }
