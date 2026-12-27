@@ -35,6 +35,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
     <html lang="en" className={atkinson.variable} suppressHydrationWarning>
       <head><script dangerouslySetInnerHTML={{ __html: THEME }} /></head>
       <body className="min-h-screen font-sans antialiased">
+        <a href="#main" className="skip">Skip to content</a>
         <header className="relative z-30 pt-[env(safe-area-inset-top)]">
           <nav aria-label="MindStage" className="mx-auto flex h-16 max-w-[1240px] items-center gap-3 px-5">
             <Link href="/" className="flex min-h-11 items-center gap-2.5 text-[1.3rem] font-bold tracking-tight" aria-label="MindStage home"><Mark />MindStage</Link>
@@ -46,7 +47,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
             </div>
           </nav>
         </header>
-        <main className="mx-auto max-w-[1240px] px-5 pb-16">{children}</main>
+        <main id="main" className="mx-auto max-w-[1240px] px-5 pb-16">{children}</main>
         <footer className="mx-auto flex max-w-[1240px] flex-wrap justify-between gap-x-6 gap-y-2 px-5 py-9 text-[15px] text-soft print:hidden">
           <p>Built by Arslan Khan</p>
           <p className="flex gap-5">
