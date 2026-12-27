@@ -1,14 +1,11 @@
 "use client";
 import { useCallback, useEffect, useState } from "react";
-import FieldError from "@/components/FieldError";
 import Icon from "@/components/Icon";
 import LanguagePicker from "@/components/LanguagePicker";
 import SceneHead from "@/components/SceneHead";
-import Spinner from "@/components/Spinner";
-import { api } from "@/lib/api";
-import { inLang, nameOf, useLang, type Lang } from "@/lib/language";
+import { inLang, nameOf, useLang } from "@/lib/language";
 import { modelById } from "@/lib/models";
-import { answer, cardFor, COLOURS, dropRound, GROUPS, keepRound, keepTexts, keptRounds, keptTexts, roundBefore, RULES, START, TEXTS, total, type At, type Card, type Round, type Skill, type Texts, type Two } from "@/lib/reading";
+import { answer, cardFor, COLOURS, dropRound, GROUPS, keepRound, keptRounds, roundBefore, RULES, START, TEXTS, total, type At, type Card, type Round, type Skill, type Texts, type Two } from "@/lib/reading";
 import { toast } from "@/lib/toast";
 import { useWallKeys } from "@/lib/wall";
 
@@ -17,36 +14,20 @@ const CLASSES = [1, 2, 3, 4, 5, 6, 7, 8], day = (at: string, hi: boolean) => new
 /** For the first years of school: who can't read or count yet, found in two minutes a child, and what to do with each group. */
 export default function ReadingCheck() {
   const [lang, setLang] = useLang(), hi = lang === "hi", t = (en: string, h: string) => (hi ? h : en), say = (two: Two) => two[hi ? 1 : 0];
-  const [skill, setSkill] = useState<Skill>("reading"), [cls, setCls] = useState(0), [busy, setBusy] = useState(false), [error, setError] = useState("");
-  const [rounds, setRounds] = useState<Round[]>([]), [open, setOpen] = useState<Round | null>(null), [checking, setChecking] = useState<Texts[] | null>(null);
+  const [skill, setSkill] = useState<Skill>("reading"), [cls, setCls] = useState(0);
+  const [rounds, setRounds] = useState<Round[]>([]), [open, setOpen] = useState<Round | null>(null), [checking, setChecking] = useState(false);
   useEffect(() => { setRounds(keptRounds()); navigator.serviceWorker?.ready.then((sw) => sw.active?.postMessage({ keep: ["/reading"] })).catch(() => { /* no service worker here */ }); }, []);
   const save = useCallback((r: Round) => { setOpen(r); setRounds(keepRound(r)); }, []);
-  const finish = useCallback(() => { setChecking(null); window.scrollTo({ top: 0 }); }, []);
+  const finish = useCallback(() => { setChecking(false); window.scrollTo({ top: 0 }); }, []);
 
-  /** Texts to read in this language: in the app for English and Hindi, else on the device, else written now. */
-  async function textsFor(l: Lang): Promise<Texts[]> {
-    const have = TEXTS[l] ?? keptTexts(l);
-    if (have.length > 1) return have;
-    const got = await Promise.allSettled([0, 1].map((number) => api<Texts>("/api/study/reading", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ lang: l, number }), timeoutMs: 120_000, retries: 2 })));
-    const texts = got.flatMap((g) => (g.status === "fulfilled" ? [g.value] : []));
-    if (!texts.length && have.length) return have;
-    if (!texts.length) throw (got[0] as PromiseRejectedResult).reason;
-    keepTexts(l, texts);
-    return texts;
-  }
-  async function start(round: Round) {
-    if (busy) return;
-    setBusy(true); setError("");
-    try { const texts = round.skill === "reading" ? await textsFor(round.lang) : TEXTS.en!; setOpen(round); setChecking(texts); } catch (e) { setError((e as Error).message); }
-    setBusy(false);
-  }
+  const start = (round: Round) => { setOpen(round); setChecking(true); };
   /** The same round goes on for the rest of the day. Later it is a new one, to compare with. */
   const again = (r: Round) => start(new Date(r.at).toDateString() === new Date().toDateString() ? r : { ...fresh(), skill: r.skill, lang: r.lang, cls: r.cls });
   const fresh = (): Round => ({ id: Date.now().toString(36), at: new Date().toISOString(), skill, lang, cls, counts: [0, 0, 0, 0, 0] });
   const named = (r: Round) => [r.skill === "reading" ? t("Reading", "पढ़ना") : t("Numbers", "संख्याएँ"), r.cls ? t(`class ${r.cls}`, `कक्षा ${r.cls}`) : "", r.skill === "reading" && r.lang !== lang ? nameOf(r.lang) : ""].filter(Boolean).join(", ");
   const past = rounds.filter((r) => total(r) > 0), model = modelById("eye")!;
 
-  if (checking && open) return <Check round={open} texts={checking} hi={hi} onSave={save} onClose={finish} />;
+  if (checking && open) return <Check round={open} texts={TEXTS[open.lang]} hi={hi} onSave={save} onClose={finish} />;
 
   if (!open || !total(open)) return (
     <div lang={hi ? "hi" : undefined}>
@@ -55,14 +36,16 @@ export default function ReadingCheck() {
         <p className="lead mt-4 max-w-xl">{t("Two minutes with each child, on your phone. Then teach in groups by what they can do, whatever class they are in.", "फ़ोन पर हर बच्चे के साथ दो मिनट। फिर कक्षा नहीं, जो आता है उसके हिसाब से समूह में पढ़ाएँ।")}</p>
         <div className="mt-7 flex flex-wrap items-center gap-2" role="group" aria-label={t("What to check", "क्या जाँचना है")}>
           {(["reading", "numbers"] as const).map((s) => <button key={s} type="button" className="chip" aria-pressed={skill === s} onClick={() => setSkill(s)}>{s === "reading" ? t("Reading", "पढ़ना") : t("Numbers", "संख्याएँ")}</button>)}
-          <LanguagePicker value={lang} onChange={(l) => { setLang(l); setError(""); }} />
+          <LanguagePicker value={lang} onChange={setLang} />
         </div>
         <fieldset className="mt-5"><legend className="mb-2 text-soft">{t("Which class? You can leave this out.", "कौन सी कक्षा? चाहें तो छोड़ दें।")}</legend>
           <div className="flex flex-wrap gap-2">{CLASSES.map((c) => <button key={c} type="button" className="day" aria-label={t(`Class ${c}`, `कक्षा ${c}`)} aria-pressed={cls === c} onClick={() => setCls(cls === c ? 0 : c)}>{c}</button>)}</div></fieldset>
-        <button type="button" onClick={() => void start(fresh())} disabled={busy} className="btn mt-7">{busy ? <><Spinner />{t("Writing something to read", "पढ़ने का पाठ लिखा जा रहा है")}</> : t("Start with the first child", "पहले बच्चे से शुरू करें")}</button>
-        <FieldError id="reading-error">{error}</FieldError>
+        <button type="button" onClick={() => start(fresh())} className="btn mt-7">{t("Start with the first child", "पहले बच्चे से शुरू करें")}</button>
         <p className="mt-4 max-w-xl text-[15px] text-soft">{t("No names are asked for. Only how many children are in each group is kept, on this device.", "किसी का नाम नहीं पूछा जाता। सिर्फ़ हर समूह में बच्चों की गिनती इसी फ़ोन पर रहती है।")}</p>
       </SceneHead>
+      {skill === "reading" && <details className="mt-10"><summary className="min-h-11 cursor-pointer py-2.5 font-semibold">{t("Read the texts yourself first", "पहले ये पाठ ख़ुद पढ़ लें")}</summary>
+        <p className="mt-2 max-w-3xl text-soft">{t("These were written by AI, and no teacher has checked them yet. If a word is wrong for your children, don't count it as a mistake.", "ये AI ने लिखे हैं और अभी किसी शिक्षक ने इन्हें नहीं जाँचा है। कोई शब्द आपके बच्चों के लिए सही न हो तो उसे ग़लती न गिनें।")}</p>
+        <div className="mt-4 max-w-3xl space-y-4" {...inLang(lang)}>{TEXTS[lang].map((x) => <div key={x.story[0]} className="border-t border-line pt-4"><p>{x.letters.join("  ")}</p><p className="mt-2">{x.words.join("  ")}</p><p className="mt-2">{x.paragraph.join(" ")}</p><p className="mt-2">{x.story.join(" ")}</p></div>)}</div></details>}
       {past.length > 0 && <section className="pt-12">
         <h2>{t("Earlier checks", "पहले की जाँच")}</h2>
         <ul className="mt-5 divide-y divide-line">{past.map((r) => (
@@ -88,10 +71,9 @@ export default function ReadingCheck() {
         <p className="lead mt-4">{named(open)}, {day(open.at, hi)}</p>
         {before && <p className="mt-2 text-soft">{t(`On ${day(before.at, hi)} it was ${up(before)} of ${total(before)}.`, `${day(before.at, hi)} को ${total(before)} में से ${up(before)} थे।`)}</p>}
         <div className="mt-7 flex flex-wrap gap-2.5">
-          <button type="button" onClick={() => void again(open)} disabled={busy} className="btn"><Icon name="fwd" />{t("Check more children", "और बच्चों की जाँच करें")}</button>
+          <button type="button" onClick={() => again(open)} className="btn"><Icon name="fwd" />{t("Check more children", "और बच्चों की जाँच करें")}</button>
           <button type="button" onClick={() => window.print()} className="btn-2"><Icon name="print" />{t("Print the groups", "समूह प्रिंट करें")}</button>
         </div>
-        <FieldError id="again-error">{error}</FieldError>
       </SceneHead>
       <h1 className="hidden print:block">{named(open)}, {day(open.at, hi)}</h1>
       <Bar counts={open.counts} className="mt-10" />

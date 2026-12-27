@@ -1,24 +1,22 @@
-"""For schools with few teachers and few devices: something for a child to read aloud, one plan for several classes
-in one room, and what a topic is used for at work.
+"""For schools with few teachers and few devices: one plan for several classes in one room, and what a topic is used for at work.
 
-Like study.py, nothing is stored about who asked. A child's reading is never sent here: the check runs on the
-teacher's own phone, which keeps only how many children are in each group.
+Like study.py, nothing is stored about who asked.
 """
 from typing import Annotated
 
-from fastapi import APIRouter, Depends, HTTPException, Request
+from fastapi import APIRouter, Depends, Request
 from pydantic import BaseModel, Field, field_validator
 from sqlalchemy.orm import Session
 
 from . import ai, cache, pools, ratelimit
 from .config import get_settings
 from .db import get_db
-from .languages import NAMES, SCRIPTS, Lang, in_script
+from .languages import NAMES, Lang, in_script
 from .security import request_ip
 from .study import LEVELS, Level, fit_minutes
 
 router = APIRouter(prefix="/api/study", tags=["study"])
-VERSION = 1  # bump when a prompt here changes
+VERSION = 2  # bump when a prompt here changes
 
 Line = Annotated[str, Field(min_length=1, max_length=300)]
 Name = Annotated[str, Field(min_length=1, max_length=100)]
@@ -27,50 +25,6 @@ Name = Annotated[str, Field(min_length=1, max_length=100)]
 def _limit(request: Request) -> None:
     ratelimit.check("study")
     ratelimit.check("study_ip", request_ip(request))
-
-
-# ---------- something to read aloud ----------
-class ReadingIn(BaseModel):
-    lang: Lang
-    number: Annotated[int, Field(ge=0, le=2)] = 0  # a few different ones, so a child doesn't repeat what the last one read
-
-
-class Reading(BaseModel):
-    letters: Annotated[list[Annotated[str, Field(min_length=1, max_length=4)]], Field(min_length=10, max_length=10)]
-    words: Annotated[list[Annotated[str, Field(min_length=1, max_length=14)]], Field(min_length=10, max_length=10)]
-    paragraph: Annotated[list[Annotated[str, Field(min_length=1, max_length=80)]], Field(min_length=4, max_length=4)]
-    story: Annotated[list[Annotated[str, Field(min_length=1, max_length=140)]], Field(min_length=6, max_length=9)]
-
-
-READING_PROMPT = """Write what a teacher in India needs to hear whether a child can read {name}. Set {number} of 3, each about different things.
-Return JSON only:
-{{"letters": ["10 different common letters of the {script} script, one each, no vowel signs"],
-  "words": ["10 different everyday words a child of 6 knows, 2 letters or so with at most one vowel sign, no joined letters"],
-  "paragraph": ["exactly 4 short sentences, as easy as a class 1 book, about one thing, 4 to 6 words each"],
-  "story": ["7 or 8 sentences, as easy as a class 2 book, that tell one small story with an ending, 6 to 10 words each"]}}
-Everything is in {name}, in the {script} script, with correct spelling and grammar. No English, no digits, nothing frightening, and no
-religion, caste or brand."""
-
-
-@router.post("/reading", response_model=Reading)
-@pools.slow("answer")
-def reading(body: ReadingIn, request: Request, db: Session = Depends(get_db)):
-    """Letters, words, a paragraph and a story. English and Hindi are in the app itself, so they need no internet."""
-    if body.lang not in SCRIPTS:
-        raise HTTPException(422, "The English texts are already in the app.")
-    _limit(request)
-    if not get_settings().ai_enabled:
-        raise HTTPException(422, "Reading in this language needs GEMINI_API_KEY on the server. English and Hindi still work.")
-    key = cache.make_key("reading", VERSION, body.lang, body.number)
-    with cache.turn(db, key) as hit:
-        if not hit:
-            name, script, _ = SCRIPTS[body.lang]
-            out, _ = ai.ask_json(Reading, READING_PROMPT.format(name=name, script=script, number=body.number + 1),
-                                 check=lambda r: all(in_script(body.lang, [t]) for t in (*r.letters, *r.words, *r.paragraph, *r.story))
-                                 and len(set(r.letters)) == len(set(r.words)) == 10)
-            hit = out.model_dump()
-            cache.put(db, key, hit)
-    return Reading.model_validate(hit)
 
 
 # ---------- several classes in one room ----------
@@ -149,7 +103,7 @@ def room(body: RoomIn, request: Request, db: Session = Depends(get_db)):
         return RoomOut.model_validate(hit)
     prompt = ROOM_PROMPT.format(classes=", ".join(map(str, body.classes)), count=len(body.classes), minutes=body.minutes,
                                 topic=body.topic, note=note or "none", lang=NAMES[body.lang])
-    out, engine = ai.ask_json(Room, prompt, seconds=ai.LESSON_SECONDS, check=lambda r: _room_works(r, body.classes)
+    out, engine = ai.ask_json(Room, prompt, seconds=ai.LESSON_SECONDS, models=ai.LESSON_MODELS, check=lambda r: _room_works(r, body.classes)
                               and in_script(body.lang, r.goals + [t for s in r.steps for t in s.does]))
     done = RoomOut(engine=engine, classes=body.classes, **fit_minutes(out, body.minutes).model_dump())
     cache.put(db, key, done.model_dump())
@@ -194,7 +148,10 @@ Exactly 3 jobs that differ: one a student meets in their own town or village, on
 Jobs are open to everyone: never tie one to women, men, caste or region. Promise no salary.
 The task takes 30 to 60 minutes, costs nothing, needs no internet, and ends in something to show: a measured table, a drawing to scale, a
 notice, a small thing that works, a decision with reasons. It cannot be finished by copying from a book.
-It must be safe for a child without an adult: no mains electricity, fire, heat, chemicals, medicine, blades, heights, water bodies or traffic, and
+Prefer to measure, count, compare, design, explain or decide. Use an experiment only if its result surely shows within the hour, and never
+let "good" depend on a result that may not happen.
+It must be safe for a child without an adult: never touch, move, open or look behind anything electrical (give typical values in the steps
+instead), and no fire, heat, chemicals, medicine, blades, heights, water bodies or traffic, and
 no collecting of names, health or money details from people.
 Write everything in {lang}. Plain words, no markdown, no LaTeX."""
 
@@ -217,6 +174,7 @@ def work(body: WorkIn, request: Request, db: Session = Depends(get_db)):
     with cache.turn(db, key) as hit:
         if not hit:
             out, engine = ai.ask_json(Work, WORK_PROMPT.format(level=LEVELS[body.level], topic=body.topic, lang=NAMES[body.lang]),
+                                      seconds=ai.LESSON_SECONDS, models=ai.LESSON_MODELS,  # what a child is told to do deserves the better model
                                       check=lambda w: in_script(body.lang, [w.task, w.story, *w.steps, *w.good, *(t for j in w.jobs for t in (j.who, j.uses))]))
             hit = {**out.model_dump(), "engine": engine}
             cache.put(db, key, hit)
