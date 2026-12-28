@@ -11,7 +11,7 @@
 
 > *“One teacher talks, a board fills up, and we spend the class copying instead of understanding.”*
 
-I sat through that as a student. MindStage is the class I wanted instead. The teacher names a topic or brings their notes, and Gemini turns them into a short visual lesson for the classroom board. Every picture is made of thousands of coloured grains: scattered while an idea isn't understood yet, sharp once it is.
+I sat through that as a student. MindStage is the class I wanted instead, for teachers with one board and a room full of students. The teacher names a topic or brings their notes, and Gemini turns them into a short visual lesson for the classroom board. Every picture is made of thousands of coloured grains: scattered while an idea isn't understood yet, sharp once it is.
 
 <h3 align="center">
   <picture>
@@ -60,9 +60,21 @@ flowchart LR
 
 - **The model's answer is never trusted as it is.** Every lesson has to pass a strict Pydantic schema before anyone sees it. [`schemas.py`](backend/app/schemas.py)
 - **Doubts are answered from the notes.** Each question pulls the four closest passages, and the answer comes back with them attached. [`rag.py`](backend/app/rag.py)
+- **It can say no.** If the notes don't cover a question, it tells the student to ask the teacher.
 - **A restart doesn't end the class.** The current scene, answers and doubts live in Postgres, not in the server's memory. [`live.py`](backend/app/live.py)
 
 [System design](docs/SYSTEM_DESIGN.md) covers what breaks first when a whole school shows up.
+
+<h3 align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/assets/headings/did-not-work-dark.svg">
+    <img src="docs/assets/headings/did-not-work-light.svg" width="460" alt="What didn't work">
+  </picture>
+</h3>
+
+- **The newest model first.** It often stalled or was overloaded, while a class waited. New lessons now start with a steadier model and a 45-second limit.
+- **One model order for everything.** Short answers in class kept waiting 20 seconds for the first model before the backup replied. They now ask the fastest one first.
+- **Letting the free server sleep.** The first click waited 30 to 60 seconds. A scheduled ping now keeps it awake through school hours.
 
 <h3 align="center">
   <picture>
@@ -85,6 +97,15 @@ NEXT_PUBLIC_API_URL=http://localhost:8000 npm run dev      # http://localhost:30
 It runs without a Gemini key, in a clearly labelled demo mode. Open `/teach` in one window and `/join` in another to watch them sync.
 
 FastAPI, WebSockets, PostgreSQL with pgvector, Gemini, Next.js 16 and Docker. Every push is tested in [CI](.github/workflows/ci.yml). The [code map](docs/DETAILS.md#where-to-find-things) says where everything is.
+
+<h3 align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/assets/headings/limits-dark.svg">
+    <img src="docs/assets/headings/limits-light.svg" width="460" alt="What it can't do">
+  </picture>
+</h3>
+
+I haven't yet measured how often an answer finds the right passage in the notes, so there is no accuracy number here. The schema checks a lesson's shape, not its facts, so a teacher should read it first. Asking by voice works in Chrome and Edge; other browsers can type.
 
 ---
 
