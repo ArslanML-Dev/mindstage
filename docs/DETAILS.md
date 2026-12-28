@@ -96,7 +96,7 @@ sequenceDiagram
 
 ## After class
 
-<p align="center"><img src="assets/phones.jpg" alt="On a phone: the live class, a student's progress, and revision" width="900"></p>
+<p align="center"><img src="assets/phones.webp" alt="On a phone: the live class, a student's progress, and revision" width="900"></p>
 
 **The learning loop.** In a live class, every checkpoint answer goes somewhere afterwards:
 

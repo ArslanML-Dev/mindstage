@@ -36,7 +36,7 @@ Most classes don't allow phones, so the lesson is sized for the back row. The bo
   </picture>
 </h3>
 
-<p align="center"><img src="docs/assets/phones.jpg" width="100%" alt="On a phone: the live class, a student's progress, and revision"></p>
+<p align="center"><img src="docs/assets/phones.webp" width="100%" alt="On a phone: the live class, a student's progress, and revision"></p>
 
 Each student gets a short plan built from their own mistakes, and flashcards that come back after 1, 3, 7 and 16 days. The teacher sees which topic is still weak and who needs help. A student who is stuck gets one hint at a time, and the answer only when they ask for it. Accounts are optional.
 
