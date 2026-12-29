@@ -117,6 +117,8 @@ EMBED_FALLBACKS = ["gemini-embedding-001", "gemini-embedding-2-preview"]
 # Seconds one model gets. Someone is waiting on the short ones mid-class, so they also ask for light thinking.
 QUICK_SECONDS = 20
 LESSON_SECONDS = 45
+READ_SECONDS = 40  # a scan of many pages takes longer than an answer
+BREATHER = 3  # before asking overloaded models once more
 LONG_SECONDS = 90
 
 
@@ -355,7 +357,7 @@ def generate_lesson(notes: str, from_topic: bool = False, audience: str = "", on
     prompt = LESSON_PROMPT.format(source=source.format(notes=notes[:15000]), rule=rule)
 
     out, waiting, running = Queue(), _lesson_order(s.gemini_model), {}
-    said, error, rejected = set(), None, None  # who has written something; the last error; what was wrong with an answer
+    said, error, rejected, again = set(), None, None, False  # who has written something; the last error; what was wrong with an answer
 
     def ask_next() -> None:
         model = waiting.pop(0)
@@ -406,6 +408,10 @@ def generate_lesson(notes: str, from_topic: bool = False, audience: str = "", on
                 error = end
                 if getattr(end, "code", None) in (400, 401, 403):
                     raise AIError(_why(end)) from end
+            if not waiting and not running and not again and getattr(end, "code", None) in (500, 503, 504):
+                again = True  # these spikes often pass in seconds, and the teacher has nothing else to do but press again
+                time.sleep(BREATHER)
+                waiting[:] = _lesson_order(s.gemini_model)
             if waiting and not running:
                 ask_next()
                 heard = time.monotonic()
@@ -453,9 +459,10 @@ def transcribe(data: bytes, mime: str) -> str:
     if not s.ai_enabled:
         raise AIError("Reading photos and scanned PDFs needs GEMINI_API_KEY. Upload text, Word or a text PDF.")
     from google.genai import types
-    client = _client()
-    resp, _ = _call(_candidates(s.gemini_model, TEXT_FALLBACKS), lambda m: client.models.generate_content(
-        model=m, contents=[TRANSCRIBE_PROMPT, types.Part.from_bytes(data=data, mime_type=mime)]))
+    client = _client(READ_SECONDS)  # the lesson is written after this, so the fast model goes first
+    resp, _ = _call(QUICK_MODELS, lambda m: client.models.generate_content(
+        model=m, contents=[TRANSCRIBE_PROMPT, types.Part.from_bytes(data=data, mime_type=mime)],
+        config=types.GenerateContentConfig(thinking_config=_light_thinking())))
     return (resp.text or "").strip()
 
 
