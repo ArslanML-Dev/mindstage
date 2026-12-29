@@ -3,6 +3,7 @@
 What changed in MindStage, newest first. The numbers are pull requests.
 
 ## 29 December 2026
+- A new logo and tagline: an M that is an open book with a flame, and "Bring the spark back to class". New tab icon, share picture and README pictures.
 - Teachers can see each student's work in a lesson and give a mark. A fixed rule suggests one and shows why; the student sees it only once it is saved.
 - A new look: a sunlit classroom wall with school science charts that turn, come apart and name their parts. The first page lets you take a chart apart straight away.
 - Every pointer on a 3D chart ends on a bit of its own part that can be seen, and a name goes while its part is out of sight.

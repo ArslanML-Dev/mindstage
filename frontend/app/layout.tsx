@@ -22,7 +22,7 @@ export const metadata: Metadata = {
   alternates: { canonical: "./" },
   openGraph: { type: "website", siteName: "MindStage", locale: "en_IN", url: "./" },
   twitter: { card: "summary_large_image" },
-  title: "MindStage · see the idea",
+  title: "MindStage · Bring the spark back to class",
   description: "Type a topic and MindStage draws the lesson for your classroom board. Students follow, answer, and revise what they missed.",
 };
 
@@ -52,7 +52,10 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
         </header>
         <main id="main" className="mx-auto max-w-[1240px] px-5 pb-16">{children}</main>
         <footer className="border-t-[6px] border-(--oxide) bg-(--dado) text-[15px] text-white print:hidden"><div className="mx-auto flex max-w-[1240px] flex-wrap justify-between gap-x-6 gap-y-2 px-5 py-8">
-          <p>Built by Arslan Khan</p>
+          <div className="flex items-center gap-3 [--flame:#ffcf4d] [--sign:#fff]">
+            <Mark className="h-11 w-11 shrink-0" />
+            <p><span className="block font-sign text-[1.45rem] font-bold leading-tight [font-stretch:84%]">Bring the spark back to class</span>MindStage, built by Arslan Khan</p>
+          </div>
           <p className="flex gap-5">
             <Link href="/privacy" className="underline underline-offset-4 hover:decoration-2">What we keep</Link>
             <a href="https://github.com/ArslanML-Dev/mindstage" className="underline underline-offset-4 hover:decoration-2">Source code</a>

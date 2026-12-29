@@ -5,10 +5,10 @@
    drawing, --t- is each as text. A paper chart stays paper at night, so .paper always has the light set. */
 :root, .paper, body:has(.paper.under-header) > header { color-scheme: light; --bg: #f8f9f5; --raise: #e8ede6; --ink: #14211e; --soft: #475651; --line: #cbd5cd; --main: #0b5f57; --main-deep: #084741; --on-main: #fff; --band: #17665d; --good: #2a6a1e; --bad: #b3261e; --warn: #855000;
   --t-haldi: #855000; --t-jamun: #5a35ab; --t-mor: #00697a; --t-rani: #b3124f; --t-ink: #14211e; --t-patta: #2a6a1e; --g-ink: #33433f; --g-haldi: #e59a00; --g-jamun: #6240b8; --g-patta: #3f8f2c; --g-mor: #008899; --g-rani: #d61a68;
-  --lime: #d2dcd1; --dado: #17665d; --oxide: #9c3227; --sun: .85; }
+  --sign: #17665d; --flame: #d97a00; --lime: #d2dcd1; --dado: #17665d; --oxide: #9c3227; --sun: .85; }
 :root { --rod: #22312d; }
-@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) { color-scheme: dark; --bg: #101a18; --raise: #1b2826; --ink: #eff3ee; --soft: #aebcb6; --line: #33443f; --main: #f3cf57; --main-deep: #ffe08a; --on-main: #1c1700; --band: #0d423c; --good: #93dc6b; --bad: #ff8f85; --warn: #ffc457; --t-haldi: #ffc457; --t-jamun: #b79bff; --t-mor: #46ccd6; --t-rani: #ff7aac; --t-ink: #eff3ee; --t-patta: #93dc6b; --g-ink: #c6d2cc; --g-haldi: #ffbe3d; --g-jamun: #a487ff; --g-patta: #7fd455; --g-mor: #35c4cf; --g-rani: #ff5c9a; --rod: #6d827b; --lime: #1d2b29; --dado: #0d423c; --oxide: #7d2d24; --sun: .16; } }
-:root[data-theme="dark"] { color-scheme: dark; --bg: #101a18; --raise: #1b2826; --ink: #eff3ee; --soft: #aebcb6; --line: #33443f; --main: #f3cf57; --main-deep: #ffe08a; --on-main: #1c1700; --band: #0d423c; --good: #93dc6b; --bad: #ff8f85; --warn: #ffc457; --t-haldi: #ffc457; --t-jamun: #b79bff; --t-mor: #46ccd6; --t-rani: #ff7aac; --t-ink: #eff3ee; --t-patta: #93dc6b; --g-ink: #c6d2cc; --g-haldi: #ffbe3d; --g-jamun: #a487ff; --g-patta: #7fd455; --g-mor: #35c4cf; --g-rani: #ff5c9a; --rod: #6d827b; --lime: #1d2b29; --dado: #0d423c; --oxide: #7d2d24; --sun: .16; }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) { color-scheme: dark; --bg: #101a18; --raise: #1b2826; --ink: #eff3ee; --soft: #aebcb6; --line: #33443f; --main: #f3cf57; --main-deep: #ffe08a; --on-main: #1c1700; --band: #0d423c; --good: #93dc6b; --bad: #ff8f85; --warn: #ffc457; --t-haldi: #ffc457; --t-jamun: #b79bff; --t-mor: #46ccd6; --t-rani: #ff7aac; --t-ink: #eff3ee; --t-patta: #93dc6b; --g-ink: #c6d2cc; --g-haldi: #ffbe3d; --g-jamun: #a487ff; --g-patta: #7fd455; --g-mor: #35c4cf; --g-rani: #ff5c9a; --rod: #6d827b; --sign: #eff3ee; --flame: #f3cf57; --lime: #1d2b29; --dado: #0d423c; --oxide: #7d2d24; --sun: .16; } }
+:root[data-theme="dark"] { color-scheme: dark; --bg: #101a18; --raise: #1b2826; --ink: #eff3ee; --soft: #aebcb6; --line: #33443f; --main: #f3cf57; --main-deep: #ffe08a; --on-main: #1c1700; --band: #0d423c; --good: #93dc6b; --bad: #ff8f85; --warn: #ffc457; --t-haldi: #ffc457; --t-jamun: #b79bff; --t-mor: #46ccd6; --t-rani: #ff7aac; --t-ink: #eff3ee; --t-patta: #93dc6b; --g-ink: #c6d2cc; --g-haldi: #ffbe3d; --g-jamun: #a487ff; --g-patta: #7fd455; --g-mor: #35c4cf; --g-rani: #ff5c9a; --rod: #6d827b; --sign: #eff3ee; --flame: #f3cf57; --lime: #1d2b29; --dado: #0d423c; --oxide: #7d2d24; --sun: .16; }
 
 @theme inline {
   --color-page: var(--bg); --color-raise: var(--raise); --color-ink: var(--ink); --color-soft: var(--soft); --color-line: var(--line);
@@ -40,6 +40,8 @@
 @layer components {
   .btn, .btn-2 { display: inline-flex; align-items: center; justify-content: center; gap: 10px; min-height: 52px; padding: 0 24px; border-radius: 6px;
     font-weight: 600; text-align: center; line-height: 1.2; transition: background-color .16s, color .16s, border-color .16s, transform .12s; }
+  .flame { transform-origin: 50px 44px; transition: transform .28s var(--out); }
+  @media (hover: hover) and (prefers-reduced-motion: no-preference) { a:hover > svg > .flame { transform: scale(1.22) rotate(4deg); } }
   .btn { background: var(--main); color: var(--on-main); }
   .btn:hover:not(:disabled) { background: var(--main-deep); }
   .btn-2 { border: 1.5px solid color-mix(in srgb, var(--ink) 45%, transparent); }
