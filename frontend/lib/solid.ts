@@ -1,6 +1,8 @@
+import { FRAG as SKIN_FRAG, meshOf, SKINS, STRIDE, VERT as SKIN_VERT, type Mesh, type Skin } from "./surface";
+
 /**
- * Solid: the grains in three dimensions. A model is a set of parts made of lit grains that can be turned, opened and
- * looked into. Everything that moves (turning, opening, a beating heart, an orbit) is worked out per part, so the
+ * Solid: the drawings in three dimensions. A model is a set of parts that can be turned, opened and looked into. Its
+ * parts arrive as grains and settle into lit surfaces (surface.ts); before a model is understood it is only grains. Everything that moves (turning, opening, a beating heart, an orbit) is worked out per part, so the
  * grains themselves are uploaded once and phones stay smooth. Plain WebGL, no library.
  */
 export type V3 = [number, number, number];
@@ -16,8 +18,14 @@ export type SolidPart = {
   wave?: 1 | 2;                                   // moves as a wave, up and down or side to side
   pose?: (t: number, lab: number) => Pose;        // its own movement
   tint?: (lab: number) => string;                 // a colour that depends on the slider
+  skin?: Skin;                                    // what it is made of
+  map?: string;                                   // a picture of its whole surface, from public/
+  clear?: number;                                 // see-through: how solid it is, from 0 to 1
+  near?: number;                                  // its size, for a part that is brought close when it is chosen
 };
 export type SolidModel = { id: string; parts: SolidPart[]; view?: [yaw: number, pitch: number]; size?: number; cutFrom?: V3;
+  skin?: Skin; // what its parts are made of, unless they say otherwise
+  night?: boolean; // in space: dark, and lit from the middle
   still?: boolean; // has a front worth looking at, so it sways instead of turning right round
 };
 
@@ -69,7 +77,7 @@ const norm = (v: number[]): V3 => { const l = Math.hypot(v[0], v[1], v[2]) || 1;
 /** The i-th of a run of points spread evenly over a square (R2 sequence, nudged a little so no stripes show), and a third number. */
 export const even = (i: number): [number, number, number] => { const j = 0.35 / Math.sqrt(i + 1); return [frac(0.5 + i * 0.7548776662 + (noise(i) - 0.5) * j), frac(0.5 + i * 0.569840291 + (noise(i + 0.71) - 0.5) * j), noise(i + 0.23)]; };
 
-type Built = { data: Float32Array; n: number };
+type Built = { data: Float32Array; n: number; from: number[] };
 const built = new Map<string, Built>();
 /** All grains of a model as one array: place, facing, and [part, how far along, two random numbers]. */
 function grainsOf(model: SolidModel, count: number): Built {
@@ -77,7 +85,9 @@ function grainsOf(model: SolidModel, count: number): Built {
   if (had) return had;
   const total = model.parts.reduce((a, p) => a + (p.weight ?? 1), 0), data = new Float32Array(count * 10);
   let n = 0;
+  const from: number[] = []; // where each part's grains begin
   model.parts.forEach((part, pi) => {
+    from.push(n);
     const want = Math.floor((count * (part.weight ?? 1)) / total);
     for (let i = 0, got = 0; got < want && i < want * 6; i++) {
       const g = part.shape(...even(i), i);
@@ -86,7 +96,7 @@ function grainsOf(model: SolidModel, count: number): Built {
       n++; got++;
     }
   });
-  const out = { data, n };
+  const out = { data, n, from: [...from, n] };
   if (built.size > 6) built.delete(built.keys().next().value!);
   built.set(key, out);
   return out;
@@ -101,8 +111,10 @@ export class Solid {
   focus = -1; open = 0; lab = 0.5; clarity = 1; zoom = 1; spin = true; yaw = 0; pitch = 0; hidden = new Set<number>();
   shift: V3; // [x, y] of the model's middle, from -1 to 1, and how much of the shorter side it fills
   private gl: WebGLRenderingContext; private u: Record<string, WebGLUniformLocation | null> = {};
+  private skin: { prog: WebGLProgram; u: Record<string, WebGLUniformLocation | null>; points: WebGLBuffer; order: WebGLBuffer } | null = null; private dots!: { prog: WebGLProgram; buffer: WebGLBuffer };
+  private mesh: Mesh | null = null; private maps = new Map<string, WebGLTexture>(); private ready = new Set<string>(); private from: number[] = [];
   private model: SolidModel; private next: SolidModel | null = null; private n = 0;
-  private now = { open: 0, k: 0.45, yaw: 0, pitch: 0, zoom: 1, dim: new Float32Array(MOST_PARTS).fill(1), clock: 0 };
+  private now = { open: 0, k: 0.45, yaw: 0, pitch: 0, zoom: 1, dim: new Float32Array(MOST_PARTS).fill(1), clock: 0, eye: [0, 0, 0] as V3, close: 1 };
   private raf = 0; private last = 0; private seen = true; private dead = false; private still: MediaQueryList;
   private poses: { p: V3; r: [number, number, number, number]; s: number }[] = []; private V = new Float32Array(9); private f: number[] = [1, 1, 1, 5];
   private held: number[] = []; private looked = 0; // the grain each pointer ends on, and when that was last checked
@@ -110,7 +122,7 @@ export class Solid {
 
   /** Throws when the browser has no WebGL; the caller shows a picture instead. */
   constructor(private canvas: HTMLCanvasElement, model: SolidModel, private o: Options) {
-    const gl = canvas.getContext("webgl", { alpha: true, antialias: false, powerPreference: "high-performance", preserveDrawingBuffer: true });
+    const gl = canvas.getContext("webgl", { alpha: true, antialias: true, powerPreference: "high-performance", preserveDrawingBuffer: true });
     if (!gl) throw new Error("no WebGL");
     this.gl = gl; this.model = model; this.shift = o.shift ?? [0, 0, 0.86];
     this.still = matchMedia("(prefers-reduced-motion: reduce)");
@@ -130,25 +142,62 @@ export class Solid {
     // Browsers allow only a few WebGL canvases, so give this one back, unless React is only remounting it.
     setTimeout(() => { if (!this.canvas.isConnected) this.gl.getExtension("WEBGL_lose_context")?.loseContext(); }, 500); }
 
-  private setup() {
+  private program(vert: string, frag: string) {
     const { gl } = this, prog = gl.createProgram()!;
-    for (const [kind, src] of [[gl.VERTEX_SHADER, VERT], [gl.FRAGMENT_SHADER, FRAG]] as const) {
+    for (const [kind, src] of [[gl.VERTEX_SHADER, vert], [gl.FRAGMENT_SHADER, frag]] as const) {
       const s = gl.createShader(kind)!; gl.shaderSource(s, src); gl.compileShader(s);
       if (!gl.getShaderParameter(s, gl.COMPILE_STATUS) && !gl.isContextLost()) throw new Error(gl.getShaderInfoLog(s) ?? "shader");
       gl.attachShader(prog, s);
     }
-    gl.linkProgram(prog); gl.useProgram(prog); gl.enable(gl.DEPTH_TEST); gl.clearColor(0, 0, 0, 0);
-    for (const name of ["T", "R", "C", "F", "V", "cut", "frame", "now", "waves", "paper"]) this.u[name] = gl.getUniformLocation(prog, name);
-    gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer());
-    ([["p", 3, 0], ["n", 3, 12], ["q", 4, 24]] as const).forEach(([name, size, off]) => { const at = gl.getAttribLocation(prog, name); gl.enableVertexAttribArray(at); gl.vertexAttribPointer(at, size, gl.FLOAT, false, 40, off); });
+    ["p", "n", "q"].forEach((name, i) => gl.bindAttribLocation(prog, i, name));
+    gl.linkProgram(prog);
+    const u: Record<string, WebGLUniformLocation | null> = {};
+    for (let i = gl.getProgramParameter(prog, gl.ACTIVE_UNIFORMS) - 1; i >= 0; i--) { const name = gl.getActiveUniform(prog, i)!.name.replace("[0]", ""); u[name] = gl.getUniformLocation(prog, name); }
+    return { prog, u };
+  }
+
+  private setup() {
+    const { gl } = this, dots = this.program(VERT, FRAG);
+    this.u = dots.u; this.dots = { prog: dots.prog, buffer: gl.createBuffer()! };
+    gl.enable(gl.DEPTH_TEST); gl.clearColor(0, 0, 0, 0); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
+    [0, 1, 2].forEach((i) => gl.enableVertexAttribArray(i));
+    this.maps.clear(); this.ready.clear(); this.skin = null;
+    if (gl.getExtension("OES_element_index_uint")) try { this.skin = { ...this.program(SKIN_VERT, SKIN_FRAG), points: gl.createBuffer()!, order: gl.createBuffer()! }; } catch { /* a very old graphics chip: the grains alone still show the model */ }
+  }
+
+  /** The picture of a surface; until it has arrived the part shows its own colour. */
+  private mapOf(src: string) {
+    const { gl } = this, had = this.maps.get(src);
+    if (had) return this.ready.has(src) ? had : null;
+    const tex = gl.createTexture()!, img = new Image();
+    this.maps.set(src, tex);
+    img.onload = () => {
+      if (this.dead || gl.isContextLost() || this.maps.get(src) !== tex) return;
+      gl.bindTexture(gl.TEXTURE_2D, tex);
+      gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGB, gl.RGB, gl.UNSIGNED_BYTE, img);
+      gl.generateMipmap(gl.TEXTURE_2D);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+      const sharp = gl.getExtension("EXT_texture_filter_anisotropic");
+      if (sharp) gl.texParameterf(gl.TEXTURE_2D, sharp.TEXTURE_MAX_ANISOTROPY_EXT, Math.min(8, gl.getParameter(sharp.MAX_TEXTURE_MAX_ANISOTROPY_EXT)));
+      this.ready.add(src); this.wake();
+      if (this.still.matches) this.draw();
+    };
+    img.src = src;
+    return null;
   }
 
   set paper(c: string) { this.o.paper = c; this.wake(); }
 
   private load(model: SolidModel) {
-    const { data, n } = grainsOf(model, this.o.count);
-    this.model = model; this.n = n; this.held = model.parts.map(() => -1); this.looked = 0;
-    this.gl.bufferData(this.gl.ARRAY_BUFFER, data, this.gl.STATIC_DRAW);
+    const { gl } = this, { data, n, from } = grainsOf(model, this.o.count);
+    this.model = model; this.n = n; this.from = from; this.now.eye = [0, 0, 0]; this.now.close = 1; this.held = model.parts.map(() => -1); this.looked = 0;
+    gl.bindBuffer(gl.ARRAY_BUFFER, this.dots.buffer); gl.bufferData(gl.ARRAY_BUFFER, data, gl.STATIC_DRAW);
+    if (this.skin) {
+      this.mesh = meshOf(model);
+      gl.bindBuffer(gl.ARRAY_BUFFER, this.skin.points); gl.bufferData(gl.ARRAY_BUFFER, this.mesh.points, gl.STATIC_DRAW);
+      gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, this.skin.order); gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, this.mesh.order, gl.STATIC_DRAW);
+    }
     [this.yaw, this.pitch] = model.view ?? [0.4, 0.2]; this.now.yaw = this.yaw - (this.still.matches ? 0 : 0.9); this.now.pitch = this.pitch;
   }
 
@@ -170,17 +219,24 @@ export class Solid {
   private tick = (at: number) => {
     this.raf = 0;
     if (this.dead || !this.canvas.isConnected) return;
-    const dt = this.last ? Math.min(0.05, (at - this.last) / 1000) : 0.016, a = this.now, still = this.still.matches;
+    const passed = this.last ? (at - this.last) / 1000 : 0.016, dt = Math.min(0.05, passed), a = this.now, still = this.still.matches;
     this.last = at;
     const ease = (from: number, to: number, speed: number) => (still || Math.abs(to - from) < 0.0005 ? to : from + (to - from) * Math.min(1, dt * speed));
     if (!still) a.clock += dt;
     if (this.spin) this.yaw += dt * (this.model.still ? 0.13 * Math.cos(a.clock * 0.4) : 0.16);
     a.yaw = ease(a.yaw, this.yaw, 7); a.pitch = ease(a.pitch, this.pitch, 7); a.zoom = ease(a.zoom, this.zoom, 6); a.open = ease(a.open, this.open, 6);
     const goal = this.next ? 0.12 : this.clarity;
-    a.k += Math.max(-dt * 1.5, Math.min(dt * (this.clarity < 1 ? 0.5 : 0.62), goal - a.k));
+    const real = Math.min(0.5, passed); // a slow board draws few frames: the model still comes together in a second
+    a.k += Math.max(-real * 1.5, Math.min(real * (this.clarity < 1 ? 0.5 : 1.1), goal - a.k));
     if (this.next && a.k <= 0.13) { this.load(this.next); this.next = null; }
     let busy = this.spin || !still || a.k !== goal || a.open !== this.open || a.yaw !== this.yaw || a.pitch !== this.pitch || a.zoom !== this.zoom;
-    this.model.parts.forEach((_, i) => { const to = this.focus < 0 || this.focus === i ? 1 : 0.16; a.dim[i] = ease(a.dim[i], to, 8); if (a.dim[i] !== to) busy = true; });
+    // A part that is small in a large place is brought to the middle, and followed there.
+    const chosen = this.model.parts[this.focus], close = chosen?.near ? (0.42 / chosen.near) * (this.model.size ? 1 / this.model.size : 1) : 1, goto = (chosen?.near && chosen.pose?.(a.clock, this.lab).at) || [0, 0, 0];
+    a.close = ease(a.close, close, 3.4); if (a.close !== close) busy = true;
+    const lead = chosen?.near ? Math.min(1, dt * 3.4 + (still ? 1 : 0) + Math.max(0, 1 - Math.abs(Math.log(a.close / close)) * 1.2) * 0.3) : Math.min(1, dt * 3.4 + (still ? 1 : 0));
+    a.eye = a.eye.map((v, i) => v + (goto[i] - v) * lead) as V3;
+    if (Math.hypot(...a.eye.map((v, i) => goto[i] - v)) > 0.001) busy = true;
+    this.model.parts.forEach((_, i) => { const to = this.focus < 0 || this.focus === i ? 1 : this.model.night ? 0.5 : 0.16; a.dim[i] = ease(a.dim[i], to, 8); if (a.dim[i] !== to) busy = true; });
     if (!busy) this.looked = 0;
     this.draw();
     if (busy && this.seen) this.raf = requestAnimationFrame(this.tick);
@@ -192,25 +248,50 @@ export class Solid {
     if (canvas.width !== Math.round(w * d) || canvas.height !== Math.round(h * d)) { canvas.width = Math.round(w * d); canvas.height = Math.round(h * d); }
     const [cy, sy, cp, sp] = [Math.cos(now.yaw), Math.sin(now.yaw), Math.cos(now.pitch), Math.sin(now.pitch)], V = this.V;
     V.set([cy, sp * sy, -cp * sy, 0, cp, sp, sy, -sp * cy, cp * cy]); // columns: turn about the upright axis, then tip toward the viewer
-    const near = 5, side = Math.min(w, h * 1.05) * this.shift[2] * now.zoom * (model.size ?? 1), cx = this.shift[0], cyy = this.shift[1];
+    const near = 5, side = Math.min(w, h * 1.05) * this.shift[2] * now.zoom * now.close * (model.size ?? 1), cx = this.shift[0], cyy = this.shift[1];
     this.f = [(side / w) * near, (side / h) * near, 0, near];
     const T: number[] = [], R: number[] = [], C: number[] = [], F: number[] = [], o = now.open * (2 - now.open);
     this.poses = model.parts.map((part, i) => {
       const pose = part.pose?.(now.clock, this.lab) ?? {}, at = pose.at ?? [0, 0, 0], out = part.out ?? [0, 0, 0], [ax, ang] = pose.turn ?? [[0, 1, 0] as V3, 0], s = Math.sin(ang / 2), e = norm(ax);
-      const out3 = { p: at.map((v, j) => v + out[j] * o) as V3, r: [e[0] * s, e[1] * s, e[2] * s, Math.cos(ang / 2)] as [number, number, number, number], s: this.hidden.has(i) ? 0 : pose.size ?? 1 };
-      T.push(...out3.p, out3.s); R.push(...out3.r); C.push(...inked(hex(part.tint?.(this.lab) ?? part.colour)), now.dim[i]);
+      const out3 = { p: at.map((v, j) => v + out[j] * o - now.eye[j]) as V3, r: [e[0] * s, e[1] * s, e[2] * s, Math.cos(ang / 2)] as [number, number, number, number], s: this.hidden.has(i) ? 0 : pose.size ?? 1 };
+      T.push(...out3.p, out3.s); R.push(...out3.r); const own = hex(part.tint?.(this.lab) ?? part.colour); C.push(...(this.skin ? own : inked(own)), now.dim[i]);
       F.push(part.cut ? 1 : 0, part.flow?.[0] ?? 0, part.flow?.[1] ?? 0, part.wave ?? 0);
       return out3;
     });
     const face = norm(model.cutFrom ?? [0, 0, 1]);
     gl.viewport(0, 0, canvas.width, canvas.height);
     gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
+    const cut: [number, number, number, number] = [face[0], face[1], face[2], 1.35 - o * 1.35], frame = [this.f[0], this.f[1], Math.sqrt((side * side * d * d) / this.n / now.close ** 2) * near * 1.8, near] as const;
+    const paper = hex(this.o.paper), waves: V3 = [4 + this.lab * 12, 2.4, 0.42], whole = this.skin && now.k > 0.995, { mesh, skin } = this;
+    if (skin && mesh && now.k > 0.55) {
+      const k = whole ? 1 : (now.k - 0.55) / 0.445, v = skin.u, of = (a: number[], i: number) => a.slice(i * 4, i * 4 + 4);
+      gl.useProgram(skin.prog); gl.bindBuffer(gl.ARRAY_BUFFER, skin.points); gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, skin.order);
+      [0, 12, 24].forEach((off, i) => gl.vertexAttribPointer(i, 3, gl.FLOAT, false, STRIDE * 4, off));
+      gl.uniformMatrix3fv(v.V, false, V); gl.uniform4f(v.cut, ...cut); gl.uniform4f(v.frame, ...frame); gl.uniform4f(v.now, now.clock, k, cx, cyy);
+      gl.uniform3f(v.paper, ...paper); gl.uniform3f(v.waves, ...waves); gl.uniform1f(v.night, model.night ? 1 : 0); gl.uniform1i(v.chart, 0); gl.uniform3f(v.hub, -now.eye[0], -now.eye[1], -now.eye[2]);
+      const seeThrough = (p: Mesh["patches"][number]) => model.parts[p.part].clear !== undefined || p.skin === "rings";
+      for (const late of [false, true]) {
+        if (late) { gl.enable(gl.BLEND); gl.depthMask(false); }
+        for (const patch of mesh.patches) {
+          if (seeThrough(patch) !== late || !this.poses[patch.part].s) continue;
+          if (model.night && now.close > 2.2 && !model.parts[patch.part].near && this.focus !== patch.part) continue; // up close, the orbits would cut across the planet
+          const i = patch.part, part = model.parts[i], map = part.map && patch.skin !== "rings" ? this.mapOf(part.map) : null;
+          gl.uniform4fv(v.T, of(T, i)); gl.uniform4fv(v.R, of(R, i)); gl.uniform4fv(v.C, of(C, i)); gl.uniform4fv(v.F, of(F, i));
+          gl.uniform1f(v.skin, SKINS[patch.skin]); gl.uniform1f(v.clear, part.clear ?? 1); gl.uniform1f(v.mapped, map ? 1 : 0);
+          if (patch.skin === "rings") gl.uniform2f(v.ring, (part.near ?? 1) * 1.22, (part.near ?? 1) * 2.27);
+          if (map) gl.bindTexture(gl.TEXTURE_2D, map);
+          gl.drawElements(gl.TRIANGLES, patch.count, gl.UNSIGNED_INT, patch.first * 4);
+        }
+        if (late) { gl.disable(gl.BLEND); gl.depthMask(true); }
+      }
+    }
+    gl.useProgram(this.dots.prog); gl.bindBuffer(gl.ARRAY_BUFFER, this.dots.buffer);
+    ([[3, 0], [3, 12], [4, 24]] as const).forEach(([size, off], i) => gl.vertexAttribPointer(i, size, gl.FLOAT, false, 40, off));
     gl.uniform4fv(u.T, T); gl.uniform4fv(u.R, R); gl.uniform4fv(u.C, C); gl.uniform4fv(u.F, F); gl.uniformMatrix3fv(u.V, false, V);
-    gl.uniform4f(u.cut, face[0], face[1], face[2], 1.35 - o * 1.35);
-    gl.uniform4f(u.frame, this.f[0], this.f[1], Math.sqrt((side * side * d * d) / this.n) * near * 1.8, near);
-    gl.uniform4f(u.now, now.clock, now.k, cx, cyy);
-    gl.uniform3f(u.paper, ...hex(this.o.paper)); gl.uniform3f(u.waves, 4 + this.lab * 12, 2.4, 0.42);
-    gl.drawArrays(gl.POINTS, 0, this.n);
+    gl.uniform4f(u.cut, ...cut); gl.uniform4f(u.frame, ...frame); gl.uniform4f(u.now, now.clock, now.k, cx, cyy);
+    gl.uniform3f(u.paper, ...paper); gl.uniform3f(u.waves, ...waves);
+    if (!whole) gl.drawArrays(gl.POINTS, 0, this.n);
+    else mesh!.bare.forEach((bare, i) => { if (bare) gl.drawArrays(gl.POINTS, this.from[i], this.from[i + 1] - this.from[i]); });
     if (!this.o.onLabels) return;
     const settled = now.k > 0.9;
     if (settled && performance.now() - this.looked > 120) { this.look(); this.looked = performance.now(); }

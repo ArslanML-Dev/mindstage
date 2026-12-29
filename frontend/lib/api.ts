@@ -4,9 +4,11 @@ import type { Stroke } from "./ink";
 export const API_URL = (process.env.NEXT_PUBLIC_API_URL || "http://localhost:8000").replace(/\/$/, "");
 export const WS_URL = API_URL.replace(/^http/, "ws");
 
-export type FlowNode = { id: string; label: string };
+export type FlowNode = { id: string; label: string; detail?: string };
 export type FlowEdge = { from: string; to: string; label?: string };
 export type DrawnShape = { kind: "circle" | "line" | "area" | "dots"; points: number[][]; r: number; ry: number | null; width: number; curved: boolean; outline: boolean };
+/** One of the 3D models (lib/models.ts), with what the lesson says about the parts it needs. */
+export type ModelVisual = { type: "model"; id: string; parts: { name: string; note: string }[] };
 export type Visual =
   | { type: "flowchart"; nodes: FlowNode[]; edges: FlowEdge[] }
   | { type: "chart"; chart_type: "bar" | "line"; title: string; labels: string[]; values: number[]; unit: string }
@@ -15,7 +17,8 @@ export type Visual =
       result_label: string; result_unit: string }
   | { type: "cycle"; title: string; steps: { label: string; detail: string }[] }
   | { type: "compare"; left: { title: string; points: string[] }; right: { title: string; points: string[] } }
-  | { type: "drawing"; parts: { name: string; colour: "yellow" | "blue" | "pink" | "purple" | "green" | "grey"; shapes: DrawnShape[] }[] }
+  | { type: "drawing"; parts: { name: string; colour: "yellow" | "blue" | "pink" | "purple" | "green" | "grey"; shapes: DrawnShape[]; note?: string }[] }
+  | ModelVisual
   | { type: "timeline"; events: { when: string; label: string }[] };
 export type MCQ = { question: string; options: string[]; answer_index: number; why: string };
 export type Scene = { title: string; story: string; analogy: string; visual: Visual; mcqs: MCQ[] };

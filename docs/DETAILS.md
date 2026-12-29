@@ -4,7 +4,7 @@ Every feature, and the reasons behind it. The short version is the [README](../R
 
 ## One idea runs through everything
 
-**What isn't understood yet is scattered. What is understood is sharp.** Every picture is made of thousands of coloured grains. They settle into a diagram while the lesson is explained, and the same picture stays with the topic afterwards: blurred on a student's progress page while they still get it wrong, sharp once they know it. In a teacher's report, the fuzziest topic is the one to teach again.
+**What isn't understood yet is scattered. What is understood is sharp.** A 3D model comes together from loose grains into a solid, lit surface, and a student's progress picture sharpens the same way as they learn.
 
 A word in the text has the colour of the part it names. Tap either one and that part comes forward while the rest fades.
 
@@ -23,8 +23,8 @@ In their own language, from what they already know, with or without internet.
 
 | | |
 |---|---|
-| **Writes the lesson** | From a topic, pasted notes, a PDF, a Word file or a photo of handwriting. It's told never to invent numbers, so unsure facts become key points, not charts. |
-| **Draws each idea** | It picks what fits: a labelled drawing made for that lesson, a formula you can drag, a loop, a comparison, a sequence, a flowchart, a chart or key points. |
+| **Writes the lesson** | From a topic, pasted notes, a PDF, PowerPoint, Word, Excel, OpenDocument or web file, or a photo of handwriting. It goes as deep as the notes do: school, college or professional. It's told never to invent numbers, so unsure facts become key points, not charts. |
+| **Draws each idea** | It picks what fits: one of 14 3D models, a labelled drawing made for that lesson, each part with its own explanation, a formula you can drag, a loop, a comparison, a sequence, a flowchart, a chart or key points. |
 | **Answers the class** | Anyone can ask the board out loud. It answers only from today's notes and shows the lines it used. |
 | **Prepares the teacher** | For each idea: what to say, what to ask, and the mistake to expect. |
 | **Explains a mistake** | Why that exact wrong answer is wrong, with a new question on the same idea. |
@@ -42,7 +42,7 @@ In their own language, from what they already know, with or without internet.
 
 ## On the classroom board
 
-<p align="center"><img src="assets/smartboard.jpg" alt="The board at 1920 by 1080: sunlight reaching the chloroplasts in green leaf cells, drawn in grains on the left, the explanation in large type on the right with each part's name in its colour" width="900"></p>
+<p align="center"><img src="assets/smartboard.jpg" alt="The board: the solar system in 3D with real planet surfaces and named parts, and the explanation in large type on the right with each planet in its colour" width="900"></p>
 
 **Most classes don't allow phones, so the main mode is the board.** The teacher types a topic at `/board` and gets a lesson sized for the back row:
 
@@ -55,6 +55,7 @@ In their own language, from what they already know, with or without internet.
 
 **Every picture is a whiteboard.** Press **D** on the board, or **Draw** on the teacher's page:
 
+- **My notes** (**M**) opens the teacher's own file on a wide board: headings, points, tables and pictures on the left, free space for the pen on the right.
 - Pen, highlighter, words, shapes, eraser, undo, six colours and blank pages. Works with a finger, a pen or a mouse.
 - Every student sees each mark appear on their own phone, on the same spot of the picture, and it stays with the lesson. If the connection drops, marks are kept and sent when it's back.
 - **Everyone draws** (**E**) gives the class one thing to draw. All the sheets fill in on one wall, and the teacher can put one up for everyone, without a name.
@@ -142,7 +143,7 @@ What breaks first when a whole class shows up, and what I did about each ([full 
 
 | Problem | What MindStage does |
 |---|---|
-| The free server sleeps after 15 idle minutes, so the first click waited 30-60 s | A scheduled ping keeps it awake through Indian school hours (07:30-22:30 IST), inside the free 750 hours a month. Every page also wakes it the moment it opens, and says so honestly if it is still waking. |
+| The free server sleeps after 15 idle minutes, so the first click waited 30-60 s | It keeps itself awake in Indian school hours (08:00-20:30 IST) and for 45 minutes after the last visit, inside the free 750 hours a month. Eight common topics are part of the site: they open at once, and the class comes online behind them. |
 | Generating a lesson is the one slow call | The notes are embedded while Gemini writes the lesson, in parallel. A lesson made from the same notes (or topic) before is reused from the cache instantly. |
 | 40 students tap "explain simpler" on the same idea | One Gemini call. Answers are cached in Postgres by lesson, scene and style, shared by every server instance. Repeated doubts are cached too. |
 | The free server restarts mid-class | Nothing is lost: current scene, answers, doubts and "I'm lost" signals all live in Postgres. Sockets reconnect with backoff. |
@@ -173,7 +174,8 @@ What breaks first when a whole class shows up, and what I did about each ([full 
 | Shared AI cache in Postgres | [`backend/app/cache.py`](../backend/app/cache.py) |
 | Accounts, sessions, moving guest work in | [`backend/app/accounts.py`](../backend/app/accounts.py) |
 | Token hashing, name cleaning, body cap, security headers | [`backend/app/security.py`](../backend/app/security.py) |
-| PDF / DOCX / text parsing | [`backend/app/notes.py`](../backend/app/notes.py) |
+| Reading PDF, Word and text · PowerPoint, Excel, OpenDocument and web files | [`backend/app/notes.py`](../backend/app/notes.py) · [`backend/app/office.py`](../backend/app/office.py) |
+| Staying awake, starting fast, lessons that are ready | [`awake.py`](../backend/app/awake.py), [`start.py`](../backend/app/start.py), [`ready.py`](../backend/app/ready.py) |
 | Tables and migrations | [`backend/app/db.py`](../backend/app/db.py), [`backend/alembic/versions/`](../backend/alembic/versions) |
 | Tests (API, schema rules, WebSocket flow, caching and security) | [`backend/tests/`](../backend/tests) |
 | Classroom board: topic in, full-screen lesson, ask the board by voice | [`frontend/app/board/page.tsx`](../frontend/app/board/page.tsx), [`frontend/app/board/[code]/page.tsx`](../frontend/app/board/[code]/page.tsx) |

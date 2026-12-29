@@ -1,6 +1,7 @@
 "use client";
 import { useEffect, useState } from "react";
 import { api, ApiError, type LessonOut } from "./api";
+import { bringOnline } from "./ready";
 import { dropLesson, keepLesson, keptLesson } from "./keep";
 
 /** While later ideas are still being written, look again every few seconds until the lesson is whole. */
@@ -24,6 +25,16 @@ export function useLesson(code: string) {
   useEffect(() => {
     const kept = keptLesson(code);
     if (kept) setData(kept);
+    if (kept && !kept.lesson_id) { // opened from the device a moment ago: its class is still being made
+      let on = true;
+      void bringOnline(code, () => !on).then((d) => {
+        if (!on) return;
+        if (!d) { void api<LessonOut>(`/api/classrooms/${code}/lesson`).then((now) => on && setData(now)).catch((e: Error) => { if (on) setError(e.message); }); return; }
+        if (d.code !== code) { keepLesson(d.code, d); dropLesson(code); window.location.replace(window.location.pathname.replace(code, d.code)); return; } // someone else has that code
+        setData(d);
+      });
+      return () => { on = false; };
+    }
     api<LessonOut>(`/api/classrooms/${code}/lesson`).then((d) => { if (d.lesson_id !== kept?.lesson_id) setData(d); else keepLesson(code, d); }).catch((e: Error) => {
       const gone = e instanceof ApiError && e.status === 404;
       if (gone) { dropLesson(code); setData(null); } else if (kept) return;

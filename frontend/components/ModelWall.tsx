@@ -10,7 +10,7 @@ const MIDDLE: V3 = [0, 0.1, 0.62];
 
 /** The 3D model that belongs to a lesson, over the whole screen, while the lesson waits underneath. */
 export default function ModelWall({ model, onClose }: { model: Model; onClose: () => void }) {
-  const [hi, setHi] = useHindi(), [focus, setFocus] = useState(-1), [open, setOpen] = useState(0), [lab, setLab] = useState(model.lab?.start ?? 0.5);
+  const [hi, setHi] = useHindi(), [focus, setFocus] = useState(-1), [open, setOpen] = useState(model.begin ?? 0), [lab, setLab] = useState(model.lab?.start ?? 0.5);
   useEffect(() => { // while this is open its keys must not turn the lesson underneath
     const keys = (e: KeyboardEvent) => {
       if (e.key === "Escape") { e.preventDefault(); e.stopPropagation(); onClose(); }
@@ -21,7 +21,7 @@ export default function ModelWall({ model, onClose }: { model: Model; onClose: (
   }, [onClose]);
   const part = model.parts[focus];
   return (
-    <div className="paper wall !bg-(--paper) !p-0" role="dialog" aria-modal aria-label={say(model.name, hi)} lang={hi ? "hi" : undefined} style={paperOf(model)}>
+    <div className="paper wall model-wall !p-0" role="dialog" aria-modal aria-label={say(model.name, hi)} lang={hi ? "hi" : undefined} style={paperOf(model)}>
       <SolidView model={model} hi={hi} focus={focus} onFocus={setFocus} open={open} lab={lab} labels hold shift={MIDDLE} count={84000} className="!absolute inset-0" />
       <header className="pointer-events-none absolute inset-x-0 top-0 flex items-start justify-between gap-4 p-[clamp(16px,2.4vw,40px)]">
         <h2 className="!text-[clamp(1.6rem,3vw,3.4rem)]">{say(model.name, hi)}</h2>

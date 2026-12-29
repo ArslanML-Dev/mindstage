@@ -6,10 +6,10 @@ import { PIGMENTS, type Ink, type Mark, type Tool } from "@/lib/ink";
 const SHAPES: [Mark, string][] = [["line", "Line"], ["arrow", "Arrow"], ["box", "Box"], ["circle", "Circle"]];
 export const FIRST_INK: Ink = { tool: "pen", colour: "rani", width: 2 };
 
-type Props = { ink: Ink; onInk: (i: Ink) => void; undo?: () => void; redo?: () => void; clear?: () => void; children?: React.ReactNode };
+type Props = { ink: Ink; onInk: (i: Ink) => void; undo?: () => void; redo?: () => void; clear?: () => void; touch?: boolean; children?: React.ReactNode };
 
 /** The pens. The shapes share one button, so the row fits on a phone. */
-export default function InkTools({ ink, onInk, undo, redo, clear, children }: Props) {
+export default function InkTools({ ink, onInk, undo, redo, clear, touch, children }: Props) {
   const [shapes, setShapes] = useState(false), [shape, setShape] = useState<Mark>("arrow");
   const set = (part: Partial<Ink>) => onInk({ ...ink, ...part });
   const tool = (t: Tool, icon: IconName, name: string) => (
@@ -19,7 +19,7 @@ export default function InkTools({ ink, onInk, undo, redo, clear, children }: Pr
   return (
     <div className="flex flex-wrap items-center gap-x-4 gap-y-1" role="toolbar" aria-label="Drawing tools">
       <div className="flex gap-0.5">
-        {tool("pen", "pen", "Pen")}{tool("marker", "marker", "Highlighter")}{tool("text", "text", "Words")}
+        {touch && tool("hand", "point", "Touch the picture")}{tool("pen", "pen", "Pen")}{tool("marker", "marker", "Highlighter")}{tool("text", "text", "Words")}
         <div className="relative">
           <button type="button" onClick={() => { set({ tool: shape }); setShapes(!shapes); }} aria-pressed={isShape} aria-expanded={shapes} aria-label="Shapes" title="Shapes" className="tool !px-2.5"><Icon name={shape as IconName} /></button>
           {shapes && (
@@ -32,7 +32,7 @@ export default function InkTools({ ink, onInk, undo, redo, clear, children }: Pr
       </div>
       <div className="flex" role="group" aria-label="Colour">
         {PIGMENTS.map(([c, name]) => (
-          <button key={c} type="button" onClick={() => set({ colour: c, ...(ink.tool === "erase" && { tool: "pen" }) })} aria-label={name} title={name} aria-pressed={ink.colour === c} className="ink-dot" style={{ "--c": `var(--g-${c})` } as React.CSSProperties} />
+          <button key={c} type="button" onClick={() => set({ colour: c, ...((ink.tool === "erase" || ink.tool === "hand") && { tool: "pen" }) })} aria-label={name} title={name} aria-pressed={ink.colour === c} className="ink-dot" style={{ "--c": `var(--g-${c})` } as React.CSSProperties} />
         ))}
       </div>
       <div className="flex" role="group" aria-label="Size">

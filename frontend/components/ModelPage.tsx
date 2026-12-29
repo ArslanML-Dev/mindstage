@@ -17,7 +17,7 @@ const MIDDLE: [number, number, number] = [0, 0.1, 0.68];
 /** One model with the page to itself: turn it, open it, change it, hear it explained, or find the parts from memory. */
 export default function ModelPage({ id }: { id: string }) {
   const model = modelById(id)!, [hi, setHi] = useHindi(), { saved, flip } = useSaved(), solid = useRef<Solid | null>(null), page = useRef<HTMLDivElement>(null);
-  const [focus, setFocus] = useState(-1), [open, setOpen] = useState(0), [lab, setLab] = useState(model.lab?.start ?? 0.5), [touched, setTouched] = useState(false);
+  const [focus, setFocus] = useState(-1), [open, setOpen] = useState(model.begin ?? 0), [lab, setLab] = useState(model.lab?.start ?? 0.5), [touched, setTouched] = useState(false);
   const [quiz, setQuiz] = useState<{ order: number[]; at: number; missed: number[]; wrong: number } | null>(null);
   const t = (en: string, h: string) => (hi ? h : en);
   const tour = useTour(model, hi, (part) => { setFocus(part); if (part >= 0 && model.open) setOpen(1); });
@@ -48,11 +48,11 @@ export default function ModelPage({ id }: { id: string }) {
 
   return (
     <div lang={hi ? "hi" : undefined}>
-      <div ref={page} className="chart-page paper under-header bleed !px-0" style={paperOf(model)}>
+      <div ref={page} className={`chart-page paper under-header bleed !px-0 ${model.night ? "is-night" : ""}`} style={paperOf(model)}>
         <div className="model-page !min-h-[calc(100svh-64px)]">
           <div className="model-side">
             <Link href="/explore" className="-ml-2 inline-flex min-h-11 items-center gap-1.5 self-start px-2 text-soft hover:text-ink max-lg:hidden"><Icon name="back" />{t("All models", "सभी मॉडल")}</Link>
-            <h1 className="mt-2 !text-[clamp(2.6rem,4.6vw,4.4rem)] text-[#a3200f]">{say(model.name, hi)}</h1>
+            <h1 className="mt-2 !text-[clamp(2.6rem,4.6vw,4.4rem)] text-(--title,#a3200f)">{say(model.name, hi)}</h1>
             <p className="mt-3 text-[1.1rem] leading-snug text-soft">{say(model.line, hi)}</p>
             {quiz ? (
               <div className="mt-7" aria-live="polite">

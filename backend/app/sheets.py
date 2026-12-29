@@ -1,6 +1,6 @@
 """The teacher's own notes as whiteboard pages: their words set large enough for the back row, and their pictures.
 
-A page is either lines (heading, point or sentence, shown one at a time) or one picture. Nothing here calls the AI and
+A page is lines (heading, point, sentence or row of a table, shown one at a time), one picture, or a slide with both. Nothing here calls the AI and
 nothing is reworded. The browser draws the PDF pages that hold a chart, a table or a photo and sends them as `shots`;
 without them, only the photos stored in the PDF as JPEG can be shown.
 """
@@ -13,6 +13,8 @@ import zipfile
 from collections import Counter
 from dataclasses import dataclass, field
 
+from . import office
+
 log = logging.getLogger("uvicorn.error")
 
 MAX_PAGES, MAX_PICTURES = 40, 12
@@ -24,7 +26,7 @@ SENTENCE = re.compile(r"(?<=[.?!।])\s+(?=[^a-z\s])")
 
 @dataclass
 class Page:
-    lines: list[dict] = field(default_factory=list)  # {"k": "h" | "li" | "p", "t": text}
+    lines: list[dict] = field(default_factory=list)  # {"k": "h" | "li" | "p" | "tr", "t": text}
     picture: bytes | None = None
     mime: str = ""
 
@@ -42,6 +44,10 @@ def blocks(text: str) -> list[dict]:
     out: list[dict] = []
     last = ""  # the line before, "" after a gap
     for line in raw:
+        if " | " in line:  # a row of a table
+            out.append({"k": "tr", "t": line})
+            last = ""
+            continue
         if not line or re.fullmatch(r"[\W_\d]{1,6}", line):  # a gap, a rule or a page number
             last = ""
             continue
@@ -64,7 +70,7 @@ def blocks(text: str) -> list[dict]:
 
 def _cut(block: dict) -> list[dict]:
     """A long paragraph becomes one line per sentence or two, so the class reads one thought at a time."""
-    if len(block["t"]) <= 170:
+    if len(block["t"]) <= 170 or block["k"] == "tr":
         return [block]
     parts: list[str] = []
     for sentence in SENTENCE.split(block["t"]):
@@ -81,7 +87,7 @@ def lay_out(text: str) -> list[Page]:
     pages, used = [Page()], 0.0
     for block in (piece for b in blocks(text) for piece in _cut(b)):
         head = block["k"] == "h"
-        size = 2.0 if head else -(-len(block["t"]) // WIDE) + 0.5
+        size = 1.35 * max(1, -(-len(block["t"]) // 60)) if block["k"] == "tr" else 2.0 if head else -(-len(block["t"]) // WIDE) + 0.5
         if pages[-1].lines and (used + size > ROOM or (head and used > ROOM / 2)):
             pages.append(Page())
             used = 0.0
@@ -149,6 +155,15 @@ def _from_file(name: str, data: bytes, text: str, shots: list[tuple[str, bytes]]
             seen = [data for shot, data in shots if shot == f"{n}.jpg"] or _pdf_pictures(sheet)
             out += (lay_out(own) if typed else []) + [Page(picture=p) for p in seen]
         return out if typed else out + lay_out(text)  # a scan: the pages themselves, then what they say
+    if ext in office.ZIPPED or ext in office.FLAT:
+        out = []
+        for slide in office.slides(ext, data):
+            own = lay_out(slide.text)
+            pictures = [p for p in slide.pictures if _mime(p)]
+            if own and pictures and len(own[0].lines) > 0:  # the slide's own picture stands beside its words
+                own[0].picture = pictures.pop(0)
+            out += own + [Page(picture=p) for p in pictures]
+        return out
     if ext == ".docx":
         with zipfile.ZipFile(io.BytesIO(data)) as z:
             names = [i.filename for i in z.infolist() if i.filename.startswith("word/media/") and 8_000 < i.file_size <= MAX_PICTURE]
@@ -176,7 +191,10 @@ def pages_of(notes: str, name: str = "", data: bytes = b"", text: str = "",
             if (not page.mime or mark in seen or len(seen) >= MAX_PICTURES or len(page.picture) > MAX_PICTURE
                     or size > MAX_PICTURES_SIZE):  # a logo on every page is shown once
                 size -= len(page.picture)
-                continue
-            seen.add(mark)
+                if not page.lines:
+                    continue
+                page.picture, page.mime = None, ""
+            else:
+                seen.add(mark)
         kept.append(page)
     return kept[:MAX_PAGES]

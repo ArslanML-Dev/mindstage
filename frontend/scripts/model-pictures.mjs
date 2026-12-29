@@ -7,17 +7,17 @@ import { execFileSync } from "node:child_process";
 const { chromium } = createRequire(import.meta.url)("playwright");
 const [, , site = "http://localhost:3000", ...only] = process.argv;
 const ids = only.length ? only : ["heart", "cell", "solar", "dna", "earth", "neuron", "eye", "volcano", "atom", "light", "magnet", "salt", "water", "network"];
-const cutOpen = ["earth", "volcano", "eye"];
+const cutOpen = ["earth", "volcano"];
 const browser = await chromium.launch({ args: ["--use-angle=swiftshader", "--enable-unsafe-swiftshader"] });
-await Promise.all([0, 1, 2].map(async (lane) => {
-  const page = await browser.newPage({ viewport: { width: 1280, height: 800 } });
-  for (const id of ids.filter((_, i) => i % 3 === lane)) {
+await Promise.all([0, 1].map(async (lane) => {
+  const page = await browser.newPage({ viewport: { width: 1280, height: 800 }, reducedMotion: "reduce" });
+  for (const id of ids.filter((_, i) => i % 2 === lane)) {
     await page.goto(`${site}/explore/${id}`);
-    await page.waitForTimeout(1200);
+    await page.waitForTimeout(3000);
     if (cutOpen.includes(id)) await page.locator("input[type=range]").first().fill("100");
     // the canvas alone, so the picture has no paper of its own
     await page.addStyleTag({ content: ".solid { position: fixed !important; left: 0; top: 0; width: 640px !important; height: 640px !important; min-height: 0 !important }" });
-    await page.waitForTimeout(3600);
+    await page.waitForTimeout(6000);
     const data = await page.evaluate(() => document.querySelector(".solid > canvas").toDataURL("image/png"));
     const png = `/tmp/model-${id}.png`;
     writeFileSync(png, Buffer.from(data.split(",")[1], "base64"));

@@ -258,7 +258,7 @@ export default function StudentView({ params }: { params: Promise<{ code: string
           <h3 className="!text-[1.45rem]">From the whiteboard</h3>
           <p className="mt-1 text-soft">What your teacher drew in this lesson. It stays here.</p>
           <div className="mt-4 flex flex-wrap gap-2">{drawnOn.map((p) => <button key={p} type="button" onClick={() => setOpened(opened === p ? "" : p)} aria-pressed={opened === p} className="chip">{pageName(p)}</button>)}</div>
-          {opened && drawnOn.includes(opened) && <div className="rise mt-5"><Sheet key={opened} strokes={board.at(opened)} visual={opened[0] === "s" ? lesson.scenes[Number(opened.slice(1))]?.visual : null} label={`Whiteboard, ${pageName(opened)}`} className="sheet-page !mx-0">{opened[0] === "n" && <NotePage note={openedNote} lesson={shown} />}</Sheet></div>}
+          {opened && drawnOn.includes(opened) && <div className="rise mt-5"><Sheet key={opened} strokes={board.at(opened)} visual={opened[0] === "s" ? lesson.scenes[Number(opened.slice(1))]?.visual : null} label={`Whiteboard, ${pageName(opened)}`} wide className="sheet-page !mx-0">{opened[0] === "n" && <NotePage note={openedNote} lesson={shown} />}</Sheet></div>}
         </section>
       )}
 

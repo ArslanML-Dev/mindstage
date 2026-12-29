@@ -24,7 +24,7 @@ from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
-from . import accounts, ai, cache, hear, housekeeping, languages, marks, observe, pools, progress, rag, ratelimit, school, sheets, study, whiteboard
+from . import accounts, ai, awake, cache, hear, housekeeping, languages, marks, observe, pools, progress, rag, ratelimit, ready, school, sheets, study, whiteboard
 from .accounts import current_user, owns, student_identity, user_for_access
 from .config import get_settings
 from .db import Answer, Classroom, Doubt, Lesson, NoteChunk, NotePage, Review, SessionLocal, User, engine as database, get_db, now, release
@@ -57,9 +57,11 @@ def finish_lessons() -> None:
 
 @contextlib.asynccontextmanager
 async def lifespan(_: FastAPI):
-    tidying = asyncio.create_task(housekeeping.keep_tidy())
+    chores = [asyncio.create_task(housekeeping.keep_tidy()), asyncio.create_task(awake.keep_awake()),
+              *([asyncio.create_task(awake.warm_up())] if get_settings().ai_enabled else [])]
     yield
-    tidying.cancel()
+    for chore in chores:
+        chore.cancel()
     await run_in_threadpool(finish_lessons)
 
 
@@ -133,10 +135,9 @@ def create_classroom(body: ClassroomCreate, request: Request, user: User | None 
         room.teacher_token = hash_token(token)
         db.commit()
         return ClassroomCreated(code=room.code, title=room.title, teacher_token="" if user else token)
-    while True:
+    code = body.code or new_code()
+    while db.scalar(select(Classroom.id).where(Classroom.code == code)):
         code = new_code()
-        if not db.scalar(select(Classroom.id).where(Classroom.code == code)):
-            break
     room = Classroom(code=code, title=clean_name(body.title, "My class")[:120], teacher_token=hash_token(token),
                      owner_id=user.id if user else None, request_id=once)
     db.add(room)
@@ -152,7 +153,7 @@ def classroom_info(code: str, db: Session = Depends(get_db)):
 
 
 @app.get("/api/ready")
-def ready(db: Session = Depends(get_db)):
+def is_ready(db: Session = Depends(get_db)):
     """Whether the database answers too. /api/health stays free of it, so keeping the server awake doesn't keep Neon awake."""
     db.execute(select(1))
     return {"status": "ready"}
@@ -173,9 +174,12 @@ def build_lesson(db: Session, text: str, from_topic: bool = False, level: str = 
     key = cache.make_key("lesson", ai.ENGINE_VERSION, from_topic, text, *([level] if level else []))
     with ThreadPoolExecutor(max_workers=2) as pool:
         embedding = None if from_topic else pool.submit(rag.embed_notes, text)
-        hit = cache.get(db, key)
-        if hit:
-            lesson, engine = LessonSchema.model_validate(hit["lesson"]), hit["engine"]
+        made = ready.lesson_for(text) if from_topic and not level else None
+        hit = None if made else cache.get(db, key)
+        if made or hit:
+            lesson, engine = (made, ready.ENGINE) if made else (LessonSchema.model_validate(hit["lesson"]), hit["engine"])
+            if on_draft:  # nothing to wait for: the class starts now, and the notes are indexed behind it
+                on_draft(lesson, engine)
         else:
             lesson, engine = ai.generate_lesson(text, from_topic, *([study.LEVELS[level]] if level else []),
                                                 **({"on_draft": on_draft} if on_draft else {}))
@@ -239,7 +243,7 @@ def make_lesson(room_id: int, text: str, from_topic: bool, level: str, pages: li
 def start_lesson(*job) -> LessonOut:
     """Run make_lesson on its own thread and answer with whatever comes first: the first scenes, the lesson or an error."""
     loop = from_thread.run_sync(asyncio.get_running_loop)
-    ready: Queue = Queue()
+    first_out: Queue = Queue()
     room_id, code, *rest = job
 
     def tell(message: dict) -> None:
@@ -247,17 +251,17 @@ def start_lesson(*job) -> LessonOut:
 
     def work() -> None:
         try:
-            ready.put(make_lesson(room_id, *rest, tell, ready.put))
+            first_out.put(make_lesson(room_id, *rest, tell, first_out.put))
         except Exception as e:  # raised in the request if it is still waiting
             log.warning("lesson for %s ended early: %s", code, " ".join(str(e).split())[:200])
-            ready.put(e)
+            first_out.put(e)
         finally:
             _writing.discard(thread)
 
     thread = Thread(target=work, daemon=True)
     _writing.add(thread)
     thread.start()
-    first = ready.get()
+    first = first_out.get()
     if isinstance(first, Exception):
         raise first
     return first

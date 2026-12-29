@@ -7,5 +7,5 @@ COPY . .
 RUN useradd -m appuser && chown -R appuser /app
 USER appuser
 EXPOSE 8000
-# Run database migrations, then serve. Render injects $PORT. `exec` lets the server itself hear the stop signal, so it can finish what it is doing.
-CMD ["sh", "-c", "alembic upgrade head && exec uvicorn app.main:app --host 0.0.0.0 --port ${PORT:-8000} --proxy-headers --timeout-graceful-shutdown 10"]
+# app/start.py updates the database only when it is behind, then serves in the same process, so waking up means starting Python once.
+CMD ["python", "-m", "app.start"]

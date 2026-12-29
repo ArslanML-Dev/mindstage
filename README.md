@@ -13,7 +13,7 @@
 
 > *“One teacher talks, a board fills up, and we spend the class copying instead of understanding.”*
 
-I sat through that as a student. MindStage is the class I wanted instead, for teachers with one board and a room full of students. The teacher names a topic or brings their notes, and Gemini turns them into a short visual lesson for the classroom board. Every picture is made of thousands of coloured grains: scattered while an idea isn't understood yet, sharp once it is.
+I sat through that as a student. MindStage is the class I wanted instead, for teachers with one board and a room full of students. The teacher names a topic or brings their notes, and Gemini turns them into a short visual lesson for the classroom board. The pictures are lit 3D models and labelled diagrams, drawn for that lesson: a school class, a college lecture and a professional course each get their own depth.
 
 <h3 align="center">
   <picture>
@@ -22,14 +22,17 @@ I sat through that as a student. MindStage is the class I wanted instead, for te
   </picture>
 </h3>
 
-<p align="center"><img src="docs/assets/smartboard.jpg" width="100%" alt="The board: sunlight reaching the chloroplasts in green leaf cells, drawn in grains on the left, and the explanation in large type on the right with each part's name in its colour"></p>
+<p align="center"><img src="docs/assets/smartboard.jpg" width="100%" alt="The board: the solar system in 3D with real planet surfaces and named parts, and the explanation in large type on the right with each planet in its colour"></p>
 
 Most classes don't allow phones, so the lesson is sized for the back row. The board reads aloud, and anyone can ask it a question. It answers only from today's notes and shows the lines it used.
 
-- **Draw on anything.** Every picture is a whiteboard, and "Everyone draws" puts the whole class's sheets on one wall.
-- **Open it in 3D.** [Explore](https://mindstage-ai.vercel.app/explore) has 14 models, from a heart to the solar system.
+- **Bring your own material.** PowerPoint, PDF, Word, Excel, OpenDocument, a web page or a photo of handwriting. Each slide opens as a clean board page with its own words, tables and pictures.
+- **Write on anything.** Notes, diagrams and 3D models all take the pen, with free space beside the notes. "Everyone draws" puts the whole class's sheets on one wall.
+- **Touch the diagram.** Tap a part to read what the lesson says about it, drag a value and watch the result, or take a model apart. [Explore](https://mindstage-ai.vercel.app/explore) has 14 models, from a heart to the solar system.
 - **Learn in your language.** Lessons, questions and handouts come in 11 Indian languages, with the English terms kept beside them. Students can ask by voice too, and the answer comes back in their language.
 - **Teach online too.** Students scan a code, and every phone changes scene at the same moment.
+
+<p align="center"><img src="docs/assets/notes.jpg" width="100%" alt="A teacher's PowerPoint slide opened as a board page: heading, points and picture on the left, and a graph drawn by hand in the free space on the right"></p>
 
 <h3 align="center">
   <picture>
@@ -76,7 +79,8 @@ flowchart LR
 
 - **The newest model first.** It often stalled or was overloaded, while a class waited. New lessons now start with a steadier model and a 45-second limit.
 - **One model order for everything.** Short answers in class kept waiting 20 seconds for the first model before the backup replied. They now ask the fastest one first.
-- **Letting the free server sleep.** The first click waited 30 to 60 seconds. A scheduled ping now keeps it awake through school hours.
+- **Letting the free server sleep.** The first click waited 30 to 60 seconds, and the scheduled ping meant to prevent it ran only a few times a day. The server now keeps itself awake in school hours, and the common topics open at once even while it is asleep.
+- **Drawing everything in loose dots.** It was pretty, and it made planets look like toys. Models now have real surfaces, light and shadow.
 
 <h3 align="center">
   <picture>
@@ -109,7 +113,7 @@ FastAPI, WebSockets, PostgreSQL with pgvector, Gemini, Next.js 16 and Docker. Ev
 | [`backend/tests/`](backend/tests) | Tests against a real Postgres with pgvector |
 | [`backend/alembic/`](backend/alembic) | Database migrations |
 | [`frontend/app/`](frontend/app) | One folder per page: board, teach, class, explore, plan, stuck |
-| [`frontend/components/`](frontend/components), [`frontend/lib/`](frontend/lib) | Shared parts, and the grain drawings |
+| [`frontend/components/`](frontend/components), [`frontend/lib/`](frontend/lib) | Shared parts, and the drawings |
 | [`docs/`](docs/README.md) | Features, system design, API and the 3D library |
 
 </details>

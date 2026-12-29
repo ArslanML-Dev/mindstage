@@ -1,16 +1,16 @@
 "use client";
 import { useEffect, useRef, useState } from "react";
 import type { Pigment } from "@/lib/grains";
-import { along, H, newId, onSheet, paint, simplify, textSize, touches, W, type Ink, type Stroke } from "@/lib/ink";
+import { along, H, newId, onSheet, paint, simplify, textSize, touches, W as NARROW, type Ink, type Stroke } from "@/lib/ink";
 
 type Speck = { x: number; y: number; dx: number; dy: number; colour: string; size: number };
-type Props = { strokes: Stroke[]; ink?: Ink | null; onAdd?: (s: Stroke) => void; onErase?: (s: Stroke[]) => void; quiet?: boolean };
+type Props = { strokes: Stroke[]; ink?: Ink | null; onAdd?: (s: Stroke) => void; onErase?: (s: Stroke[]) => void; quiet?: boolean; w?: number /* the sheet's width in units */ };
 
 /**
  * A see-through sheet of ink over whatever it covers. With `ink` it can be drawn on by finger, pen or mouse. Marks that
  * arrive from someone else are drawn as if by hand, and marks that are taken away break up into grains.
  */
-export default function InkCanvas({ strokes, ink = null, onAdd, onErase, quiet = false }: Props) {
+export default function InkCanvas({ strokes, ink = null, onAdd, onErase, quiet = false, w: W = NARROW }: Props) {
   const box = useRef<HTMLDivElement>(null), still = useRef<HTMLCanvasElement>(null), moving = useRef<HTMLCanvasElement>(null);
   const [scale, setScale] = useState(0), [theme, setTheme] = useState(0);
   const [typing, setTyping] = useState<{ x: number; y: number } | null>(null);
@@ -28,7 +28,7 @@ export default function InkCanvas({ strokes, ink = null, onAdd, onErase, quiet =
     const attr = new MutationObserver(again);
     attr.observe(document.documentElement, { attributes: true, attributeFilter: ["data-theme"] });
     return () => { size.disconnect(); attr.disconnect(); dark.removeEventListener("change", again); cancelAnimationFrame(raf.current); };
-  }, []);
+  }, [W]);
 
   const pen = (canvas: HTMLCanvasElement) => {
     const c = canvas.getContext("2d")!, d = canvas.width / W;
@@ -93,13 +93,13 @@ export default function InkCanvas({ strokes, ink = null, onAdd, onErase, quiet =
     shown.current = strokes;
     settled();
     wake();
-  }, [strokes, scale, theme]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [strokes, scale, theme, W]); // eslint-disable-line react-hooks/exhaustive-deps
 
   useEffect(() => { if (ink?.tool !== "text") setTyping(null); }, [ink?.tool]);
 
   const at = (e: { clientX: number; clientY: number }) => {
     const r = box.current!.getBoundingClientRect();
-    return onSheet(((e.clientX - r.left) / r.width) * W, ((e.clientY - r.top) / r.height) * H);
+    return onSheet(((e.clientX - r.left) / r.width) * W, ((e.clientY - r.top) / r.height) * H, W);
   };
   const add = (s: Stroke) => { mine.current.add(s.id); onAdd?.(s); };
   function rub(e: React.PointerEvent) {
@@ -114,6 +114,7 @@ export default function InkCanvas({ strokes, ink = null, onAdd, onErase, quiet =
     else if (e.pointerType === "touch" && penSeen.current) return; // a palm resting beside the pen
     if (typing) return; // this tap finishes the words being typed
     const [x, y] = at(e);
+    if (ink.tool === "hand") return;
     if (ink.tool === "text") { e.preventDefault(); setTyping({ x, y }); return; }
     hand.current = e.pointerId;
     try { box.current!.setPointerCapture(e.pointerId); } catch { /* the pointer already left */ }

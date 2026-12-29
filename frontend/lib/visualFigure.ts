@@ -1,10 +1,16 @@
 import type { Visual } from "./api";
 import { evalFormula } from "./formula";
-import { ball, curve, line, shade } from "./figures";
+import { ball, curve, figureNamed, line, shade } from "./figures";
+import { modelById } from "./models";
 import type { Figure, Part, Pen, Pigment } from "./grains";
+import { inkOf as darkOf } from "./solid";
 
 /** Any picture the AI chooses, turned into a grain figure. `names` are what each part is called, for labels and words. */
-export type Picture = { figure: Figure; names: string[]; labels: { part: number; x: number; y: number }[] };
+export type Picture = { figure: Figure; names: string[]; labels: { part: number; x: number; y: number }[]; tints?: string[] };
+/** The colour of a real thing as text: dark on a light page, light on a dark one. */
+const wordInk = (colour: string) => `light-dark(${darkOf(colour)}, color-mix(in srgb, ${colour} 60%, #fff))`;
+/** The colour a part has in words. A 3D model's parts keep the colours of the real thing. */
+export const tintOf = (pic: Picture, part: number) => pic.tints?.[part] ?? inkOf(pic.figure.parts[part]?.colour ?? pigment(part));
 
 const ORDER: Pigment[] = ["haldi", "mor", "rani", "jamun", "patta"];
 export const pigment = (i: number): Pigment => ORDER[i % ORDER.length];
@@ -56,14 +62,6 @@ const arrow = (c: Pen, a: number[], b: number[], bend: number, w = 0.9) => {
   for (const s of [-0.5, 0.5]) line(c, [e, [e[0] - Math.cos(g + s) * 3.4, e[1] - Math.sin(g + s) * 3.4]], w * 1.2);
 };
 
-/** A row of balls joined by a line: steps, dates, or a chain of causes. */
-export function chainFigure(n: number, pitch: number, joined = true): Figure {
-  const y = (i: number) => (i + 0.5) * pitch, r = Math.min(27, pitch * 0.3);
-  const parts: Part[] = Array.from({ length: n }, (_, i) => ({ name: "", colour: pigment(i), draw: (c) => ball(c, 50, y(i), r, 1, 0.3) }));
-  if (joined) for (let i = 0; i < n - 1; i++) parts.push({ name: "", colour: "ink", weight: 0.9, after: i + 1, draw: (c) => arrow(c, [50, y(i) + r + 6], [50, y(i + 1) - r - 6], 0, 5) });
-  return { id: `chain${n}/${pitch}/${joined}`, h: n * pitch, parts };
-}
-
 type Flow = Extract<Visual, { type: "flowchart" }>;
 /** Which row each box sits in: one below the longest-known thing that leads to it. */
 export function flowRows(v: Flow): number[][] {
@@ -101,7 +99,7 @@ function flow(v: Flow, h: number): Picture {
 /** `h` is the height of the sheet when its width is 100. Left out, the picture is square, for small previews. */
 export function pictureOf(v: Visual, h = 100): Picture {
   const pic = build(v, h);
-  pic.figure = { ...pic.figure, id: `${h}:${JSON.stringify(v)}` };
+  if (v.type !== "model") pic.figure = { ...pic.figure, id: `${h}:${JSON.stringify(v)}` };
   return pic;
 }
 
@@ -109,6 +107,10 @@ function build(v: Visual, h: number): Picture {
   if (v.type === "drawing") {
     return { names: v.parts.map((p) => p.name), labels: [], figure: { id: "", h: 100, cut: true,
       parts: v.parts.map((p): Part => ({ name: p.name, colour: COLOURS[p.colour] ?? "ink", draw: (c) => p.shapes.forEach((s) => { c.save(); shape(c, s); c.restore(); }) })) } };
+  }
+  if (v.type === "model") {
+    const m = modelById(v.id);
+    return { names: v.parts.map((p) => p.name.replace(/^The /, "")), labels: [], figure: figureNamed(m?.topic ?? v.id), tints: v.parts.map((p) => wordInk(m?.parts.find((q) => q.name[0] === p.name)?.colour ?? "#33433f")) };
   }
   if (v.type === "flowchart") return flow(v, h);
   if (v.type === "cycle") {
@@ -163,7 +165,7 @@ function build(v: Visual, h: number): Picture {
 
 /** How many parts a picture is built up in; 1 for a picture that only makes sense whole. */
 export function stepsOf(v: Visual): number {
-  if (v.type === "drawing") return v.parts.length;
+  if (v.type === "drawing" || v.type === "model") return v.parts.length;
   if (v.type === "flowchart") return v.nodes.length;
   if (v.type === "cycle") return v.steps.length;
   if (v.type === "timeline") return v.events.length;

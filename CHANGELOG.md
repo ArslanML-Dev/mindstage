@@ -2,6 +2,15 @@
 
 What changed in MindStage, newest first. The numbers are pull requests.
 
+## 30 December 2026
+- Realistic 3D: planets with their real surfaces, and organs, rock and metal with material, light and shadow. New pictures of all 14 models.
+- PowerPoint, Excel, OpenDocument, RTF, CSV and web files open as board pages, beside PDF, Word and photos. Slides keep their order, points, tables and pictures, and a large deck is made small before it uploads.
+- Notes pages are wide, with free space for the pen, and the pen works across a whole idea: picture and words.
+- Diagrams answer to touch: tap a part to read what the lesson says about it. 3D models can be a lesson's picture. Flowcharts, cycles, comparisons and timelines are redrawn.
+- A lesson goes as deep as the notes: school, college or professional.
+- Faster: the server keeps itself awake in school hours and starts quicker, a slow AI model no longer holds up the others, and eight common topics open at once.
+- A search bar in place of the menus, and a Back button on every page.
+
 ## 29 December 2026
 - A new logo and tagline: an M that is an open book with a flame, and "Bring the spark back to class". New tab icon, share picture and README pictures.
 - Teachers can see each student's work in a lesson and give a mark. A fixed rule suggests one and shows why; the student sees it only once it is saved.

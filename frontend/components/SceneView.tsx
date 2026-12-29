@@ -1,14 +1,14 @@
 "use client";
 import { useEffect, useMemo, useState } from "react";
 import Icon from "./Icon";
-import Visual from "./Visual";
+import Visual, { noteOf } from "./Visual";
 import type { Scene } from "@/lib/api";
 import { inLang, type Lang } from "@/lib/language";
-import { flowRows, inkOf, pictureOf, stepsOf, wordsOf } from "@/lib/visualFigure";
+import { flowRows, pictureOf, stepsOf, tintOf, wordsOf } from "@/lib/visualFigure";
 
-const LINKED = ["drawing", "flowchart", "cycle", "compare", "timeline"]; // pictures whose parts the story can name
-type SheetOf = (focus: number, onFocus: (part: number) => void) => React.ReactNode;
-/** big: sized for a classroom. spoken: the character a voice reading "title. story" has reached. sheet: a page with ink, shown in place of the picture. upto: the last part of the picture built so far. */
+const LINKED = ["drawing", "model", "flowchart", "cycle", "compare", "timeline"]; // pictures whose parts the story can name
+type SheetOf = (focus: number, onFocus: (part: number) => void, words: React.ReactNode) => React.ReactNode;
+/** big: sized for a classroom. spoken: the character a voice reading "title. story" has reached. sheet: a page with ink, shown in place of the picture and its words. upto: the last part of the picture built so far. */
 type Props = { scene: Scene; big?: boolean; spoken?: number; sheet?: SheetOf; upto?: number; lang?: Lang; children?: React.ReactNode };
 
 /** One idea: its picture, and the words that explain it. A word and its part share a colour, and touching either shows both. */
@@ -18,12 +18,12 @@ export default function SceneView(props: Props) {
 
 function Idea({ scene, big = false, spoken, sheet, upto = Infinity, lang = "en", children }: Props) {
   const [focus, setFocus] = useState(-1), [naming, setNaming] = useState(false);
-  const { words, colours } = useMemo(() => {
+  const { words, tints } = useMemo(() => {
     const pic = pictureOf(scene.visual);
-    return { words: wordsOf(scene.story, LINKED.includes(scene.visual.type) ? pic.names : []), colours: pic.figure.parts.map((p) => p.colour) };
+    return { words: wordsOf(scene.story, LINKED.includes(scene.visual.type) ? pic.names : []), tints: pic.names.map((_, i) => tintOf(pic, i)) };
   }, [scene]);
   const flip = (part: number) => setFocus(focus === part ? -1 : part);
-  const v = scene.visual, nameable = !sheet && upto >= stepsOf(v) - 1 && ((v.type === "drawing" && v.parts.length > 2) || (v.type === "flowchart" && v.nodes.length > 2 && flowRows(v).some((r) => r.length > 1)));
+  const v = scene.visual, nameable = !sheet && upto >= stepsOf(v) - 1 && (((v.type === "drawing" || v.type === "model") && v.parts.length > 2) || (v.type === "flowchart" && v.nodes.length > 2 && flowRows(v).some((r) => r.length > 1)));
 
   // While a voice reads the story, the part it is talking about comes forward.
   const said = spoken === undefined ? -2 : (() => {
@@ -33,23 +33,33 @@ function Idea({ scene, big = false, spoken, sheet, upto = Infinity, lang = "en",
   })();
   useEffect(() => { if (said !== -2) { setFocus(said); return () => setFocus(-1); } }, [said]);
 
+  // Built up part by part, a model comes close to each part in turn, and a part's own note is read out with it.
+  const now = focus < 0 && v.type === "model" && upto < Infinity ? Math.min(upto, v.parts.length - 1) : focus, note = noteOf(v, now < 0 && upto < stepsOf(v) - 1 ? upto : now);
+  const text = <>
+    <h2 className="focus-in" {...inLang(lang)}>{scene.title}</h2>
+    <p className="say rise" {...inLang(lang)} style={{ "--i": 2 } as React.CSSProperties}>
+      {words.map((w, i) => w.part === undefined ? w.text : (
+        <span key={i} role="button" tabIndex={0} aria-pressed={now === w.part || upto === w.part} className="word" style={{ "--c": tints[w.part] } as React.CSSProperties} onClick={() => flip(w.part!)}
+          onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); e.stopPropagation(); flip(w.part!); } }}>{w.text}</span>
+      ))}
+    </p>
+    {note ? <p key={note.name} className="part-note focus-in" aria-live="polite"><b>{note.name}</b>{note.note}</p>
+      : scene.analogy && <p className="like rise" {...inLang(lang)} style={{ "--i": 4 } as React.CSSProperties}>{scene.analogy}</p>}
+  </>;
+  if (sheet) return (
+    <article className={`idea-sheet ${big ? "idea-big" : ""}`}>
+      {sheet(now, setFocus, text)}
+      <div className="idea-words md:hidden">{text}</div>
+      {children && <div className="text-center">{children}</div>}
+    </article>
+  );
   return (
-    <article className={`idea ${sheet ? "idea-sheet" : `idea-${v.type}`} ${big ? "idea-big" : ""}`}>
+    <article className={`idea idea-${v.type} ${big ? "idea-big" : ""}`}>
       <div className="idea-pic">
-        {sheet ? sheet(focus, setFocus) : naming && nameable ? <NameParts scene={scene} onDone={() => setNaming(false)} /> : <Visual v={v} focus={focus} onFocus={setFocus} upto={upto} />}
+        {naming && nameable ? <NameParts scene={scene} onDone={() => setNaming(false)} /> : <Visual v={v} focus={now} onFocus={setFocus} upto={upto} />}
         {nameable && !naming && <p className="mt-1 text-center"><button type="button" onClick={() => { setFocus(-1); setNaming(true); }} className="tool"><Icon name="ask" />Can you name the parts?</button></p>}
       </div>
-      <div className="idea-words">
-        <h2 className="focus-in" {...inLang(lang)}>{scene.title}</h2>
-        <p className="say rise" {...inLang(lang)} style={{ "--i": 2 } as React.CSSProperties}>
-          {words.map((w, i) => w.part === undefined ? w.text : (
-            <span key={i} role="button" tabIndex={0} aria-pressed={focus === w.part || upto === w.part} className="word" style={{ "--c": inkOf(colours[w.part]) } as React.CSSProperties} onClick={() => flip(w.part!)}
-              onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); e.stopPropagation(); flip(w.part!); } }}>{w.text}</span>
-          ))}
-        </p>
-        {scene.analogy && <p className="like rise" {...inLang(lang)} style={{ "--i": 4 } as React.CSSProperties}>{scene.analogy}</p>}
-        {children}
-      </div>
+      <div className="idea-words">{text}{children}</div>
     </article>
   );
 }

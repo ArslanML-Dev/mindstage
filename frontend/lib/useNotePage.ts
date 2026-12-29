@@ -2,7 +2,7 @@
 import { useEffect, useState } from "react";
 import { api } from "./api";
 
-export type NoteLine = { k: "h" | "li" | "p"; t: string };
+export type NoteLine = { k: "h" | "li" | "p" | "tr" /* a row of a table, its cells apart by " | " */; t: string };
 export type NotePageData = { n: number; lines: NoteLine[]; picture: string };
 export type NoteState = { page: NotePageData | null; problem: string };
 

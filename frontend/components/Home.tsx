@@ -55,7 +55,7 @@ export function Hero() {
             <p className="mt-4 text-[15px] text-soft">No account needed. <Link href="/board?notes" className="inline-block py-2.5 text-ink underline underline-offset-4">Use my own notes</Link> or <button type="button" onClick={showTour} className="py-2.5 text-ink underline underline-offset-4">see how it works</button></p>
           </div>
         )}
-        <Chart model={model} named={!making || !!known} shift={plate} clarity={making ? 0.12 + k * 0.7 : 1} labels={!making} focus={focus} onFocus={(p) => { setFocus(p); setHeld(true); }} open={open} lab={lab}>
+        <Chart model={model} named={!making || !!known} shift={plate} clarity={1} labels focus={focus} onFocus={(p) => { setFocus(p); setHeld(true); }} open={open} lab={lab}>
           {!making && (model.open || model.lab) && <div className="absolute inset-x-5 bottom-1 flex items-end gap-6">
             <label className="min-w-0 flex-1"><b className="font-semibold">{say(model.open ?? model.lab!.label, false)}</b>
               <input type="range" min={0} max={100} value={hand * 100} onChange={(e) => { setHand(+e.target.value / 100); setHeld(true); }} style={{ "--at": `${hand * 100}%` } as React.CSSProperties} /></label>

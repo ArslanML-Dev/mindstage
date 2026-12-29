@@ -87,7 +87,7 @@ export default function Search() {
   }
   return (
     <>
-      <button type="button" onClick={() => open(true)} className="icon-btn text-soft hover:text-ink" aria-label="Search" aria-keyshortcuts="Control+K Meta+K /" title="Search (Ctrl+K)"><Icon name="search" /></button>
+      <button type="button" onClick={() => open(true)} className="search-bar" aria-label="Search" aria-keyshortcuts="Control+K Meta+K /" title="Search (Ctrl+K)"><Icon name="search" /><span className="truncate">Search<span className="max-lg:hidden"> a topic, a 3D model or a page</span></span><kbd className="max-lg:hidden">Ctrl K</kbd></button>
       <dialog ref={box} className="search" aria-label="Search" onClick={(e) => { if (e.target === box.current) box.current.close(); }}>
         <div className="search-box">
           <div className="flex items-center gap-2 border-b border-line pl-5 pr-2">
