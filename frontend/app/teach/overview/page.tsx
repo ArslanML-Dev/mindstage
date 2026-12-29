@@ -151,6 +151,7 @@ export default function ClassReport() {
                 <span className="block text-[15px] text-soft">{l.title}, {people(l.students)}, {new Date(l.taught_at).toLocaleDateString(undefined, { day: "numeric", month: "short" })}</span>
               </p>
               <GainBar before={l.first_right} after={l.now_right} total={l.answers} />
+              {l.lesson_id && <Link href={`/teach/${l.code}/marks?lesson=${l.lesson_id}`} className="link inline-block py-2.5" aria-label={`Each student's work and marks for ${l.topic}, ${l.title}`}>Each student&apos;s work and marks</Link>}
             </li>
           ))}
         </ul>

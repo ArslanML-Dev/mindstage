@@ -294,6 +294,7 @@ export default function TeacherConsole({ params }: { params: Promise<{ code: str
       </div>
 
       <div className="mt-14 flex flex-wrap items-center gap-x-6 gap-y-3 border-t border-line pt-6">
+        <Link href={`/teach/${code}/marks`} className="link py-2.5">Each student&apos;s work and marks</Link>
         <Link href="/teach/overview" className="link py-2.5">What to teach again, across all your classes</Link>
         {confirmReplace ? (
           <div className="flex flex-wrap items-center gap-3">

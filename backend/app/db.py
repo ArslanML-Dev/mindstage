@@ -234,6 +234,19 @@ class Sketch(Base):
     strokes: Mapped[list] = mapped_column(JSON)
 
 
+class Mark(Base):
+    """The mark a teacher gave one student for one lesson, out of 10. A row exists only once the teacher has saved it."""
+    __tablename__ = "marks"
+    __table_args__ = (UniqueConstraint("lesson_id", "student_id", name="uq_mark_once"),)
+    id: Mapped[int] = mapped_column(primary_key=True)
+    lesson_id: Mapped[int] = mapped_column(ForeignKey("lessons.id", ondelete="CASCADE"))
+    student_id: Mapped[str] = mapped_column(String(64), index=True)
+    student: Mapped[str] = mapped_column(String(40))
+    mark: Mapped[float]
+    note: Mapped[str] = mapped_column(String(200), default="")
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now)
+
+
 class AICache(Base):
     """Shared cache of AI responses (re-explanations, doubt answers, translations), keyed by a SHA-256."""
     __tablename__ = "ai_cache"

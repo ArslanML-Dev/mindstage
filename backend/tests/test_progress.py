@@ -162,7 +162,7 @@ def test_forget_me_removes_the_student_but_keeps_class_totals(client):
     room, out = make_class(client)
     answer_all(client, room["code"], out["lesson"], "Aman", AMAN, right=False)
     assert client.post("/api/me/forget", headers={"x-student-key": AMAN}).status_code == 200
-    assert me(client, AMAN) == {"name": "", "due": [], "due_total": 0, "next_due": None, "concepts": [], "lessons": []}
+    assert me(client, AMAN) == {"name": "", "due": [], "due_total": 0, "next_due": None, "concepts": [], "lessons": [], "marks": []}
     report = client.get(f"/api/classrooms/{room['code']}/report",
                         headers={"x-teacher-token": room["teacher_token"]}).json()
     assert report["students"][0]["name"] == "Former student" and report["students"][0]["answered"] > 0

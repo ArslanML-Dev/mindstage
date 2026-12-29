@@ -226,7 +226,7 @@ def teacher_overview(db: Session, rooms: list[Classroom]) -> OverviewOut:
 
     return OverviewOut(
         classes=len(rooms), lessons=[
-            TaughtLesson(code=room_by_id[row.classroom_id].code, title=room_by_id[row.classroom_id].title,
+            TaughtLesson(code=room_by_id[row.classroom_id].code, lesson_id=row.id, title=room_by_id[row.classroom_id].title,
                          topic=lesson.topic, taught_at=row.created_at, students=len(p["students"]), answers=p["n"],
                          first_right=p["right"], now_right=p["right"] + p["after"], revised=p["revised"])
             for lid, (row, lesson) in lessons.items() if (p := per_lesson[lid])["n"]],
