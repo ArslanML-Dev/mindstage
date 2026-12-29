@@ -87,7 +87,7 @@ export default function MarksPage({ params }: { params: Promise<{ code: string }
         <p className="mt-12 border-t border-line pt-8">Nobody has answered anything in this lesson yet. Students appear here with their first answer, question or drawing.</p>
       ) : (
         <>
-          <section className="mt-10 max-w-[44em] rounded-[20px] bg-raise p-5 sm:p-6">
+          <section className="mt-10 max-w-[44em] rounded-lg bg-raise p-5 sm:p-6">
             <h2 className="!text-xl">How a mark is suggested</h2>
             <p className="mt-2">An answer right the first time counts 1. One fixed at least 12 hours later counts a half. The total is taken out of the questions they answered, and turned into a mark out of {outOf}, to the nearest half.</p>
             <p className="mt-2 text-soft">It&apos;s the same rule for everyone, not an AI&apos;s opinion. Saying “I&apos;m lost”, asking questions and drawing never change it. Someone who answered fewer than half gets no suggestion, because they may have been away.</p>
@@ -160,7 +160,7 @@ function Work({ code, lessonId, s }: { code: string; lessonId: number; s: MarkRo
   if (error) return <p className="mt-3 text-bad" role="alert">{error}</p>;
   if (!work) return <div className="shimmer mt-3 h-40" role="status" aria-label="Opening their work" />;
   return (
-    <div className="mt-3 grid gap-x-12 gap-y-8 rounded-[20px] bg-raise p-5 sm:p-6 lg:grid-cols-[1.5fr_1fr]">
+    <div className="mt-3 grid gap-x-12 gap-y-8 rounded-lg bg-raise p-5 sm:p-6 lg:grid-cols-[1.5fr_1fr]">
       <ul className="space-y-4">
         {work.answers.map((a, i) => (
           <li key={i}>
