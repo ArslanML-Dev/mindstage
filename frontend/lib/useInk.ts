@@ -20,22 +20,29 @@ export function useInk(code: string, lessonId: number | undefined, connected: bo
   const [page, setPage] = useState(""); // the blank page ("w1") or page of notes ("n1") on show, "" for the lesson
   const [problem, setProblem] = useState("");
   const [past, setPast] = useState<Change[]>([]), [future, setFuture] = useState<Change[]>([]);
-  const me = useRef(""), queue = useRef<Change[]>([]), sending = useRef(false), lesson = useRef(lessonId);
-  lesson.current = lessonId;
+  const me = useRef(""), queue = useRef<Change[]>([]), sending = useRef(false), lesson = useRef(lessonId), key = useRef(token), before = useRef(lessonId);
+  lesson.current = lessonId; key.current = token;
 
+  const early = useRef(false);
   const load = useCallback(async () => {
     const out = await api<{ lesson_id: number; page: string; pages: Record<string, Stroke[]> }>(`/api/classrooms/${code}/ink`).catch(() => null);
     if (!out || out.lesson_id !== lesson.current) return;
-    setPage(out.page);
+    if (!early.current) setPage(out.page); // a page opened before the class was on the server stays open
+    early.current = false;
     setPages(queue.current.reduce((all, c) => ({ ...all, [c.page]: apply(all[c.page] ?? NONE, c) }), out.pages));
   }, [code]);
 
   useEffect(() => { me.current ||= newId(); }, []);
-  useEffect(() => { setPages({}); setPage(""); setPast([]); setFuture([]); queue.current = []; }, [lessonId]);
+  useEffect(() => {
+    const was = before.current;
+    before.current = lessonId;
+    if (was === 0 && lessonId) { early.current = true; return; } // the same lesson, now on the server: what was drawn stays, and is sent
+    setPages({}); setPage(""); setPast([]); setFuture([]); queue.current = [];
+  }, [lessonId]);
   useEffect(() => { if (lessonId && connected) void load(); }, [lessonId, connected, load]);
 
   const flush = useCallback(async () => {
-    if (sending.current) return;
+    if (sending.current || !lesson.current || key.current === null) return; // no class to send to yet: the marks wait
     sending.current = true;
     while (queue.current.length) {
       const first = queue.current[0].page, n = queue.current.findIndex((c) => c.page !== first), batch = queue.current.slice(0, n < 0 ? undefined : n);
@@ -44,7 +51,7 @@ export function useInk(code: string, lessonId: number | undefined, connected: bo
       for (const c of batch) { add = apply(add, c); remove.push(...c.remove); }
       try {
         await api(`/api/classrooms/${code}/ink`, {
-          method: "POST", headers: { "Content-Type": "application/json", "x-teacher-token": token ?? "" },
+          method: "POST", headers: { "Content-Type": "application/json", "x-teacher-token": key.current ?? "" },
           body: JSON.stringify({ lesson_id: lesson.current, page: first, add: add.slice(-800), remove: remove.slice(-800), by: me.current }),
         });
         queue.current.splice(0, batch.length);
@@ -61,7 +68,8 @@ export function useInk(code: string, lessonId: number | undefined, connected: bo
       }
     }
     sending.current = false;
-  }, [code, token, load]);
+  }, [code, load]);
+  useEffect(() => { if (lessonId && token !== null) void flush(); }, [lessonId, token, flush]);
 
   const put = useCallback((c: Change) => {
     setPages((all) => ({ ...all, [c.page]: apply(all[c.page] ?? NONE, c) }));

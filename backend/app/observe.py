@@ -14,6 +14,8 @@ from collections import defaultdict, deque
 from contextlib import contextmanager
 from contextvars import ContextVar
 
+from . import awake
+
 request_id: ContextVar[str] = ContextVar("request_id", default="")
 log = logging.getLogger("uvicorn.error")
 EVERY = 300  # seconds between latency summaries
@@ -82,6 +84,7 @@ class Observe:
         finally:
             ms, route = (time.monotonic() - start) * 1000, getattr(scope.get("route"), "path", "(no such page)")
             if route != "/api/health":
+                awake.visited()
                 name = f"{scope['method']} {route}"
                 _times[name].append(ms)
                 log.info("request", extra={"data": {"route": name, "status": status, "ms": round(ms)}})

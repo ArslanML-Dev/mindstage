@@ -1,10 +1,13 @@
 "use client";
-import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useId, useMemo, useRef, useState } from "react";
+import dynamic from "next/dynamic";
 import "./NotePage.css";
 import GrainView from "./GrainView";
 import type { Visual as V } from "@/lib/api";
 import { densities, type Figure } from "@/lib/grains";
-import { chainFigure, evalFormula, flowRows, inkOf, pictureOf, pigment } from "@/lib/visualFigure";
+import { evalFormula, flowRows, inkOf, pictureOf, pigment } from "@/lib/visualFigure";
+
+const ModelPicture = dynamic(() => import("./ModelPicture"), { ssr: false, loading: () => <div className="shimmer model-pic" /> }); // the 3D viewer loads with the first lesson that needs it
 
 /** focus: the part brought forward (-1 for none). onFocus: the class touched a part. `v` must keep its identity between renders. */
 type Props<T extends V["type"]> = { v: Extract<V, { type: T }>; focus: number; onFocus: (part: number) => void; hide?: Set<number>; upto: number };
@@ -29,72 +32,86 @@ function useBox<T extends HTMLElement>() {
   return [ref, box] as const;
 }
 
-/** Finds a spot for each label beside its part, where it covers the least of the other parts and no other label. */
-function placeLabels(figure: Figure, sizes: [number, number][], side: number, room: [number, number]): [number, number][] {
-  const maps = densities(figure), res = Math.sqrt(maps[0].length), unit = 100 / res, px = side / 100;
-  const [left, top] = [(room[0] - side) / 2 / px, (room[1] - side) / 2 / px]; // space around the sheet, in sheet units
-  const taken: number[][] = [];
-  const over = (a: number[], b: number[]) => Math.max(0, Math.min(a[2], b[2]) - Math.max(a[0], b[0])) * Math.max(0, Math.min(a[3], b[3]) - Math.max(a[1], b[1]));
-  return maps.map((own, p) => {
-    let x0 = 100, y0 = 100, x1 = 0, y1 = 0, sx = 0, sy = 0, sum = 0;
-    for (let i = 0; i < own.length; i += 3) {
-      if (own[i] < 0.15) continue;
-      const x = (i % res) * unit, y = Math.floor(i / res) * unit;
-      x0 = Math.min(x0, x); x1 = Math.max(x1, x); y0 = Math.min(y0, y); y1 = Math.max(y1, y); sx += x * own[i]; sy += y * own[i]; sum += own[i];
+type Label = { left: boolean; y: number; to: [number, number] };
+/** Names stand in two columns, as in a textbook, each with a line to a spot well inside its part. */
+function placeLabels(figure: Figure, tall: number[], [fx, fy, side]: [number, number, number], high: number): Label[] {
+  const maps = densities(figure), res = Math.sqrt(maps[0].length), k = side / res;
+  const middle = maps.map((m) => { let x = 0, sum = 0; for (let i = 0; i < m.length; i += 3) { x += (i % res) * m[i]; sum += m[i]; } return sum ? x / sum : res / 2; });
+  const order = maps.map((_, i) => i).sort((p, q) => middle[p] - middle[q]), lefts = new Set(order.slice(0, Math.ceil(order.length / 2)));
+  const out = maps.map((m, p): Label => {
+    const left = lefts.has(p);
+    let best = -1, to: [number, number] = [res / 2, res / 2];
+    for (let y = 4; y < res - 4; y += 2) for (let x = 4; x < res - 4; x += 2) {
+      const i = y * res + x;
+      if (m[i] < 0.15) continue;
+      const inside = Math.min(m[i], m[i - 3], m[i + 3], m[i - 3 * res], m[i + 3 * res]), score = Math.min(0.5, inside) * 2 + m[i] * 0.3 + (left ? res - x : x) / res * 0.5;
+      if (score > best) { best = score; to = [x, y]; }
     }
-    if (!sum) [x0, x1, y0, y1, sx, sy, sum] = [45, 55, 45, 55, 50, 50, 1];
-    const w = sizes[p][0] / px / 2, h = sizes[p][1] / px / 2, cx = sx / sum, cy = sy / sum;
-    const spots = [[cx, y0 - h], [cx, y1 + h], [x1 + w, cy], [x0 - w, cy], [x1 - w, y1 + h], [x0 + w, y1 + h], [x1 - w, y0 - h], [x0 + w, y0 - h], [cx, cy], [cx, y1 - h], [cx, y0 + h], [cx, cy - 2.4 * h], [cx, cy + 2.4 * h]];
-    let best = spots[0], least = Infinity;
-    spots.forEach(([X, Y], order) => {
-      const x = Math.max(w - left, Math.min(100 + left - w, X)), y = Math.max(h - top, Math.min(100 + top - h, Y)), r = [x - w, y - h, x + w, y + h];
-      let cost = order * 0.6 + Math.hypot(x - cx, y - cy) * 0.25;
-      for (const t of taken) cost += over(r, t) * 4;
-      for (let gx = r[0]; gx < r[2]; gx += 2.5) for (let gy = r[1]; gy < r[3]; gy += 2.5) {
-        if (gx < 0 || gy < 0 || gx >= 100 || gy >= 100) continue;
-        const at = Math.floor(gy / unit) * res + Math.floor(gx / unit);
-        maps.forEach((m, q) => { cost += m[at] * (q === p ? 0.35 : 1.3); });
-      }
-      if (cost < least) { least = cost; best = [x, y]; }
-    });
-    taken.push([best[0] - w, best[1] - h, best[0] + w, best[1] + h]);
-    return [(best[0] + left) * px, (best[1] + top) * px];
+    return { left, y: 0, to: [fx + to[0] * k, fy + to[1] * k] };
   });
+  for (const left of [true, false]) {
+    const column = out.map((_, i) => i).filter((i) => out[i].left === left).sort((p, q) => out[p].to[1] - out[q].to[1]);
+    column.forEach((i, n) => { const above = column[n - 1]; out[i].y = Math.max(out[i].to[1] - tall[i] / 2, n ? out[above].y + tall[above] + 6 : 0); });
+    for (let n = column.length - 1, floor = high; n >= 0; n--) { const i = column[n]; out[i].y = Math.max(0, Math.min(out[i].y, floor - tall[i])); floor = out[i].y - 6; }
+  }
+  return out;
 }
 
 function Drawing({ v, focus, onFocus, hide, upto }: Props<"drawing">) {
   const pic = useMemo(() => pictureOf(v), [v]), [ref, box] = useBox<HTMLDivElement>(), labels = useRef<HTMLDivElement>(null);
-  const [at, setAt] = useState<[number, number][]>([]);
-  // Leaves a margin for labels, so they stay beside the drawing instead of on it.
-  const frame = useMemo(() => (w: number, h: number): [number, number, number] => { const s = Math.min(w * 0.94, h * 0.9); return [(w - s) / 2, (h - s) / 2, s]; }, []);
+  const [at, setAt] = useState<(Label & { w: number; h: number })[]>([]);
+  // Leaves the sides free for the names.
+  const frame = useMemo(() => (w: number, h: number): [number, number, number] => { const s = Math.min(w * 0.7, h * 0.96); return [(w - s) / 2, (h - s) / 2, s]; }, []);
   useEffect(() => {
     if (!box) return;
-    const place = () => { if (labels.current) setAt(placeLabels(pic.figure, [...labels.current.children].map((b) => [(b as HTMLElement).offsetWidth, (b as HTMLElement).offsetHeight * 0.75]), frame(...box)[2], box)); };
+    const place = () => { if (!labels.current) return; const all = [...labels.current.children] as HTMLElement[]; setAt(placeLabels(pic.figure, all.map((b) => b.offsetHeight), frame(...box), box[1]).map((l, i) => ({ ...l, w: all[i].offsetWidth, h: all[i].offsetHeight }))); };
     place();
     void document.fonts?.ready.then(place);
   }, [pic, box, frame]);
+  const seen = (i: number) => (i <= upto ? (focus >= 0 && focus !== i ? 0.3 : 1) : 0);
   return (
     <div ref={ref} className="drawing relative">
       <GrainView figure={pic.figure} focus={focus} upto={upto} count={12000} box={frame} className="absolute inset-0 h-full w-full" label={hide?.size ? "A drawing to name" : `A drawing of ${pic.names.join(", ")}`} />
+      {box && <svg className="pointer-events-none absolute inset-0 h-full w-full" aria-hidden>{at.map((l, i) => <g key={i} opacity={seen(i)} stroke="var(--ink)" fill="var(--ink)"><path d={`M${l.left ? l.w + 3 : box[0] - l.w - 3} ${l.y + l.h / 2}L${l.to[0]} ${l.to[1]}`} strokeWidth="1.2" /><circle cx={l.to[0]} cy={l.to[1]} r="3" /></g>)}</svg>}
       <div ref={labels}>
         {v.parts.map((p, i) => (
           <button key={i} type="button" onClick={() => onFocus(focus === i ? -1 : i)} {...pressed(focus, i)}
-            style={{ ...css({ "--c": `var(--t-${pic.figure.parts[i].colour})` }), position: "absolute", left: at[i]?.[0] ?? 0, top: at[i]?.[1] ?? 0, translate: "-50% -50%", visibility: at[i] && i <= upto ? "visible" : "hidden" }}>{hide?.has(i) ? <Unnamed i={i} /> : p.name.replace(/^[a-z](?=[a-z])/, (c) => c.toUpperCase())}</button>
+            style={{ ...css({ "--c": `var(--t-${pic.figure.parts[i].colour})` }), position: "absolute", [at[i]?.left === false ? "right" : "left"]: 0, top: at[i]?.y ?? 0, textAlign: at[i]?.left === false ? "right" : "left", visibility: at[i] && i <= upto ? "visible" : "hidden" }}>{hide?.has(i) ? <Unnamed i={i} /> : p.name.replace(/^[a-z](?=[a-z])/, (c) => c.toUpperCase())}</button>
         ))}
       </div>
     </div>
   );
 }
 
+/** Boxes and arrows. Each box can be touched for what the lesson says about it. */
 function Flowchart({ v, focus, onFocus, hide, upto }: Props<"flowchart">) {
-  const rows = useMemo(() => flowRows(v), [v]), [ref, box] = useBox<HTMLDivElement>();
-  const h = box ? Math.round((box[1] / box[0]) * 20) * 5 : 0, pic = useMemo(() => (h ? pictureOf(v, h) : null), [v, h]);
+  const rows = useMemo(() => flowRows(v), [v]), [ref, box] = useBox<HTMLDivElement>(), marker = useId();
+  const spot = useMemo(() => {
+    const at: { x: number; y: number; w: number }[] = [];
+    rows.forEach((row, y) => row.forEach((i, x) => { at[i] = { x: (x + 0.5) / row.length, y: (y + 0.5) / rows.length, w: Math.min(0.46, 0.92 / row.length) }; }));
+    return at;
+  }, [rows]);
+  const em = box ? box[1] / (rows.length * 7) : 0, index = useMemo(() => new Map(v.nodes.map((n, i) => [n.id, i])), [v]);
+  const lines = !box ? [] : v.edges.flatMap((e) => {
+    const f = index.get(e.from), t = index.get(e.to);
+    if (f === undefined || t === undefined || f === t || Math.max(f, t) > upto) return [];
+    const a = spot[f], b = spot[t], [W, H] = box, half = em * 1.95, gap = 4;
+    let x1 = a.x * W, y1 = a.y * H + half, x2 = b.x * W, y2 = b.y * H - half - gap, d: string;
+    if (Math.abs(a.y - b.y) < 0.01) { const s = Math.sign(b.x - a.x); y1 = y2 = a.y * H; x1 += (s * a.w * W) / 2; x2 -= s * ((b.w * W) / 2 + gap); d = `M${x1} ${y1}L${x2} ${y2}`; }
+    else if (b.y > a.y) { const m = (y1 + y2) / 2; d = `M${x1} ${y1}C${x1} ${m} ${x2} ${m} ${x2} ${y2}`; }
+    else { x1 += (a.w * W) / 2; y1 = a.y * H; x2 += (b.w * W) / 2 + gap; y2 = b.y * H; const out = Math.min(W - 3, Math.max(x1, x2) + em * 2.4); d = `M${x1} ${y1}C${out} ${y1} ${out} ${y2} ${x2} ${y2}`; }
+    return [{ d, label: e.label, x: (x1 + x2) / 2, y: (y1 + y2) / 2, on: focus < 0 || focus === f || focus === t }];
+  });
   return (
-    <div ref={ref} className="relative" style={{ height: `${rows.length * 7.6}em` }}>
-      {pic && <GrainView figure={pic.figure} focus={focus} upto={upto} count={7000} className="absolute inset-0 h-full w-full" />}
-      {pic?.labels.map(({ part, x, y }) => (
-        <button key={part} type="button" onClick={() => onFocus(focus === part ? -1 : part)} {...pressed(focus, part)}
-          style={{ ...tone(part), position: "absolute", visibility: part <= upto ? "visible" : "hidden", left: `${x}%`, top: `${(y / h) * 100}%`, translate: "-50% 0", width: `${100 / rows.find((r) => r.includes(part))!.length - 2}%` }}>{hide?.has(part) ? <Unnamed i={part} /> : v.nodes[part].label}</button>
+    <div ref={ref} className="flow relative" style={{ height: `${rows.length * 7}em` }}>
+      <svg className="absolute inset-0 h-full w-full overflow-visible" aria-hidden>
+        <defs><marker id={marker} viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse"><path d="M0 0L10 5 0 10z" fill="var(--soft)" /></marker></defs>
+        {lines.map((l) => <path key={l.d} d={l.d} fill="none" stroke="var(--soft)" strokeWidth="2" markerEnd={`url(#${marker})`} opacity={l.on ? 1 : 0.25} />)}
+      </svg>
+      {lines.map((l) => l.label && <span key={l.d} aria-hidden className="absolute max-w-[11em] -translate-x-1/2 -translate-y-1/2 bg-page px-[0.4em] text-center text-[0.82em] leading-tight text-soft" style={{ left: l.x, top: l.y }}>{l.label}</span>)}
+      {spot.map((p, i) => (
+        <button key={i} type="button" onClick={() => onFocus(focus === i ? -1 : i)} aria-pressed={focus === i} className={`flow-box ${unbuilt(i, upto)} ${focus >= 0 && focus !== i ? "opacity-50" : ""}`}
+          style={{ ...tone(i), left: `${p.x * 100}%`, top: `${p.y * 100}%`, width: `${p.w * 100}%` }}>{hide?.has(i) ? <Unnamed i={i} /> : v.nodes[i].label}</button>
       ))}
       {!hide?.size && <ul className="sr-only">{v.edges.map((e, i) => <li key={i}>{name(v, e.from)} leads to {name(v, e.to)}{e.label && ` (${e.label})`}</li>)}</ul>}
     </div>
@@ -105,22 +122,18 @@ const Unnamed = ({ i }: { i: number }) => <span className="unnamed"><span aria-h
 
 const name = (v: Extract<V, { type: "flowchart" }>, id: string) => v.nodes.find((n) => n.id === id)?.label;
 
-/** Steps down the page: a ball for each, joined, with the words beside it. */
-function Chain({ rows, focus, onFocus, upto }: { rows: { head: string; body?: string }[]; upto: number; focus: number; onFocus: (i: number) => void }) {
-  const figure = useMemo(() => chainFigure(rows.length, 100), [rows.length]);
+/** Steps down the page, each with its number and what happens in it. */
+function Chain({ rows, focus, onFocus, upto, dates = false }: { rows: { head: string; body?: string }[]; upto: number; focus: number; onFocus: (i: number) => void; dates?: boolean }) {
   return (
-    <div className="grid grid-cols-[5em_1fr] grid-rows-[minmax(0,1fr)] gap-x-[0.8em]" style={{ height: `${rows.length * 5}em` }}>
-      <div className="relative"><GrainView figure={figure} focus={focus} upto={upto} count={Math.min(6000, rows.length * 1100)} className="absolute inset-0 h-full w-full" /></div>
-      <ol className="grid h-full" style={{ gridTemplateRows: `repeat(${rows.length}, minmax(0, 1fr))` }}>
-        {rows.map((r, i) => (
-          <li key={i} className={`flex items-center ${unbuilt(i, upto)}`}>
-            <button type="button" onClick={() => onFocus(focus === i ? -1 : i)} aria-pressed={focus === i} className={`w-full text-left leading-snug transition-opacity ${focus >= 0 && focus !== i ? "opacity-40" : ""}`}>
-              <span className="block font-semibold" style={{ color: inkOf(pigment(i)) }}>{r.head}</span>{r.body && <span className="block">{r.body}</span>}
-            </button>
-          </li>
-        ))}
-      </ol>
-    </div>
+    <ol className={`chain ${dates ? "chain-dates" : ""}`}>
+      {rows.map((r, i) => (
+        <li key={i} className={unbuilt(i, upto)} style={tone(i)}>
+          <button type="button" onClick={() => onFocus(focus === i ? -1 : i)} aria-pressed={focus === i} className={focus >= 0 && focus !== i ? "opacity-45" : ""}>
+            <i aria-hidden>{dates ? "" : i + 1}</i><span><b>{r.head}</b>{r.body && <span className="block">{r.body}</span>}</span>
+          </button>
+        </li>
+      ))}
+    </ol>
   );
 }
 
@@ -136,7 +149,7 @@ function Bars({ v, upto }: { v: Extract<V, { type: "chart" }>; upto: number }) {
     </figure>
   );
 }
-const unit = (u: string) => (u && !u.startsWith(" ") && /^[a-z]{2,}/i.test(u) ? ` ${u}` : u);
+const unit = (u: string) => (u && /^[\p{L}µ]/u.test(u) && !/^x$/i.test(u) ? ` ${u}` : u);
 
 /** One bar of grains, filled to its share. */
 function Bar({ label, value, share, colour, built }: { built: boolean; label: string; value: string; share: number; colour: Figure["parts"][number]["colour"] }) {
@@ -185,77 +198,70 @@ function Slider({ v }: { v: Extract<V, { type: "slider" }> }) {
   );
 }
 
-/** A loop: the steps light up in turn until someone picks one. */
+/** A loop: boxes on a ring, with what happens at each step in the middle. The steps light up in turn until someone picks one. */
 function Cycle({ v, focus, onFocus, upto }: Props<"cycle">) {
-  const pic = useMemo(() => pictureOf(v), [v]), n = v.steps.length, [turn, setTurn] = useState(0), building = upto < n - 1, on = focus >= 0 && focus < n ? focus : building ? upto : turn, step = v.steps[on];
+  const n = v.steps.length, [turn, setTurn] = useState(0), building = upto < n - 1, on = focus >= 0 && focus < n ? focus : building ? upto : turn, step = v.steps[on];
   useEffect(() => {
     if (focus >= 0 || building || window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
     const id = setInterval(() => setTurn((i) => (i + 1) % n), 3200);
     return () => clearInterval(id);
   }, [n, focus, building]);
+  const at = (t: number) => { const a = (t / n) * Math.PI * 2 - Math.PI / 2; return [50 + Math.cos(a) * 34, 42 + Math.sin(a) * 34, (Math.atan2(Math.cos(a) * 34, -Math.sin(a) * 34) * 180) / Math.PI] as const; };
   return (
-    <figure className="relative mx-auto aspect-square w-full max-w-[34em]" aria-label={`${v.title || "A cycle"}: ${v.steps.map((s) => s.label).join(", then ")}, then back to the start`}>
-      <GrainView figure={pic.figure} focus={focus} upto={upto} count={8000} className="h-full w-full" />
-      <div className="pointer-events-none absolute left-1/2 top-1/2 w-[48%] -translate-x-1/2 -translate-y-1/2 text-center leading-tight">
-        <p key={on} className="rise"><b className="block text-[1.15em]" style={{ color: inkOf(pigment(on)) }}>{step.label}</b>{step.detail && <span className="mt-[0.4em] block text-[0.92em]">{step.detail}</span>}</p>
-      </div>
+    <figure className="flow loop" aria-label={`${v.title || "A cycle"}: ${v.steps.map((s) => s.label).join(", then ")}, then back to the start`}>
+      <svg viewBox="0 0 100 84" className="absolute inset-0 h-full w-full" aria-hidden>
+        {v.steps.map((_, i) => {
+          if (i + 1 > upto && building) return null;
+          const [x, y, r] = at(i + 0.5), [x0, y0] = at(i), [x1, y1] = at(i + 1);
+          return <g key={i} stroke="var(--soft)" fill="none" strokeWidth=".55"><path d={`M${x0} ${y0}A34 34 0 0 1 ${x1} ${y1}`} /><path d="M-1.7 -1.5L1.3 0L-1.7 1.5z" fill="var(--soft)" transform={`translate(${x} ${y}) rotate(${r})`} /></g>;
+        })}
+      </svg>
+      <div className="pointer-events-none absolute left-1/2 top-1/2 w-[38%] -translate-x-1/2 -translate-y-1/2 text-center leading-snug"><p key={on} className="rise">{step.detail || step.label}</p></div>
       {v.steps.map((s, i) => {
-        const a = (i / n) * Math.PI * 2 - Math.PI / 2;
-        return <button key={i} type="button" aria-label={`${i + 1}. ${s.label}`} aria-pressed={focus === i} onClick={() => onFocus(focus === i ? -1 : i)}
-          className={`${i > upto ? "invisible " : ""}absolute grid h-[2.9em] w-[2.9em] -translate-x-1/2 -translate-y-1/2 place-items-center rounded-full border-2 font-bold transition-colors ${i === on ? "border-current" : "border-transparent"}`}
-          style={{ left: `${50 + Math.cos(a) * 36}%`, top: `${50 + Math.sin(a) * 36}%`, color: inkOf(pigment(i)) }}><span className="grid h-[1.6em] w-[1.6em] place-items-center rounded-full bg-page">{i + 1}</span></button>;
+        const [x, y] = at(i);
+        return <button key={i} type="button" aria-pressed={focus === i} onClick={() => onFocus(focus === i ? -1 : i)} className={`flow-box ${unbuilt(i, upto)} ${i === on ? "is-on" : ""}`} style={{ ...tone(i), left: `${x}%`, top: `${(y / 84) * 100}%`, width: n > 5 ? "25%" : "30%" }}>{s.label}</button>;
       })}
     </figure>
   );
 }
 
+/** Two things side by side, point against point. */
 function Compare({ v, focus, onFocus, upto }: Props<"compare">) {
-  const pic = useMemo(() => pictureOf(v, 46), [v]);
   return (
-    <div>
-      <GrainView figure={pic.figure} focus={focus} upto={upto} count={6000} className="mx-auto aspect-[100/46] w-full max-w-[34em]" />
-      <div className="mt-[1em] grid grid-cols-2 gap-[1.6em]">
-        {[v.left, v.right].map((s, i) => (
-          <div key={i} className={`${unbuilt(i, upto)} transition-opacity ${focus >= 0 && focus !== i ? "opacity-40" : ""}`}>
-            <button type="button" aria-pressed={focus === i} onClick={() => onFocus(focus === i ? -1 : i)} className="min-h-11 text-left text-[1.2em] font-semibold leading-tight" style={{ color: `var(--t-${i ? "rani" : "mor"})` }}>{s.title}</button>
-            <ul className="mt-[0.4em]">{s.points.map((p, j) => <li key={j} className="border-t border-line py-[0.5em] leading-snug">{p}</li>)}</ul>
-          </div>
-        ))}
-      </div>
+    <div className="versus">
+      {[v.left, v.right].map((s, i) => (
+        <div key={i} className={`${unbuilt(i, upto)} transition-opacity ${focus >= 0 && focus !== i ? "opacity-45" : ""}`} style={css({ "--c": `var(--t-${i ? "rani" : "mor"})` })}>
+          <button type="button" aria-pressed={focus === i} onClick={() => onFocus(focus === i ? -1 : i)}>{s.title}</button>
+          <ul>{s.points.map((p, j) => <li key={j}>{p}</li>)}</ul>
+        </div>
+      ))}
     </div>
   );
 }
 
 function KeyFacts({ v, focus, onFocus, upto }: Props<"keyfacts">) {
-  const pic = useMemo(() => pictureOf(v), [v]);
-  return (
-    <div className="facts grid items-center gap-[1.6em]">
-      <GrainView figure={pic.figure} focus={focus} upto={upto} count={6500} className="mx-auto aspect-square w-full max-w-[20em]" />
-      <ul>
-        {v.facts.map((f, i) => (
-          <li key={i} className={`border-t border-line first:border-0 ${unbuilt(i, upto)}`}>
-            <button type="button" aria-pressed={focus === i} onClick={() => onFocus(focus === i ? -1 : i)} className={`flex w-full items-baseline gap-[0.7em] py-[0.65em] text-left leading-snug transition-opacity ${focus >= 0 && focus !== i ? "opacity-40" : ""}`}>
-              <span className="h-[0.7em] w-[0.7em] shrink-0 rounded-full" style={{ background: `var(--g-${pigment(i)})` }} aria-hidden />{f.text}
-            </button>
-          </li>
-        ))}
-      </ul>
-    </div>
-  );
+  return <Chain rows={v.facts.map((f) => { const m = /^([^:]{2,40}):\s+(.+)$/.exec(f.text); return m ? { head: m[1], body: m[2] } : { head: "", body: f.text }; })} focus={focus} onFocus={onFocus} upto={upto} />;
 }
 
+/** What the lesson says about one part, for the parts that have something to say. */
+export const noteOf = (v: V, part: number): { name: string; note: string } | null => {
+  const p = part < 0 ? undefined : v.type === "drawing" || v.type === "model" ? v.parts[part] : undefined, n = part >= 0 && v.type === "flowchart" && flowRows(v).some((r) => r.length > 1) ? v.nodes[part] : undefined;
+  return p?.note ? { name: p.name, note: p.note } : n?.detail ? { name: n.label, note: n.detail } : null;
+};
+
 /** The picture for one idea. Without `focus` it looks after its own chosen part. `hide` turns the names of those parts into question marks. `upto`: the last part built so far. */
-export default function Visual({ v, focus, onFocus, hide, upto = Infinity }: { v: V; upto?: number; focus?: number; onFocus?: (part: number) => void; hide?: Set<number> }) {
+export default function Visual({ v, focus, onFocus, hide, upto = Infinity, still }: { v: V; still?: boolean; upto?: number; focus?: number; onFocus?: (part: number) => void; hide?: Set<number> }) {
   const [own, setOwn] = useState(-1), part = { focus: focus ?? own, onFocus: onFocus ?? setOwn, hide, upto };
+  if (v.type === "model") return <ModelPicture v={v} {...part} hide={!!hide} still={still} />;
   if (v.type === "drawing") return <Drawing v={v} {...part} />;
   if (v.type === "flowchart") {
     const rows = flowRows(v);
     // One thing after another reads better as steps with the words beside them.
-    return rows.length > 2 && rows.every((r, i) => r.length === 1 && r[0] === i) ? <Chain rows={v.nodes.map((n) => ({ head: n.label }))} {...part} /> : <Flowchart v={v} {...part} />;
+    return rows.length > 2 && rows.every((r, i) => r.length === 1 && r[0] === i) ? <Chain rows={v.nodes.map((n, i) => ({ head: hide?.has(i) ? "?" : n.label, body: n.detail }))} {...part} /> : <Flowchart v={v} {...part} />;
   }
   if (v.type === "cycle") return <Cycle v={v} {...part} />;
   if (v.type === "compare") return <Compare v={v} {...part} />;
-  if (v.type === "timeline") return <Chain rows={v.events.map((e) => ({ head: e.when, body: e.label }))} {...part} />;
+  if (v.type === "timeline") return <Chain rows={v.events.map((e) => ({ head: e.when, body: e.label }))} dates {...part} />;
   if (v.type === "chart") return v.chart_type === "line" ? <Line v={v} /> : <Bars v={v} upto={upto} />;
   if (v.type === "slider") return <Slider v={v} />;
   if (v.type === "keyfacts") return <KeyFacts v={v} {...part} />;

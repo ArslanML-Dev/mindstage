@@ -20,11 +20,12 @@ from .security import request_ip
 router = APIRouter(prefix="/api/study", tags=["study"])
 VERSION = 3  # bump when a prompt here changes
 
-Level = Literal["", "3-5", "6-8", "9-10", "11-12", "college"]
+Level = Literal["", "3-5", "6-8", "9-10", "11-12", "college", "work"]
 LEVELS = {"": "a school or first-year college student", "3-5": "a child of class 3 to 5 (age 8 to 11), who needs short sentences and everyday words",
           "6-8": "a student of class 6 to 8 (age 11 to 14)",
           "9-10": "a student of class 9 or 10 (age 14 to 16)", "11-12": "a student of class 11 or 12 (age 16 to 18)",
-          "college": "a first or second year college student"}
+          "college": "a first or second year college student",
+          "work": "a professional who uses this at work, or a final year student of the subject, who expects exact terms, equations and exceptions"}
 Text = Annotated[str, Field(min_length=1, max_length=400)]
 
 

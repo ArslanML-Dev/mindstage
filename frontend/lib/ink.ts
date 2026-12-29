@@ -1,13 +1,15 @@
 import type { Pigment } from "./grains";
 
 /**
- * Ink: marks on a sheet that is 1200 x 900 units on every screen, so a circle drawn round one part of a picture on
+ * Ink: marks on a sheet that is 1200 (or 1600) x 900 units on every screen, so a circle drawn round one part of a picture on
  * the classroom board is round the same part on a phone.
  */
 export const W = 1200, H = 900;
+/** On the big board a sheet is wider: what was there keeps its place on the left, and the rest is room for the pen. */
+export const WIDE = 1600;
 export type Mark = "pen" | "marker" | "line" | "arrow" | "box" | "circle" | "text";
 export type Stroke = { id: string; t: Mark; c: Pigment; w: number; p: number[]; text?: string };
-export type Tool = Mark | "erase";
+export type Tool = Mark | "erase" | "hand"; // the hand draws nothing: it touches what lies under the ink
 export type Ink = { tool: Tool; colour: Pigment; width: number };
 
 export const PIGMENTS: [Pigment, string][] = [["ink", "Black"], ["rani", "Pink"], ["mor", "Blue"], ["patta", "Green"], ["haldi", "Yellow"], ["jamun", "Purple"]];
@@ -17,7 +19,7 @@ const WIDTH = [5, 9, 16], MARKER = [24, 38, 58], TEXT = [36, 54, 84];
 export const newId = () => Array.from(crypto.getRandomValues(new Uint8Array(10)), (b) => "abcdefghijkmnpqrstuvwxyz23456789"[b % 32]).join("");
 export const textSize = (w: number) => TEXT[w - 1];
 const clamp = (v: number, most: number) => Math.round(Math.max(0, Math.min(most, v)));
-export const onSheet = (x: number, y: number): [number, number] => [clamp(x, W), clamp(y, H)];
+export const onSheet = (x: number, y: number, w = W): [number, number] => [clamp(x, w), clamp(y, H)];
 
 /** Drops points that lie on the line between their neighbours (Ramer-Douglas-Peucker): a tenth of the size, same look. */
 export function simplify(p: number[], slack = 1.3): number[] {

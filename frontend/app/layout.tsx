@@ -8,7 +8,8 @@ import Search from "@/components/Search";
 import ServerStatus from "@/components/ServerStatus";
 import Toasts from "@/components/Toasts";
 import Tour from "@/components/Tour";
-import { BottomNav, ThemeButton, TopLinks } from "@/components/SiteNav";
+import BackButton from "@/components/BackButton";
+import { ThemeButton, TopLinks } from "@/components/SiteNav";
 import "./globals.css";
 
 // Reading: drawn by the Braille Institute so that every letter stays distinct from the back of a room.
@@ -40,11 +41,12 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
       <body className="min-h-screen font-sans antialiased">
         <a href="#main" className="skip">Skip to content</a>
         <header className="relative z-30 pt-[env(safe-area-inset-top)]">
-          <nav aria-label="MindStage" className="mx-auto flex h-16 max-w-[1240px] items-center gap-3 px-5">
-            <Link href="/" className="flex min-h-11 items-center gap-2.5 font-sign text-[1.7rem] font-bold [font-stretch:84%]" aria-label="MindStage home"><Mark />MindStage</Link>
-            <div className="ml-auto flex items-center gap-1">
+          <nav aria-label="MindStage" className="mx-auto flex h-16 max-w-[1240px] items-center gap-2 px-5 max-sm:gap-1 max-sm:px-3">
+            <BackButton className="-ml-2" />
+            <Link href="/" className="flex min-h-11 items-center gap-2.5 font-sign text-[1.7rem] font-bold [font-stretch:84%]" aria-label="MindStage home"><Mark /><span className="max-md:sr-only">MindStage</span></Link>
+            <Search />
+            <div className="flex shrink-0 items-center gap-1">
               <ServerStatus />
-              <Search />
               <TopLinks />
               <ThemeButton />
             </div>
@@ -61,7 +63,6 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
             <a href="https://github.com/ArslanML-Dev/mindstage" className="underline underline-offset-4 hover:decoration-2">Source code</a>
           </p>
         </div></footer>
-        <BottomNav />
         <Offline />
         <Toasts />
         <Tour />

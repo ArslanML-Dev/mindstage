@@ -1,3 +1,5 @@
+import { lightOffice } from "./office";
+
 /** A photo from the phone, made small enough to send quickly: a JPEG data URL under the API's limit. */
 export async function smallPhoto(file: File, most = 540_000): Promise<string> {
   const img = await createImageBitmap(file), c = document.createElement("canvas");
@@ -12,8 +14,9 @@ export async function smallPhoto(file: File, most = 540_000): Promise<string> {
   throw new Error("too big");
 }
 
-/** A photo of notes, small enough to upload quickly and still sharp on a classroom board. Any other file is left alone. */
+/** A photo of notes, small enough to upload quickly and still sharp on a classroom board. Office files get smaller pictures too; any other file is left alone. */
 export async function lightFile(file: File): Promise<File> {
+  if (/\.(pptx|ppsx|docx|odp|odt)$/i.test(file.name)) return lightOffice(file);
   if (!/^image\/(jpeg|png|webp)$/.test(file.type)) return file;
   try {
     const img = await createImageBitmap(file), s = Math.min(1, 2000 / Math.max(img.width, img.height)), c = document.createElement("canvas");

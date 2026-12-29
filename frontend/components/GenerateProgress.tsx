@@ -42,14 +42,14 @@ export default function GenerateProgress({ title = "Your lesson", page }: { titl
   if (page) return (
     <div className="grid items-center gap-8 py-6 lg:grid-cols-[minmax(0,1fr)_minmax(0,2fr)] lg:gap-12">
       <div><MakingText title={title} step={step} k={k} /><p className="mt-5 text-soft">Start with your first page. The board opens by itself.</p></div>
-      <Sheet strokes={[]} label="The first page of your notes" className="sheet-page"><NotePage note={{ page, problem: "" }} /></Sheet>
+      <Sheet strokes={[]} label="The first page of your notes" className="sheet-page" wide><NotePage note={{ page, problem: "" }} /></Sheet>
     </div>
   );
   if (model) return (
     <section className="painted under-header bleed">
       <div className="scene-head">
         <div className="min-w-0"><MakingText title={title} step={step} k={k} /></div>
-        <Chart model={model} shift={MIDDLE} clarity={0.12 + k * 0.7} />
+        <Chart model={model} shift={MIDDLE} clarity={1} labels />
       </div>
       <div className="dado" />
     </section>

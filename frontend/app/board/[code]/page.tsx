@@ -2,6 +2,8 @@
 import dynamic from "next/dynamic";
 import Link from "next/link";
 import { use, useCallback, useEffect, useRef, useState } from "react";
+import BackButton from "@/components/BackButton";
+import Mark from "@/components/Mark";
 import AtWork from "@/components/AtWork";
 import Basics from "@/components/Basics";
 import LanguagePicker from "@/components/LanguagePicker";
@@ -78,14 +80,17 @@ export default function Board({ params }: { params: Promise<{ code: string }> })
   const stage = useRef<HTMLDivElement>(null);
   const dot = useRef<HTMLDivElement>(null);
 
-  useEffect(() => { setToken(classKey(code)); setOrigin(window.location.origin); }, [code, account?.email]);
+  useEffect(() => { setToken(classKey(code)); setOrigin(window.location.origin); }, [code, account?.email, data?.lesson_id]);
   const board = useRef<ReturnType<typeof useInk>>(null!), draws = useRef<ReturnType<typeof useDrawTask>>(null!);
+  const local = useRef(false); // opened from this device, its class not joined yet
+  if (data && !data.lesson_id) local.current = true;
   const { send, connected } = useLive(code, `role=teacher&token=${encodeURIComponent(token ?? "")}`, (m) => {
+    if (local.current && (m.type === "scene" || m.type === "page")) return; // the board is ahead of a class made a moment ago
     if (m.type === "scene") setScene(m.index);
     if (m.type === "presence") setStudents(m.students);
     board.current.onMessage(m);
     draws.current.onMessage(m);
-  }, token !== null && !!data);
+  }, token !== null && !!data?.lesson_id);
 
   board.current = useInk(code, data?.lesson_id, connected, token);
   draws.current = useDrawTask(code, data?.lesson_id, connected, { "x-teacher-token": token ?? "" });
@@ -112,6 +117,12 @@ export default function Board({ params }: { params: Promise<{ code: string }> })
     send({ type: "goto", index: next });
   }, [send, total, setPage]);
   const openPage = (page: string) => { setPage(page); send({ type: "page", page }); };
+
+  useEffect(() => {
+    if (!connected || !local.current) return;
+    const id = setTimeout(() => { local.current = false; send({ type: "goto", index: scene }); if (page) send({ type: "page", page }); }, 400);
+    return () => clearTimeout(id);
+  }, [connected, scene, page]); // eslint-disable-line react-hooks/exhaustive-deps -- `send` always reaches the open socket
 
   // How much of the picture, or of the page of notes, has been built so far.
   const showing = `${scene}/${page}`, steps = own ? Math.max(1, note.page?.lines.length ?? 1) : page || !data ? 1 : stepsOf(data.lesson.scenes[Math.min(scene, total - 1)].visual);
@@ -184,6 +195,7 @@ export default function Board({ params }: { params: Promise<{ code: string }> })
   const mic = useListen(setQuestion, (heard) => void ask(heard));
   async function ask(q: string) {
     if (q.trim().length < 3) return;
+    if (!data?.lesson_id) { setAskError("Still connecting. Try again in a few seconds."); return; }
     setAsking(true);
     setAskError("");
     setAnswer(null);
@@ -249,8 +261,9 @@ export default function Board({ params }: { params: Promise<{ code: string }> })
   return (
     <div ref={stage} onPointerMove={movePointer} className="board handoff bleed !px-0">
       <header className="flex items-center justify-between gap-3 px-[clamp(20px,3vw,56px)] py-1.5">
-        <p className="min-w-0 truncate text-[1.05rem] max-sm:hidden">{lesson.topic}</p>
+        <div className="flex min-w-0 items-center gap-1 max-sm:hidden"><BackButton /><Link href="/" aria-label="MindStage home" className="grid h-11 w-11 shrink-0 place-items-center"><Mark className="h-8 w-8" /></Link><p className="min-w-0 truncate text-[1.05rem]">{lesson.topic}</p></div>
         <div className="flex gap-0.5 max-sm:w-full max-sm:justify-between max-sm:overflow-x-auto">
+          <BackButton className="sm:hidden" />
           {tools.map(([label, icon, on, run, title]) => (
             <button key={title} type="button" onClick={run} title={title} aria-label={label} aria-pressed={on} className={`tool ${label === "Point" ? "max-md:hidden" : ""}`}><Icon name={icon} /><span className={`hidden ${["My notes", "Draw", "Step by step"].includes(label) ? "xl:inline" : "min-[1640px]:inline"}`}>{label}</span></button>
           ))}
@@ -335,6 +348,7 @@ export default function Board({ params }: { params: Promise<{ code: string }> })
               <h3 className="!text-[1.45rem]">Follow on your phone</h3>
               <div className="mt-4">{origin && <QRCode text={joinUrl} size={220} label={`QR code to join this class at ${joinUrl}`} />}</div>
               <p className="mt-4 text-soft">Scan it, or open {origin.replace(/^https?:\/\//, "")}/join and type</p>
+              {!data.lesson_id && <p className="order-last mt-2 text-soft" role="status">Students can join in a few seconds.</p>}
               <p className="text-[2.6rem] font-semibold leading-tight tracking-[.1em]">{code}</p>
             </div>
           )}

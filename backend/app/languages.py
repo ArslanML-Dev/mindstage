@@ -91,7 +91,7 @@ LESSON>>>"""
 
 def _labels(visual: dict) -> list[str]:
     """The names a picture shows, whichever kind of picture it is."""
-    kinds = {"drawing": ("parts", "name"), "flowchart": ("nodes", "label"), "cycle": ("steps", "label"), "timeline": ("events", "label")}
+    kinds = {"drawing": ("parts", "name"), "model": ("parts", "name"), "flowchart": ("nodes", "label"), "cycle": ("steps", "label"), "timeline": ("events", "label")}
     if visual["type"] == "compare":
         return [visual["left"]["title"], visual["right"]["title"]]
     many, name = kinds.get(visual["type"], ("", ""))

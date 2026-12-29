@@ -1,0 +1,52 @@
+{
+ "french-revolution": [
+  "The French Revolution",
+  "French Revolution",
+  "The French Revolution of 1789"
+ ],
+ "heart": [
+  "How the heart beats",
+  "The heart",
+  "Human heart",
+  "Structure of the heart",
+  "Heartbeat"
+ ],
+ "magnet": [
+  "Why magnets pull",
+  "Magnets",
+  "Magnetism",
+  "Magnetic field",
+  "How magnets work"
+ ],
+ "normalisation": [
+  "Database normalisation",
+  "Normalisation",
+  "Normalization",
+  "Database normalization",
+  "Normal forms",
+  "Normalisation in DBMS"
+ ],
+ "photosynthesis": [
+  "Photosynthesis",
+  "How plants make food",
+  "How a leaf makes food"
+ ],
+ "sky": [
+  "Why the sky is blue",
+  "Blue sky",
+  "Scattering of light",
+  "Rayleigh scattering"
+ ],
+ "solar": [
+  "The solar system",
+  "Our solar system",
+  "Planets of the solar system",
+  "Planets"
+ ],
+ "volcano": [
+  "How a volcano erupts",
+  "Volcanoes",
+  "Volcano",
+  "Volcanic eruption"
+ ]
+}

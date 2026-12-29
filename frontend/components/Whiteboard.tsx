@@ -17,11 +17,11 @@ type StageProps = { lesson: Lesson; scene: number; board: InkState; ink?: Ink | 
 export function Stage({ lesson, scene, board, ink = null, big, spoken, note, upto, lang, children }: StageProps) {
   const page = board.page || `s${scene}`, strokes = board.at(page), current = lesson.scenes[scene];
   const draw = { strokes, ink, onAdd: (s: (typeof strokes)[number]) => board.change(page, [s], []), onErase: (gone: typeof strokes) => board.change(page, [], gone) };
-  if (board.page[0] === "n" && note) return <Sheet key={page} {...draw} label={`Page ${board.page.slice(1)} of the notes`} className="sheet-page"><NotePage note={note} upto={upto} lesson={lesson} /></Sheet>;
-  if (board.page) return <Sheet key={page} {...draw} label={`Whiteboard, page ${board.page.slice(1)}`} className="sheet-page" />;
+  if (board.page[0] === "n" && note) return <Sheet key={page} {...draw} label={`Page ${board.page.slice(1)} of the notes`} className="sheet-page" wide><NotePage note={note} upto={upto} lesson={lesson} /></Sheet>;
+  if (board.page) return <Sheet key={page} {...draw} label={`Whiteboard, page ${board.page.slice(1)}`} className="sheet-page" wide />;
   if (!ink && !strokes.length) return <SceneView scene={current} big={big} spoken={spoken} upto={upto} lang={lang}>{children}</SceneView>;
   return (
-    <SceneView scene={current} big={big} spoken={spoken} upto={upto} lang={lang} sheet={(focus, onFocus) => <Sheet key={page} {...draw} visual={current.visual} focus={focus} onFocus={onFocus} upto={upto} label={`${current.title}, with your teacher's drawing on it`} />}>{children}</SceneView>
+    <SceneView scene={current} big={big} spoken={spoken} upto={upto} lang={lang} sheet={(focus, onFocus, words) => <Sheet key={page} {...draw} wide words={words} className="sheet-page" visual={current.visual} focus={focus} onFocus={onFocus} upto={upto} label={`${current.title}, with your teacher's drawing on it`} />}>{children}</SceneView>
   );
 }
 
@@ -44,7 +44,7 @@ export function BoardTools({ scene, board, ink, onInk, topic, notes = 0, onPage,
   const go = (p: string, name: string) => <button key={p || "lesson"} type="button" onClick={() => onPage(p)} aria-pressed={board.page === p} className="tool">{name}</button>;
   return (
     <div ref={row} className="rise flex flex-wrap items-center justify-between gap-x-6 gap-y-1">
-      <InkTools ink={ink} onInk={onInk} undo={board.canUndo(page) ? () => undo(page) : undefined} redo={board.canRedo(page) ? () => redo(page) : undefined}
+      <InkTools ink={ink} onInk={onInk} touch={board.page[0] !== "w"} undo={board.canUndo(page) ? () => undo(page) : undefined} redo={board.canRedo(page) ? () => redo(page) : undefined}
         clear={strokes.length ? () => board.change(page, [], strokes) : undefined}>
         <button type="button" onClick={() => { const el = document.querySelector<HTMLElement>("[data-stage] .sheet"); if (el) savePicture(el, `${topic} ${own ? `notes ${own}` : board.page ? `page ${board.page.slice(1)}` : `idea ${scene + 1}`}`); }} aria-label="Save as a picture" title="Save as a picture" className="icon-btn max-sm:hidden"><Icon name="save" /></button>
       </InkTools>

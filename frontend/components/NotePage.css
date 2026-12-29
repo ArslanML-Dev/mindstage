@@ -1,10 +1,11 @@
-/* A page of the teacher's own notes, in sheet units (1200 x 900), and parts of a picture arriving one by one. It is printed like the
-   wall charts: coloured paper, a frame, a red heading, and the words of the lesson's pictures in their own pigments. Where no picture
-   fits, a third of the sheet is left for the pen. */
-.note-page { position: relative; width: 1200px; height: 900px; font-size: calc(40px * var(--k, 1)); line-height: 1.34; color: var(--ink); background: var(--paper, var(--bg)); }
+/* A page of the teacher's own notes, in sheet units (1600 x 900), and parts of a picture arriving one by one. It is printed like the
+   wall charts: coloured paper, a frame, a red heading, and the words of the lesson's pictures in their own pigments. The words
+   keep to the left 1200 units; right of the red margin line the sheet is free for the pen. */
+.note-page { position: relative; width: 1600px; height: 900px; font-size: calc(40px * var(--k, 1)); line-height: 1.34; color: var(--ink); background: linear-gradient(#a3200f66, #a3200f66) 1200px 21px / 2.5px 858px no-repeat, var(--paper, var(--bg)); }
 .note-page[data-paper]::before { content: ""; position: absolute; inset: 18px; border: 3px solid #14211ecc; pointer-events: none; }
-.note-words { display: grid; align-content: start; padding: 66px 76px 30px; }
+.note-words { display: grid; align-content: start; width: 1200px; padding: 66px 76px 30px; }
 .note-beside { display: grid; grid-template-columns: 720px 480px; }
+.note-beside .note-words { width: auto; }
 .note-beside .note-words { padding-right: 10px; }
 .note-words > * + * { margin-top: .55em; }
 .note-page .note-h { font-size: calc(76px * var(--k, 1)); line-height: 1; color: #a3200f; text-wrap: balance; }
@@ -20,9 +21,23 @@
 .note-sum { font-size: 1.35em; font-weight: 700; color: #a3200f; }
 .note-pic { align-self: center; height: 640px; padding-right: 34px; font-size: 25px; line-height: 1.25; }
 .note-pic .drawing { width: 100%; height: 100%; min-height: 0; aspect-ratio: auto; }
-.note-photo { display: block; padding: 40px; }
+.note-pic .model-pic { height: 560px; min-height: 0; }
+.note-pic .part-note { margin-top: 18px; font-size: 24px; }
+.note-own { align-self: center; padding-right: 34px; }
+.note-own img { width: 100%; max-height: 700px; object-fit: contain; border: 1.5px solid #14211e40; background: #fff; }
+.note-over .note-words { padding-bottom: 0; }
+.note-over .note-own { width: 1200px; padding: 24px 76px 0; }
+.note-over .note-own img { max-height: 640px; object-position: left top; border: 0; background: none; }
+.note-first { display: grid; align-items: center; }
+.note-page.note-first .note-h { font-size: 112px; }
+.note-page.note-first .note-h:not(:first-child) { font-size: 60px; color: var(--ink); }
+.note-table { width: 100%; margin-top: .7em; border-collapse: collapse; font-size: .84em; line-height: 1.2; background: #ffffff73; }
+.note-table :is(td, th) { padding: .42em .6em; border: 1.5px solid #14211e59; text-align: start; vertical-align: top; }
+.note-table th { background: #14211e; color: #fff; font-weight: 700; }
+.note-table .note-bar { width: 62%; background: linear-gradient(#0b5f5759, #0b5f5759) 0 50% / var(--w) 70% no-repeat; font-weight: 700; }
+.note-photo { display: block; padding: 40px; background: var(--paper, var(--bg)); }
 .note-photo::before { display: none; }
-.note-photo img { width: 100%; height: 100%; object-fit: contain; }
+.note-photo img { width: 100%; height: 100%; object-fit: contain; object-position: left center; }
 .note-line { animation: note-line .7s cubic-bezier(.3, .6, .3, 1) backwards; }
 @keyframes note-line { from { clip-path: inset(-10% 100% -10% -5%); } to { clip-path: inset(-10% -5% -10% -5%); } }
 .arrive { animation: arrive .5s .25s cubic-bezier(.2, .7, .2, 1) backwards; }

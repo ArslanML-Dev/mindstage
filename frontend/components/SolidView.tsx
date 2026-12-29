@@ -5,17 +5,19 @@ import { Solid, type Spot, type V3 } from "@/lib/solid";
 
 type Props = {
   model: Model; hi?: boolean; focus?: number; onFocus?: (part: number) => void; open?: number; lab?: number; clarity?: number; labels?: boolean;
+  /** the only parts to name, and whether to hold still (under a drawing) */
+  only?: number[]; still?: boolean;
   /** the middle of the model from -1 to 1, and how much of the shorter side it fills */
   shift?: V3; hold?: boolean; count?: number; className?: string; solid?: Ref<Solid | null>; children?: React.ReactNode;
 };
-export const paperOf = (m: Model) => ({ "--paper": SUBJECTS[m.subject].paper }) as React.CSSProperties;
+export const paperOf = (m: Model) => ({ "--paper": m.paper ?? SUBJECTS[m.subject].paper, ...(m.night && { "--ink": "#eef1fb", "--soft": "#b9c3dc", "--line": "#3a4560", "--print": "#dfe5f7", "--title": "#ffd58a", "--lifted": "#ffffff1c", "--sky": "url(/planets/stars.webp) center / cover" }) }) as React.CSSProperties;
 const GAP = 7;
 
 /** A 3D model to turn with a finger or the mouse. Tap a part, or its name, to bring it forward. Without WebGL its picture is shown. */
-export default function SolidView({ model, hi = false, focus = -1, onFocus, open = 0, lab = 0.5, clarity = 1, labels = false, shift, hold = false, count = 64000, className = "", solid, children }: Props) {
+export default function SolidView({ model, hi = false, focus = -1, onFocus, open = 0, lab = 0.5, clarity = 1, labels = false, only, still = false, shift, hold = false, count = 64000, className = "", solid, children }: Props) {
   const canvas = useRef<HTMLCanvasElement>(null), box = useRef<HTMLDivElement>(null), tags = useRef<(HTMLButtonElement | null)[]>([]), lines = useRef<(SVGGElement | null)[]>([]), side = useRef<{ id: string; left: boolean[]; y: number[]; grain: number[]; seen?: boolean }>({ id: "", left: [], y: [], grain: [] });
   const it = useRef<Solid | null>(null), [flat, setFlat] = useState(false), held = useRef(new Map<number, [number, number]>()), moved = useRef(0);
-  const state = useRef({ labels, focus, id: model.id }); state.current = { labels, focus, id: model.id };
+  const state = useRef({ labels, focus, id: model.id, only }); state.current = { labels, focus, id: model.id, only };
   useImperativeHandle(solid, () => it.current!, []);
 
   useEffect(() => {
@@ -23,9 +25,9 @@ export default function SolidView({ model, hi = false, focus = -1, onFocus, open
     /** Names stand in two columns, as on a printed chart, each with a line to its part. A name changes sides only when its part has clearly crossed over, and goes while its part is out of sight. */
     const place = (spots: Spot[], settled: boolean) => {
       const s = state.current, at = side.current, W = box.current?.clientWidth ?? 0, H = box.current?.clientHeight ?? 0;
-      const shown = spots.map((_, i) => i).filter((i) => settled && spots[i].on && tags.current[i] && s.labels && (s.focus < 0 ? !small || i < 6 : s.focus === i));
+      const shown = spots.map((_, i) => i).filter((i) => settled && spots[i].on && tags.current[i] && s.labels && (!s.only || s.only.includes(i)) && (s.focus < 0 ? !small || s.only || i < 6 : s.focus === i));
       if (at.id !== s.id || at.left.length !== spots.length) {
-        const byX = spots.map((_, i) => i).filter((i) => !small || i < 6).sort((a, b) => spots[a].x - spots[b].x);
+        const byX = spots.map((_, i) => i).filter((i) => (s.only ? s.only.includes(i) : !small || i < 6)).sort((a, b) => spots[a].x - spots[b].x);
         side.current = { id: s.id, left: spots.map((_, i) => byX.indexOf(i) < byX.length / 2), y: spots.map((p) => p.y), grain: spots.map(() => -1) };
         return;
       }
@@ -58,13 +60,13 @@ export default function SolidView({ model, hi = false, focus = -1, onFocus, open
       spots.forEach((_, i) => { const off = shown.includes(i) ? "0" : "1"; if (tags.current[i]) tags.current[i]!.dataset.off = off; if (lines.current[i]) lines.current[i]!.dataset.off = off; });
     };
     try {
-      it.current = new Solid(canvas.current!, model, { count: small ? Math.min(count, 34000) : count, shift, paper: SUBJECTS[model.subject].paper, onLabels: place });
+      it.current = new Solid(canvas.current!, model, { count: small ? Math.min(count, 34000) : count, shift, paper: model.paper ?? SUBJECTS[model.subject].paper, onLabels: place });
     } catch { setFlat(true); }
     return () => { it.current?.destroy(); it.current = null; };
   }, []); // eslint-disable-line react-hooks/exhaustive-deps -- made once; the effects below change it
 
-  useEffect(() => { const s = it.current; if (s) { s.show(model); s.paper = SUBJECTS[model.subject].paper; } }, [model]);
-  useEffect(() => { const s = it.current; if (!s) return; s.focus = focus; s.open = open; s.lab = lab; s.clarity = clarity; if (shift) s.shift = shift; s.wake(); }, [focus, open, lab, clarity, shift, model]);
+  useEffect(() => { const s = it.current; if (s) { s.show(model); s.paper = model.paper ?? SUBJECTS[model.subject].paper; } }, [model]);
+  useEffect(() => { const s = it.current; if (!s) return; s.focus = focus; s.open = open; s.lab = lab; s.clarity = clarity; if (shift) s.shift = shift; if (still) s.spin = false; s.wake(); }, [focus, open, lab, clarity, shift, model, still]);
   useEffect(() => { // the wheel zooms only where the model has the page to itself; it needs a listener that may stop the page scrolling
     const el = box.current;
     if (!hold || !el) return;
@@ -73,7 +75,7 @@ export default function SolidView({ model, hi = false, focus = -1, onFocus, open
     return () => el.removeEventListener("wheel", wheel);
   }, [hold]);
 
-  const at = (e: React.PointerEvent) => { const r = box.current!.getBoundingClientRect(); return [e.clientX - r.left, e.clientY - r.top] as [number, number]; };
+  const at = (e: React.PointerEvent) => { const r = box.current!.getBoundingClientRect(); const k = box.current!.offsetWidth / (r.width || 1); return [(e.clientX - r.left) * k, (e.clientY - r.top) * k] as [number, number]; }; // on a whiteboard sheet the model is drawn at one size and scaled
   function down(e: React.PointerEvent) { if ((e.target as HTMLElement).closest("a, button, input")) return; held.current.set(e.pointerId, at(e)); moved.current = 0; if (it.current) it.current.spin = false; if (hold || e.pointerType === "mouse") box.current?.setPointerCapture(e.pointerId); }
   function move(e: React.PointerEvent) {
     const was = held.current.get(e.pointerId), s = it.current;

@@ -4,6 +4,7 @@ import { api, once, type LessonOut } from "./api";
 import { rememberClass } from "./classes";
 import { dropDraft } from "./draft";
 import type { Level } from "./levels";
+import { openReady, readyFor } from "./ready";
 import { addNotes } from "./pdfPages";
 import { lightFile } from "./photo";
 import type { NotePageData } from "./useNotePage";
@@ -25,6 +26,15 @@ export function useMakeLesson() {
     }
     setMaking(name);
     setError("");
+    const ready = !notes.trim() && !file && !level ? readyFor(topic) : undefined;
+    if (ready) {
+      try {
+        const code = await openReady(ready, topic.trim().slice(0, 120));
+        dropDraft("board");
+        router.push(`/board/${code}`);
+        return;
+      } catch { /* not on this device and no internet: the server is asked below, as for any other topic */ }
+    }
     const lines = notes.split("\n").map((t) => t.trim()).filter(Boolean).slice(0, 6), shown = (picture: string) => setPage({ n: 1, lines: [], picture });
     setPage(lines.length ? { n: 1, lines: lines.map((t) => ({ k: "p", t: t.slice(0, 160) })), picture: "" } : null);
     try {

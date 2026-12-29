@@ -5,12 +5,15 @@ from typing import Annotated, Literal
 
 from pydantic import BaseModel, BeforeValidator, Field, field_validator, model_validator
 
+from .library import MODELS
+
 Short = Annotated[str, Field(min_length=1, max_length=160)]
 
 
 class FlowNode(BaseModel):
     id: Annotated[str, Field(pattern=r"^[A-Za-z0-9_]{1,24}$")]
     label: Annotated[str, Field(min_length=1, max_length=40)]
+    detail: Annotated[str, Field(max_length=140)] = ""  # what the notes say about this step, shown when it is touched
 
 
 class FlowEdge(BaseModel):
@@ -164,6 +167,7 @@ class DrawingPart(BaseModel):
     name: Annotated[str, Field(min_length=1, max_length=28)]
     colour: Literal["yellow", "blue", "pink", "purple", "green", "grey"] = "grey"
     shapes: Annotated[list[Shape], Field(min_length=1, max_length=16)]
+    note: Annotated[str, Field(max_length=140)] = ""  # what the notes say about it, shown when the part is touched
 
 
 class DrawingVisual(BaseModel):
@@ -172,8 +176,33 @@ class DrawingVisual(BaseModel):
     parts: Annotated[list[DrawingPart], Field(min_length=2, max_length=8)]
 
 
+class ModelPart(BaseModel):
+    name: Annotated[str, Field(min_length=1, max_length=40)]
+    note: Annotated[str, Field(min_length=1, max_length=140)]
+
+
+class ModelVisual(BaseModel):
+    """One of the site's own 3D models, with what the notes say about the parts this idea needs."""
+    type: Literal["model"]
+    id: str
+    parts: Annotated[list[ModelPart], Field(min_length=1, max_length=12)]
+
+    @model_validator(mode="before")
+    @classmethod
+    def known_parts(cls, data):
+        """Keep the parts the model really has, spelled as it spells them. An unknown model is refused."""
+        if not isinstance(data, dict) or data.get("id") not in MODELS:
+            raise ValueError("no such model")
+        names, kept = {n.lower().removeprefix("the "): n for n in MODELS[data["id"]]}, {}
+        for part in data.get("parts") or []:
+            name = names.get(str(part.get("name", "")).lower().removeprefix("the ")) if isinstance(part, dict) else None
+            if name and name not in kept:
+                kept[name] = {"name": name, "note": part.get("note", "")}
+        return {**data, "parts": list(kept.values())}
+
+
 Visual = Annotated[FlowchartVisual | ChartVisual | KeyFactsVisual | SliderVisual | CycleVisual | CompareVisual
-                   | TimelineVisual | DrawingVisual, Field(discriminator="type")]
+                   | TimelineVisual | DrawingVisual | ModelVisual, Field(discriminator="type")]
 
 
 class MCQ(BaseModel):
@@ -202,6 +231,7 @@ class Lesson(BaseModel):
 class ClassroomCreate(BaseModel):
     title: Annotated[str, Field(min_length=1, max_length=120)] = "My class"
     website: Annotated[str, Field(max_length=200)] = ""  # honeypot: hidden in the form, bots fill it
+    code: Annotated[str, Field(pattern=r"^([A-HJ-NP-Z2-9]{6})?$")] = ""  # picked by a browser that already shows a ready lesson; used if free
 
 
 class ClassroomCreated(BaseModel):
@@ -579,12 +609,12 @@ Pigment = Literal["ink", "haldi", "mor", "rani", "jamun", "patta"]
 
 
 class Stroke(BaseModel):
-    """One mark on a 1200 x 900 sheet. `p` is x, y, x, y...; a shape has two points and a word has one."""
+    """One mark on a sheet 900 units high: 1200 wide, or 1600 where the board has a margin to write in. `p` is x, y, x, y...; a shape has two points and a word has one."""
     id: Annotated[str, Field(pattern=r"^[A-Za-z0-9]{4,16}$")]
     t: Literal["pen", "marker", "line", "arrow", "box", "circle", "text"]
     c: Pigment
     w: Annotated[int, Field(ge=1, le=3)]
-    p: Annotated[list[Annotated[int, Field(ge=0, le=1200)]], Field(min_length=2, max_length=1200)]
+    p: Annotated[list[Annotated[int, Field(ge=0, le=1600)]], Field(min_length=2, max_length=1200)]
     text: Annotated[str, Field(max_length=120)] | None = None
 
     @model_validator(mode="after")
