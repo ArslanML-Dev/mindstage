@@ -97,6 +97,7 @@ export default function Board({ params }: { params: Promise<{ code: string }> })
   draws.current = useDrawTask(code, data?.lesson_id, connected, { "x-teacher-token": token ?? "" });
   const { setPage, page } = board.current;
   const note = useNotePage(code, data?.lesson_id, page, token), noteCount = data?.note_pages ?? 0, own = page[0] === "n" ? Number(page.slice(1)) : 0;
+  useNotePage(code, data?.lesson_id, noteCount > own ? `n${own + 1}` : "", token); // fetched ahead, so it opens at once
   const lastNote = useRef("n1");
   if (own) lastNote.current = page;
 
@@ -122,6 +123,7 @@ export default function Board({ params }: { params: Promise<{ code: string }> })
   const showing = `${scene}/${page}`, steps = own ? Math.max(1, note.page?.lines.length ?? 1) : page || !data ? 1 : stepsOf(data.lesson.scenes[Math.min(scene, total - 1)].visual);
   const at = Math.min(built.on === showing ? built.at : 0, steps - 1), more = build && at < steps - 1;
   const forward = () => {
+    if (own && !note.page && !note.problem) return; // still opening: a quick second press must not skip the page
     if (more) setBuilt({ on: showing, at: at + 1 });
     else if (own) openPage(own < noteCount ? `n${own + 1}` : "");
     else goto(scene + 1);
