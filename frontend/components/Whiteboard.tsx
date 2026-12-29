@@ -17,7 +17,7 @@ type StageProps = { lesson: Lesson; scene: number; board: InkState; ink?: Ink | 
 export function Stage({ lesson, scene, board, ink = null, big, spoken, note, upto, lang, children }: StageProps) {
   const page = board.page || `s${scene}`, strokes = board.at(page), current = lesson.scenes[scene];
   const draw = { strokes, ink, onAdd: (s: (typeof strokes)[number]) => board.change(page, [s], []), onErase: (gone: typeof strokes) => board.change(page, [], gone) };
-  if (board.page[0] === "n" && note) return <Sheet key={page} {...draw} label={`Page ${board.page.slice(1)} of the notes`} className="sheet-page"><NotePage note={note} upto={upto} /></Sheet>;
+  if (board.page[0] === "n" && note) return <Sheet key={page} {...draw} label={`Page ${board.page.slice(1)} of the notes`} className="sheet-page"><NotePage note={note} upto={upto} lesson={lesson} /></Sheet>;
   if (board.page) return <Sheet key={page} {...draw} label={`Whiteboard, page ${board.page.slice(1)}`} className="sheet-page" />;
   if (!ink && !strokes.length) return <SceneView scene={current} big={big} spoken={spoken} upto={upto} lang={lang}>{children}</SceneView>;
   return (

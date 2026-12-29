@@ -16,6 +16,7 @@ import { api, ApiError, type LessonOut, type Report } from "@/lib/api";
 import { classKey } from "@/lib/classes";
 import { SAMPLE_NOTES } from "@/lib/sample";
 import { useDrawTask } from "@/lib/useDrawTask";
+import { addNotes } from "@/lib/pdfPages";
 import { lightFile } from "@/lib/photo";
 import { useInk } from "@/lib/useInk";
 import { useNotePage } from "@/lib/useNotePage";
@@ -138,7 +139,7 @@ export default function TeacherConsole({ params }: { params: Promise<{ code: str
     const form = new FormData(), sent = file && (await lightFile(file));
     form.append("notes", notes);
     form.append("early", "true");
-    if (sent) form.append("file", sent);
+    if (sent) await addNotes(form, sent);
     try {
       setData(await api<LessonOut>(`/api/classrooms/${code}/lesson`, {
         method: "POST", headers: { "x-teacher-token": token ?? "" }, body: form, timeoutMs: 180_000,

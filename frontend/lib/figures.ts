@@ -103,8 +103,13 @@ const KNOWN: [RegExp, FigureName][] = [
   [/photosyn|leaf|leaves|plant/i, "leaf"], [/chloro|light reaction/i, "chloroplast"], [/limiting|rate\b/i, "curve"], [/dna|gene|chromosom|heredity/i, "dna"],
   [/gravit|orbit|planet|solar|newton|space/i, "gravity"], [/magnet|electric field/i, "magnet"], [/stomata|transpir/i, "stomata"], [/osmosis|diffusion/i, "osmosis"], [/membrane|cell\b/i, "membrane"]];
 export function figureNamed(name: string): Figure {
+  return knownFigure(name) ?? bloom(name.trim().toLowerCase());
+}
+
+/** A drawing of the thing itself, if there is one. */
+export function knownFigure(name: string): Figure | undefined {
   const known = KNOWN.find(([match]) => match.test(name))?.[1];
-  return known ? FIGURES[known] : bloom(name.trim().toLowerCase());
+  return known && FIGURES[known];
 }
 
 /** A form of its own for any other name: the same name always grows the same one. */

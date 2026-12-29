@@ -33,6 +33,7 @@ def models(monkeypatch):
     monkeypatch.setattr(ai, "get_settings", lambda: SimpleNamespace(ai_enabled=True, gemini_model="other", gemini_api_key="k", gemini_embed_model="e"))
     monkeypatch.setattr(ai, "_client", lambda *a: SimpleNamespace(models=SimpleNamespace(generate_content_stream=stream)))
     monkeypatch.setattr(ai, "SILENT_SECONDS", 0.2)
+    monkeypatch.setattr(ai, "SLOW_SECONDS", 0.1)
     monkeypatch.setattr(ai, "STUCK_SECONDS", 0.4)
     monkeypatch.setattr(ai, "_stalled", {})
     return scripts, prompts
@@ -63,6 +64,12 @@ def test_a_silent_model_costs_seconds_not_a_whole_time_limit(models):
     assert time.monotonic() - start < 1.5
     # The next lesson doesn't wait for the stalled model at all.
     assert ai.generate_lesson("notes")[1] == LITE and [m for m, _ in models[1]] == [FLASH, LITE, LITE]
+
+
+def test_a_slow_start_is_raced_but_not_held_against_a_model(models, monkeypatch):
+    monkeypatch.setattr(ai, "SLOW_SECONDS", 5)
+    models[0].update({FLASH: [[1, WHOLE], pieces(WHOLE)], LITE: [pieces(WHOLE)]})
+    assert ai.generate_lesson("notes")[1] == LITE and ai.generate_lesson("notes")[1] == FLASH
 
 
 def test_an_overloaded_or_rate_limited_model_is_skipped(models):
