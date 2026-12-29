@@ -1,0 +1,41 @@
+# Changelog
+
+What changed in MindStage, newest first. The numbers are pull requests.
+
+## 29 December 2026
+- Docs: an index, an API page, a contributing guide and this changelog.
+
+## 28 December 2026
+- The site can be found in search, and links to it share with a picture (#30).
+- Keyboard users can skip the menu (#32).
+- The API goes live only after its tests pass (#34).
+
+## 27 December 2026
+- Lessons in 12 languages, a check of the basics before a lesson, and lessons that open without internet (#26, #27).
+- A two-minute reading and numbers check, one plan for several classes in a room, and real tasks after a lesson (#28, #29).
+- Safer accounts: Argon2id, sign-ins that change at every refresh, a device list and an audit log (#23).
+- Sturdier under load: separate threads for AI work, and one AI call when many ask the same thing (#24).
+- Search with Ctrl+K, a short tour, and forms that keep what you typed (#25).
+
+## 26 December 2026
+- The whiteboard, "Everyone draws" and class tools (#19).
+- The 3D library, the chapter planner and hints when stuck (#20, #21).
+- Lessons open in seconds, and accounts can use two-step sign-in (#22).
+
+## 25 December 2026
+- Student plans, progress and a class report (#10).
+- Optional accounts (#11).
+- AI answers in class no longer hang, and new lessons start with a steadier model (#12 to #15).
+- The look built on grains, with a diagram drawn for each lesson (#16 to #18).
+
+## 16 December 2026
+- Story mode, spaced revision and printable handouts (#7).
+- Teacher notes for each idea, lessons that move on by themselves, and harder questions (#8).
+- The classroom board: name a topic and teach from one screen (#9).
+
+## 13 to 15 December 2026
+- Rate limits on the AI, and a guard on what the notes can tell the model to do (#2).
+- "Explain it another way", the "I'm lost" button and after-class insights (#6).
+
+## 20 November 2026
+- First version: notes become a live lesson, and doubts are answered from the notes.
