@@ -60,7 +60,7 @@ const arrow = (c: Pen, a: number[], b: number[], bend: number, w = 0.9) => {
 export function chainFigure(n: number, pitch: number, joined = true): Figure {
   const y = (i: number) => (i + 0.5) * pitch, r = Math.min(27, pitch * 0.3);
   const parts: Part[] = Array.from({ length: n }, (_, i) => ({ name: "", colour: pigment(i), draw: (c) => ball(c, 50, y(i), r, 1, 0.3) }));
-  if (joined) parts.push({ name: "", colour: "ink", weight: 0.9, draw: (c) => { for (let i = 0; i < n - 1; i++) arrow(c, [50, y(i) + r + 6], [50, y(i + 1) - r - 6], 0, 5); } });
+  if (joined) for (let i = 0; i < n - 1; i++) parts.push({ name: "", colour: "ink", weight: 0.9, after: i + 1, draw: (c) => arrow(c, [50, y(i) + r + 6], [50, y(i + 1) - r - 6], 0, 5) });
   return { id: `chain${n}/${pitch}/${joined}`, h: n * pitch, parts };
 }
 
@@ -86,16 +86,16 @@ function flow(v: Flow, h: number): Picture {
   const rows = flowRows(v), step = h / rows.length, r = Math.min(8, step * 0.2), pos: number[][] = [];
   rows.forEach((row, y) => row.forEach((i, x) => { pos[i] = [((x + 0.5) * 100) / row.length, step * y + step * 0.32]; }));
   const at = new Map(v.nodes.map((n, i) => [n.id, i]));
-  const edges: Part = { name: "", colour: "ink", weight: 0.9, draw: (c) => {
-    for (const e of v.edges) {
-      const a = pos[at.get(e.from)!], b = pos[at.get(e.to)!];
-      if (!a || !b || a === b) continue;
-      const d = Math.hypot(b[0] - a[0], b[1] - a[1]), ux = (b[0] - a[0]) / d, uy = (b[1] - a[1]) / d, g = r + 2.2;
+  const edges = v.edges.flatMap((e): Part[] => {
+    const from = at.get(e.from), to = at.get(e.to);
+    if (from === undefined || to === undefined || from === to) return [];
+    return [{ name: "", colour: "ink", weight: 0.9, after: Math.max(from, to), draw: (c) => {
+      const a = pos[from], b = pos[to], d = Math.hypot(b[0] - a[0], b[1] - a[1]), ux = (b[0] - a[0]) / d, uy = (b[1] - a[1]) / d, g = r + 2.2;
       arrow(c, [a[0] + ux * g, a[1] + uy * g], [b[0] - ux * g, b[1] - uy * g], uy < -0.1 ? 0.35 : Math.abs(uy) < 0.1 ? 0 : (a[0] - b[0]) * 0.002);
-    }
-  } };
+    } }];
+  });
   return { names: v.nodes.map((n) => n.label), labels: pos.map(([x, y], part) => ({ part, x, y: y + r + 1 })),
-    figure: { id: "", h, parts: [...v.nodes.map((n, i): Part => ({ name: n.label, colour: pigment(i), weight: 1.2, draw: (c) => ball(c, pos[i][0], pos[i][1], r, 1, 0.35) })), edges] } };
+    figure: { id: "", h, parts: [...v.nodes.map((n, i): Part => ({ name: n.label, colour: pigment(i), weight: 1.2, draw: (c) => ball(c, pos[i][0], pos[i][1], r, 1, 0.35) })), ...edges] } };
 }
 
 /** `h` is the height of the sheet when its width is 100. Left out, the picture is square, for small previews. */
@@ -116,11 +116,11 @@ function build(v: Visual, h: number): Picture {
     const at = (t: number, rad = R): [number, number] => [50 + Math.cos(t) * rad, 50 + Math.sin(t) * rad], gap = (r + 3) / R;
     return { names: v.steps.map((s) => s.label), labels: [], figure: { id: "", h: 100, parts: [
       ...v.steps.map((s, i): Part => ({ name: s.label, colour: pigment(i), draw: (c) => ball(c, ...at(a(i)), r, 1, 0.3) })),
-      { name: "", colour: "ink", weight: 1.1, draw: (c) => { for (let i = 0; i < n; i++) {
+      ...v.steps.map((_, i): Part => ({ name: "", colour: "ink", weight: 1.1, after: Math.min(i + 1, n - 1), draw: (c) => {
         const end = a(i + 1) - gap;
         line(c, curve((t) => at(t), a(i) + gap, end, 30), 1.5, 0.9);
         for (const s of [-3, 3]) line(c, [at(end), at(end - 0.1, R + s)], 1.5);
-      } } }] } };
+      } }))] } };
   }
   if (v.type === "chart" && v.chart_type === "bar") {
     const max = Math.max(...v.values, 0) || 1, n = v.values.length, row = 100 / n;
@@ -159,6 +159,17 @@ function build(v: Visual, h: number): Picture {
     g.addColorStop(0, "rgba(0,0,0,.3)"); g.addColorStop(1, "rgba(0,0,0,1)");
     c.fillStyle = g; c.beginPath(); c.arc(x, y, 42, a(i), a(i + 1)); c.arc(x, y, 14, a(i + 1), a(i), true); c.fill();
   } })) } };
+}
+
+/** How many parts a picture is built up in; 1 for a picture that only makes sense whole. */
+export function stepsOf(v: Visual): number {
+  if (v.type === "drawing") return v.parts.length;
+  if (v.type === "flowchart") return v.nodes.length;
+  if (v.type === "cycle") return v.steps.length;
+  if (v.type === "timeline") return v.events.length;
+  if (v.type === "keyfacts") return v.facts.length;
+  if (v.type === "compare") return 2;
+  return v.type === "chart" && v.chart_type === "bar" ? v.values.length : 1;
 }
 
 export type Word = { text: string; part?: number };

@@ -2,7 +2,7 @@
 from datetime import datetime, timezone
 
 from pgvector.sqlalchemy import Vector
-from sqlalchemy import JSON, BigInteger, DateTime, ForeignKey, Integer, String, Text, UniqueConstraint, and_, create_engine, func, select
+from sqlalchemy import JSON, BigInteger, DateTime, ForeignKey, Integer, LargeBinary, String, Text, UniqueConstraint, and_, create_engine, func, select
 from sqlalchemy.orm import DeclarativeBase, Mapped, foreign, mapped_column, relationship, sessionmaker
 
 from .config import EMBED_DIM, get_settings
@@ -196,6 +196,19 @@ class InkPage(Base):
     lesson_id: Mapped[int] = mapped_column(ForeignKey("lessons.id", ondelete="CASCADE"))
     page: Mapped[str] = mapped_column(String(4))
     strokes: Mapped[list] = mapped_column(JSON)  # validated Stroke objects
+
+
+class NotePage(Base):
+    """One page of the teacher's own notes, for the whiteboard: lines of text or a picture. Students get it once it was shown."""
+    __tablename__ = "note_pages"
+    __table_args__ = (UniqueConstraint("lesson_id", "n", name="uq_note_page"),)
+    id: Mapped[int] = mapped_column(primary_key=True)
+    lesson_id: Mapped[int] = mapped_column(ForeignKey("lessons.id", ondelete="CASCADE"))
+    n: Mapped[int] = mapped_column(Integer)  # from 1; its ink is on the page "n1"
+    lines: Mapped[list] = mapped_column(JSON, default=list)
+    picture: Mapped[bytes | None] = mapped_column(LargeBinary)
+    mime: Mapped[str] = mapped_column(String(20), default="")
+    shown: Mapped[bool] = mapped_column(default=False)
 
 
 class DrawTask(Base):

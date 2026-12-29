@@ -30,6 +30,11 @@ def _looks_like(ext: str, data: bytes) -> bool:
     return b"\x00" not in data[:4096]  # text
 
 
+def _marked(text: str, style: str) -> str:
+    """Keeps what Word says about a paragraph: a heading, or a point in a list."""
+    return f"# {text}" if style.startswith(("Heading", "Title")) else f"- {text}" if style.startswith("List") else text
+
+
 def extract_text(filename: str, data: bytes) -> str:
     if not data:
         raise NotesError("The uploaded file is empty.")
@@ -51,7 +56,7 @@ def extract_text(filename: str, data: bytes) -> str:
             raise
         except Exception as e:
             raise NotesError("Could not open that Word file.") from e
-        parts = [p.text for p in doc.paragraphs if p.text.strip()]
+        parts = [_marked(p.text.strip(), p.style.name if p.style else "") for p in doc.paragraphs if p.text.strip()]
         for table in doc.tables:
             parts += [" | ".join(c.text.strip() for c in row.cells) for row in table.rows]
         return "\n".join(parts)

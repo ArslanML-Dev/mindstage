@@ -15,10 +15,10 @@ from sqlalchemy.orm import Session
 
 from . import ai, pools, ratelimit
 from .accounts import current_user, student_identity
-from .db import Classroom, DrawTask, InkPage, Lesson, Sketch, User, get_db, now
+from .db import Classroom, DrawTask, InkPage, Lesson, NotePage, Sketch, User, get_db, now
 from .deps import get_classroom, is_teacher, require_teacher
 from .live import hub
-from .schemas import (InkIn, InkOut, Lesson as LessonSchema, SketchCheckIn, SketchCheckOut, SketchIn, SketchOut,
+from .schemas import (InkIn, InkOut, Lesson as LessonSchema, NotePageOut, SketchCheckIn, SketchCheckOut, SketchIn, SketchOut,
                       TaskIn, TaskOut, TaskPatch)
 from .security import clean_name
 
@@ -71,6 +71,18 @@ def change_ink(code: str, body: InkIn, x_teacher_token: str | None = Header(None
     db.commit()
     _tell(hub.to_all, room.code, {"type": "ink", **body.dump()})
     return {"strokes": len(kept)}
+
+
+@router.get("/note-pages/{n}", response_model=NotePageOut)
+def note_page(code: str, n: int, x_teacher_token: str | None = Header(None), user: User | None = Depends(current_user),
+              db: Session = Depends(get_db)):
+    """One page of the teacher's own notes. A student can open it only after the teacher has put it on the board."""
+    room = get_classroom(code, db)
+    page = db.scalar(select(NotePage).where(NotePage.lesson_id == _lesson(room).id, NotePage.n == n))
+    if not page or not (page.shown or is_teacher(room, x_teacher_token, user)):
+        raise HTTPException(404, "That page isn't on the board.")
+    picture = f"data:{page.mime};base64,{base64.b64encode(page.picture).decode()}" if page.picture else ""
+    return NotePageOut(n=n, lines=page.lines, picture=picture)
 
 
 def _task_out(db: Session, task: DrawTask) -> dict:

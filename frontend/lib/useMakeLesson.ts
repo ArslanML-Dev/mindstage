@@ -4,6 +4,7 @@ import { api, once, type LessonOut } from "./api";
 import { rememberClass } from "./classes";
 import { dropDraft } from "./draft";
 import type { Level } from "./levels";
+import { lightFile } from "./photo";
 
 export type LessonFrom = { topic: string; notes?: string; file?: File | null; level?: Level; website?: string };
 
@@ -31,7 +32,7 @@ export function useMakeLesson() {
       form.append("notes", notes);
       form.append("early", "true"); // open the board on the first ideas; the rest arrive while the class starts
       if (level) form.append("level", level);
-      if (file) form.append("file", file);
+      if (file) form.append("file", await lightFile(file));
       await api<LessonOut>(`/api/classrooms/${room.code}/lesson`, {
         method: "POST", headers: { "x-teacher-token": room.teacher_token }, body: form, timeoutMs: 180_000,
       });
