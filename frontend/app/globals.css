@@ -5,7 +5,8 @@
    drawing, --t- is each as text. A paper chart stays paper at night, so .paper always has the light set. */
 :root, .paper, body:has(.paper.under-header) > header { color-scheme: light; --bg: #f8f9f5; --raise: #e8ede6; --ink: #14211e; --soft: #475651; --line: #cbd5cd; --main: #0b5f57; --main-deep: #084741; --on-main: #fff; --band: #17665d; --good: #2a6a1e; --bad: #b3261e; --warn: #855000;
   --t-haldi: #855000; --t-jamun: #5a35ab; --t-mor: #00697a; --t-rani: #b3124f; --t-ink: #14211e; --t-patta: #2a6a1e; --g-ink: #33433f; --g-haldi: #e59a00; --g-jamun: #6240b8; --g-patta: #3f8f2c; --g-mor: #008899; --g-rani: #d61a68;
-  --rod: #22312d; --lime: #d2dcd1; --dado: #17665d; --oxide: #9c3227; --sun: .85; }
+  --lime: #d2dcd1; --dado: #17665d; --oxide: #9c3227; --sun: .85; }
+:root { --rod: #22312d; }
 @media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) { color-scheme: dark; --bg: #101a18; --raise: #1b2826; --ink: #eff3ee; --soft: #aebcb6; --line: #33443f; --main: #f3cf57; --main-deep: #ffe08a; --on-main: #1c1700; --band: #0d423c; --good: #93dc6b; --bad: #ff8f85; --warn: #ffc457; --t-haldi: #ffc457; --t-jamun: #b79bff; --t-mor: #46ccd6; --t-rani: #ff7aac; --t-ink: #eff3ee; --t-patta: #93dc6b; --g-ink: #c6d2cc; --g-haldi: #ffbe3d; --g-jamun: #a487ff; --g-patta: #7fd455; --g-mor: #35c4cf; --g-rani: #ff5c9a; --rod: #6d827b; --lime: #1d2b29; --dado: #0d423c; --oxide: #7d2d24; --sun: .16; } }
 :root[data-theme="dark"] { color-scheme: dark; --bg: #101a18; --raise: #1b2826; --ink: #eff3ee; --soft: #aebcb6; --line: #33443f; --main: #f3cf57; --main-deep: #ffe08a; --on-main: #1c1700; --band: #0d423c; --good: #93dc6b; --bad: #ff8f85; --warn: #ffc457; --t-haldi: #ffc457; --t-jamun: #b79bff; --t-mor: #46ccd6; --t-rani: #ff7aac; --t-ink: #eff3ee; --t-patta: #93dc6b; --g-ink: #c6d2cc; --g-haldi: #ffbe3d; --g-jamun: #a487ff; --g-patta: #7fd455; --g-mor: #35c4cf; --g-rani: #ff5c9a; --rod: #6d827b; --lime: #1d2b29; --dado: #0d423c; --oxide: #7d2d24; --sun: .16; }
 
@@ -173,6 +174,7 @@ body:has(.under-header) > header { position: absolute; inset-inline: 0; top: 0; 
 .chart { position: relative; display: flex; flex-direction: column; min-width: 0; transform-origin: 50% -30px; }
 .chart::before, .chart::after { content: ""; flex: none; height: 9px; margin-inline: -7px; border-radius: 2px; background: var(--rod); }
 :root[data-theme="dark"] .chart { filter: brightness(.86); }
+:root { --rod: #22312d; }
 @media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .chart { filter: brightness(.86); } }
 .chart-cord { position: absolute; left: 50%; bottom: 100%; width: min(56%, 300px); height: 34px; translate: -50% 0; overflow: visible; stroke: var(--rod); stroke-width: 1.5; fill: none; }
 .chart-sheet { position: relative; flex: 1; display: flex; flex-direction: column; min-height: 0; padding: 12px; background: var(--paper); color: var(--ink); box-shadow: 0 10px 18px -12px #0a1a1699; }
@@ -223,7 +225,8 @@ body:has(.under-header) > header { position: absolute; inset-inline: 0; top: 0; 
 .scene-head { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.04fr); gap: 0 clamp(32px, 5vw, 80px); align-items: center; padding: 58px 0 0; }
 .scene-head > :first-child, .teach-nav { position: relative; z-index: 4; }
 .scene-head > :first-child { padding-block: 0 48px; }
-.scene-head > .chart { height: clamp(440px, 100svh - 250px, 640px); margin-bottom: 48px; }
+.hero-head .solid > img { height: calc(100% - 84px); }
+.scene-head > .chart { align-self: start; height: clamp(440px, 100svh - 250px, 640px); margin-bottom: 48px; }
 .hero-head > .chart { height: clamp(440px, 100svh - 286px, 640px); }
 /* a page that is only its wall ends at the dado, which is then the footer */
 .painted:last-child { margin-bottom: -64px; }
@@ -239,7 +242,8 @@ body:has(.painted:last-child) > footer { border-top: 0; }
 @media (max-width: 960px) {
   .scene-head { grid-template-columns: minmax(0, 1fr); padding-top: 28px; }
   .scene-head > :first-child { padding-bottom: 60px; }
-  .scene-head > .chart { height: min(400px, 100vw); margin-inline: 7px; }
+  .hero-head .solid > img { height: calc(100% - 84px); }
+.scene-head > .chart { align-self: start; height: min(400px, 100vw); margin-inline: 7px; }
   .chart-page .solid { margin-inline: 16px; }
   .chart-page::before { inset: 64px 7px 7px; }
   .tag { font-size: 13px; padding: 2px 3px; }
@@ -349,3 +353,4 @@ body:has(.painted:last-child) > footer { border-top: 0; }
 .with-you { padding-inline-start: 14px; border-inline-start: 4px solid var(--g-haldi); }
 @media (min-width: 760px), print { .room { grid-template-columns: repeat(var(--n), minmax(0, 1fr)); } }
 @media print { .print-plain .btn-2, .toasts { display: none !important; } }
+@media (min-width: 961px) and (max-height: 820px) { .model-side { padding-top: 12px; padding-bottom: 26px; } .model-part { padding-block: 6px; } }

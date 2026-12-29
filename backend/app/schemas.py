@@ -224,6 +224,7 @@ class LessonOut(BaseModel):
     chunks_indexed: int = 0
     lesson_id: int = 0
     writing: bool = False  # more scenes are on their way
+    note_pages: int = 0  # pages of the teacher's own notes, for the whiteboard
 
 
 class AskIn(BaseModel):
@@ -556,6 +557,7 @@ class ClaimOut(BaseModel):
 # ---------- whiteboard ----------
 
 BLANK_PAGE = r"w[1-9]"
+NOTE_PAGE = r"n[1-9][0-9]?"  # a page of the teacher's own notes
 Pigment = Literal["ink", "haldi", "mor", "rani", "jamun", "patta"]
 
 
@@ -582,7 +584,7 @@ class Strokes(BaseModel):
 
 class InkIn(Strokes):
     lesson_id: Annotated[int, Field(ge=1, le=2**31 - 1)]
-    page: Annotated[str, Field(pattern=rf"^(s[0-9]|{BLANK_PAGE})$")]
+    page: Annotated[str, Field(pattern=rf"^(s[0-9]|{BLANK_PAGE}|{NOTE_PAGE})$")]
     add: Annotated[list[Stroke], Field(max_length=800)] = []
     remove: Annotated[list[Annotated[str, Field(max_length=16)]], Field(max_length=800)] = []
     by: Annotated[str, Field(max_length=16)] = ""  # the screen that drew it, which already shows it
@@ -592,6 +594,12 @@ class InkOut(BaseModel):
     lesson_id: int
     page: str
     pages: dict[str, list[dict]]
+
+
+class NotePageOut(BaseModel):
+    n: int
+    lines: list[dict[str, str]]  # {"k": "h" | "li" | "p", "t": text}
+    picture: str = ""  # a data URL
 
 
 class TaskIn(BaseModel):

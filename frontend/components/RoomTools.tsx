@@ -43,7 +43,7 @@ export function TimerChip({ timer }: { timer: Timer }) {
   if (!timer.total) return null;
   const over = timer.left === 0;
   return (
-    <div className="rise absolute left-1/2 top-16 z-20 flex -translate-x-1/2 items-center gap-3 rounded-[18px] border-[1.5px] border-line bg-page py-2 pl-4 pr-2" role="timer">
+    <div className="rise absolute left-1/2 top-16 z-20 flex -translate-x-1/2 items-center gap-3 rounded-2xl border-[1.5px] border-line bg-page py-2 pl-4 pr-2" role="timer">
       {!over && <GrainView figure={SAND} start={1} count={1500} limit={(timer.left / timer.total) * 98 + 1} className="h-[clamp(34px,3.4vw,68px)] w-[clamp(100px,10vw,200px)]" />}
       <b className="text-[clamp(1.6rem,2.8vw,3.4rem)] leading-none tabular-nums" aria-live={over ? "assertive" : "off"}>{over ? "Time's up" : clock(timer.left)}</b>
       <button type="button" onClick={timer.stop} aria-label="Stop the timer" className="icon-btn"><Icon name="close" /></button>

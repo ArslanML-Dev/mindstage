@@ -17,7 +17,7 @@ const apply = (had: Stroke[], c: { add: Stroke[]; remove: string[] }) => {
  */
 export function useInk(code: string, lessonId: number | undefined, connected: boolean, token?: string | null) {
   const [pages, setPages] = useState<Record<string, Stroke[]>>({});
-  const [page, setPage] = useState(""); // the blank page on show, "" for the lesson
+  const [page, setPage] = useState(""); // the blank page ("w1") or page of notes ("n1") on show, "" for the lesson
   const [problem, setProblem] = useState("");
   const [past, setPast] = useState<Change[]>([]), [future, setFuture] = useState<Change[]>([]);
   const me = useRef(""), queue = useRef<Change[]>([]), sending = useRef(false), lesson = useRef(lessonId);
@@ -95,4 +95,4 @@ export function useInk(code: string, lessonId: number | undefined, connected: bo
     canUndo: (on: string) => past.some((c) => c.page === on), canRedo: (on: string) => future.some((c) => c.page === on), at: (on: string) => pages[on] ?? NONE };
 }
 export type InkState = ReturnType<typeof useInk>;
-export const pageName = (page: string) => (page[0] === "w" ? `Page ${page.slice(1)}` : `Idea ${Number(page.slice(1)) + 1}`);
+export const pageName = (page: string) => (page[0] === "n" ? `Notes ${page.slice(1)}` : page[0] === "w" ? `Page ${page.slice(1)}` : `Idea ${Number(page.slice(1)) + 1}`);

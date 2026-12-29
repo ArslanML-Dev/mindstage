@@ -11,3 +11,16 @@ export async function smallPhoto(file: File, most = 540_000): Promise<string> {
   }
   throw new Error("too big");
 }
+
+/** A photo of notes, small enough to upload quickly and still sharp on a classroom board. Any other file is left alone. */
+export async function lightFile(file: File): Promise<File> {
+  if (!/^image\/(jpeg|png|webp)$/.test(file.type)) return file;
+  try {
+    const img = await createImageBitmap(file), s = Math.min(1, 2000 / Math.max(img.width, img.height)), c = document.createElement("canvas");
+    if (s === 1 && file.size < 900_000) return file;
+    c.width = Math.round(img.width * s); c.height = Math.round(img.height * s);
+    c.getContext("2d")!.drawImage(img, 0, 0, c.width, c.height);
+    const blob = await new Promise<Blob | null>((done) => c.toBlob(done, "image/jpeg", 0.85));
+    return blob ? new File([blob], file.name.replace(/\.\w+$/, "") + ".jpg", { type: "image/jpeg" }) : file;
+  } catch { return file; } // the server says what is wrong with it
+}

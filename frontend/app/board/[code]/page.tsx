@@ -25,8 +25,14 @@ import { usePull } from "@/lib/usePull";
 import { useLesson } from "@/lib/useLesson";
 import { loadWall, useSolidSoon } from "@/lib/useSolidSoon";
 import { useLive } from "@/lib/useLive";
+import { useNotePage } from "@/lib/useNotePage";
+import { stepsOf } from "@/lib/visualFigure";
 
 const ModelWall = dynamic(loadWall); // the 3D viewer loads when someone opens it
+
+/** A choice this board remembers from lesson to lesson: yes, no, or not made yet. */
+const chosen = (name: string) => { try { const v = localStorage.getItem(`mindstage-${name}`); return v === null ? null : v === "yes"; } catch { return null; } };
+const choose = (name: string, on: boolean) => { try { localStorage.setItem(`mindstage-${name}`, on ? "yes" : "no"); } catch { /* storage blocked */ } };
 
 type Recognition = {
   lang: string; interimResults: boolean; start(): void; stop(): void;
@@ -62,6 +68,8 @@ export default function Board({ params }: { params: Promise<{ code: string }> })
   const pull = usePull(closePanels);
   const [students, setStudents] = useState<string[]>([]);
   const [spoken, setSpoken] = useState<number>();
+  const [build, setBuild] = useState(false); // pictures and notes appear one part at a time
+  const [built, setBuilt] = useState({ on: "", at: 0 });
   const timer = useTimer();
   const [pointing, setPointing] = useState(false);
   const [speaking, setSpeaking] = useState(false);
@@ -87,7 +95,18 @@ export default function Board({ params }: { params: Promise<{ code: string }> })
 
   board.current = useInk(code, data?.lesson_id, connected, token);
   draws.current = useDrawTask(code, data?.lesson_id, connected, { "x-teacher-token": token ?? "" });
-  const { setPage } = board.current;
+  const { setPage, page } = board.current;
+  const note = useNotePage(code, data?.lesson_id, page, token), noteCount = data?.note_pages ?? 0, own = page[0] === "n" ? Number(page.slice(1)) : 0;
+  const lastNote = useRef("n1");
+  if (own) lastNote.current = page;
+
+  // A lesson made from the teacher's own notes opens as a whiteboard: pens out, one part at a time, unless they chose otherwise.
+  useEffect(() => {
+    if (!data?.lesson_id) return;
+    setDrawing(chosen("pens") ?? (noteCount > 0 && window.innerWidth > 860));
+    setBuild(chosen("build") ?? noteCount > 0);
+  }, [data?.lesson_id, noteCount]);
+  const pens = (on: boolean) => { setDrawing(on); choose("pens", on); if (on) setPointing(false); };
 
   const total = data?.lesson.scenes.length ?? 0;
   const goto = useCallback((i: number) => {
@@ -99,6 +118,22 @@ export default function Board({ params }: { params: Promise<{ code: string }> })
   }, [send, total, setPage]);
   const openPage = (page: string) => { setPage(page); send({ type: "page", page }); };
 
+  // How much of the picture, or of the page of notes, has been built so far.
+  const showing = `${scene}/${page}`, steps = own ? Math.max(1, note.page?.lines.length ?? 1) : page || !data ? 1 : stepsOf(data.lesson.scenes[Math.min(scene, total - 1)].visual);
+  const at = Math.min(built.on === showing ? built.at : 0, steps - 1), more = build && at < steps - 1;
+  const forward = () => {
+    if (more) setBuilt({ on: showing, at: at + 1 });
+    else if (own) openPage(own < noteCount ? `n${own + 1}` : "");
+    else goto(scene + 1);
+  };
+  const backward = () => {
+    if (build && at > 0) return setBuilt({ on: showing, at: at - 1 });
+    const before = own > 1 ? `n${own - 1}` : "";
+    if (own) { setBuilt({ on: `${scene}/${before}`, at: 99 }); openPage(before); }
+    else if (scene > 0) { setBuilt({ on: `${scene - 1}/`, at: 99 }); goto(scene - 1); }
+  };
+  const step = (on: boolean) => { setBuild(on); choose("build", on); setBuilt({ on: showing, at: 0 }); };
+
   const quiet = useRef(() => {});
   const stopSpeaking = () => { quiet.current(); setSpeaking(false); setSpoken(undefined); };
   function narrate() {
@@ -108,6 +143,7 @@ export default function Board({ params }: { params: Promise<{ code: string }> })
     if (voice === null && lang !== "en") { toast(`This device has no ${nameOf(lang)} voice`, { bad: true }); return; }
     quiet.current = speak(`${s.title}. ${s.story} ${s.analogy}`, { lang: localeOf(lang), voice: voice ?? undefined, onAt: setSpoken, onEnd: stopSpeaking });
     setSpeaking(true);
+    setBuilt({ on: showing, at: 99 }); // the voice lights up the parts, so all of them have to be there
   }
   useEffect(() => stopSpeaking, [scene, lang]);
 
@@ -122,12 +158,14 @@ export default function Board({ params }: { params: Promise<{ code: string }> })
       const k = e.key.toLowerCase();
       if (wall && k === "escape") return setWall(false);
       if (wall || solid || basics) return;
-      if (["arrowright", " ", "pagedown"].includes(k)) { e.preventDefault(); goto(scene + 1); }
-      else if (["arrowleft", "pageup"].includes(k)) { e.preventDefault(); goto(scene - 1); }
+      if (["arrowright", " ", "pagedown"].includes(k)) { e.preventDefault(); forward(); }
+      else if (["arrowleft", "pageup"].includes(k)) { e.preventDefault(); backward(); }
       else if (wall || e.ctrlKey || e.metaKey) return;
       else if (k === "3") setSolid(true);
       else if (k === "f") toggleFullscreen();
-      else if (k === "d") { setDrawing((v) => !v); setPointing(false); }
+      else if (k === "d") pens(!drawing);
+      else if (k === "b") step(!build);
+      else if (k === "m" && noteCount) openPage(own ? "" : lastNote.current);
       else if (k === "e") { e.preventDefault(); setWall(true); }
       else if (k === "n") { setShowNotes((v) => !v); setAskOpen(false); setShowQR(false); setShowRoom(false); }
       else if (k === "l") setPointing((v) => !v);
@@ -137,7 +175,7 @@ export default function Board({ params }: { params: Promise<{ code: string }> })
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [goto, scene, wall, solid, basics]);
+  });
 
   // The pointer follows the mouse or pen without re-rendering React on every move.
   function movePointer(e: React.PointerEvent) {
@@ -217,11 +255,13 @@ export default function Board({ params }: { params: Promise<{ code: string }> })
   const only = (panel: "ask" | "notes" | "join" | "room") => { setShowRoom(panel === "room" && !showRoom); setAskOpen(panel === "ask" && !askOpen); setShowNotes(panel === "notes" && !showNotes); setShowQR(panel === "join" && !showQR); };
   const model = modelFor(s.title, lesson.topic);
   const tools: [string, IconName, boolean, () => void, string][] = [
+    ...(noteCount ? [["My notes", "file", own > 0, () => openPage(own ? "" : lastNote.current), "Your own pages on the board (M)"] as [string, IconName, boolean, () => void, string]] : []),
     [speaking ? "Stop" : "Listen", speaking ? "stop" : "sound", speaking, narrate, "Read this aloud"],
     ["Ask", "ask", askOpen, () => only("ask"), "Ask the board a question (A)"],
     ["Notes", "notes", showNotes, () => only("notes"), "Class notes so far (N)"],
     ["Point", "point", pointing, () => { setPointing(!pointing); setDrawing(false); }, "A big pointer the back row can see (L)"],
-    ["Draw", "pen", drawing, () => { setDrawing(!drawing); setPointing(false); }, "Draw on the lesson, or on a blank page (D)"],
+    ["Draw", "pen", drawing, () => pens(!drawing), "Draw on the lesson, or on a blank page (D)"],
+    ["Step by step", "play", build, () => step(!build), "Pictures and notes appear one part at a time as you press Next (B)"],
     ["Everyone draws", "many", false, () => setWall(true), "Give the class something to draw, and see every sheet (E)"],
     ...(model ? [["In 3D", "cube", false, () => setSolid(true), `Turn and open the ${model.name[0].toLowerCase().replace("dna", "DNA")} (3)`] as [string, IconName, boolean, () => void, string]] : []),
     ["Class", "clock", showRoom, () => only("room"), "Timer, groups, and pick someone to answer"],
@@ -235,13 +275,13 @@ export default function Board({ params }: { params: Promise<{ code: string }> })
         <p className="min-w-0 truncate text-[1.05rem] max-sm:hidden">{lesson.topic}</p>
         <div className="flex gap-0.5 max-sm:w-full max-sm:justify-between max-sm:overflow-x-auto">
           {tools.map(([label, icon, on, run, title]) => (
-            <button key={title} type="button" onClick={run} title={title} aria-label={label} aria-pressed={on} className={`tool ${label === "Point" ? "max-md:hidden" : ""}`}><Icon name={icon} /><span className="hidden xl:inline">{label}</span></button>
+            <button key={title} type="button" onClick={run} title={title} aria-label={label} aria-pressed={on} className={`tool ${label === "Point" ? "max-md:hidden" : ""}`}><Icon name={icon} /><span className={`hidden ${["My notes", "Draw", "Step by step"].includes(label) ? "xl:inline" : "min-[1640px]:inline"}`}>{label}</span></button>
           ))}
           <LanguagePicker value={want} onChange={setWant} busy={translating} className="shrink-0" />
         </div>
       </header>
 
-      <div data-stage className="grid items-center px-[clamp(20px,3vw,56px)] py-3 [&>.idea-drawing]:self-stretch"><Stage lesson={shown} scene={Math.min(scene, total - 1)} board={board.current} ink={drawing || board.current.page ? ink : null} big spoken={spoken} lang={lang}>
+      <div data-stage onPointerDownCapture={(e) => { if (e.pointerType === "pen" && !drawing) pens(true); }} className="grid items-center px-[clamp(20px,3vw,56px)] py-3 [&>.idea-drawing]:self-stretch"><Stage lesson={shown} scene={Math.min(scene, total - 1)} board={board.current} ink={drawing || board.current.page ? ink : null} big spoken={spoken} note={note} upto={build ? at : undefined} lang={lang}>
         {scene === 0 && <button type="button" onClick={() => { stopSpeaking(); setBasics(true); }} className="btn-2 mt-6"><Icon name="ask" />Check the basics first</button>}
         {scene > 0 && scene === total - 1 && !data.writing && <button type="button" onClick={() => { stopSpeaking(); setWork(true); }} className="btn-2 mt-6"><Icon name="many" />Use it for real</button>}
       </Stage></div>
@@ -253,28 +293,28 @@ export default function Board({ params }: { params: Promise<{ code: string }> })
       {solid && model && <ModelWall model={model} onClose={closeSolid} />}
 
       <footer className="sticky bottom-0 z-10 border-t border-line bg-page px-[clamp(20px,3vw,56px)] pb-[calc(10px+env(safe-area-inset-bottom))] pt-2.5">
-        {(drawing || board.current.page) && <div className="mb-2 border-b border-line pb-2"><BoardTools scene={scene} board={board.current} ink={ink} onInk={setInk} topic={lesson.topic} onPage={openPage} onDone={() => { setDrawing(false); if (board.current.page) openPage(""); }} /></div>}
+        {(drawing || board.current.page) && <div className="mb-2 border-b border-line pb-2"><BoardTools scene={scene} board={board.current} ink={ink} onInk={setInk} topic={lesson.topic} notes={noteCount} onPage={openPage} onDone={() => { pens(false); if (board.current.page) openPage(""); }} /></div>}
         <div className="flex items-center gap-3 sm:gap-5">
-        <button type="button" onClick={() => goto(scene - 1)} disabled={scene === 0} aria-label="Previous idea" className="icon-btn"><Icon name="back" /></button>
+        <button type="button" onClick={backward} disabled={scene === 0 && !own && !(build && at > 0)} aria-label="Back" className="icon-btn"><Icon name="back" /></button>
         <ol className="flex flex-1 gap-2">
           {shown.scenes.map((sc, i) => (
             <li key={i} className="flex-1">
               <button type="button" onClick={() => goto(i)} aria-label={`Idea ${i + 1}: ${sc.title}`} aria-current={i === scene ? "step" : undefined} className={`flex min-h-11 w-full flex-col justify-start pt-1 text-left text-[15px] leading-tight ${i === scene ? "font-semibold" : "text-soft"}`}>
-                <span className={`block h-1.5 w-full rounded-full transition-colors duration-300 ${i <= scene ? "bg-main" : "bg-line"}`} />
+                <span className="block h-1.5 w-full overflow-hidden rounded-full bg-line"><i className="block h-full origin-left bg-main transition-transform duration-300" style={{ transform: `scaleX(${i < scene ? 1 : i > scene ? 0 : build && !page ? (at + 1) / steps : 1})` }} /></span>
                 <span lang={lang} className="mt-2 hidden xl:line-clamp-2">{sc.title}</span>
               </button>
             </li>
           ))}
           {data.writing && <li className="flex-1 pt-1 text-[15px] leading-tight text-soft" role="status"><span className="shimmer block h-1.5 w-full rounded-full" /><span className="mt-2 hidden xl:block">Writing the next ideas</span></li>}
         </ol>
-        {data.writing && scene + 1 >= total ? <button type="button" disabled className="btn"><Spinner />Next</button> : scene + 1 < total ? <button type="button" onClick={() => goto(scene + 1)} className="btn">Next<Icon name="fwd" /></button> : <Link href="/board" className="btn-2">New lesson</Link>}
+        {own || more ? <button type="button" onClick={forward} className="btn">Next<Icon name="fwd" /></button> : data.writing && scene + 1 >= total ? <button type="button" disabled className="btn"><Spinner />Next</button> : scene + 1 < total ? <button type="button" onClick={forward} className="btn">Next<Icon name="fwd" /></button> : <Link href="/board" className="btn-2">New lesson</Link>}
         </div>
       </footer>
 
       {pointing && <div ref={dot} className="pointer-events-none absolute left-0 top-0 z-20 hidden h-[clamp(28px,2.6vw,56px)] w-[clamp(28px,2.6vw,56px)] rounded-full border-4 border-page bg-main md:block" style={{ transform: "translate(calc(var(--x, 50vw) - 50%), calc(var(--y, 40vh) - 50%))" }} aria-hidden />}
 
       {(askOpen || showNotes || showQR || showRoom) && (
-        <aside data-pull className={`rise fixed inset-x-0 bottom-0 z-30 max-h-[78svh] overflow-y-auto rounded-t-[20px] border-t-[1.5px] border-line bg-page p-6 pb-[calc(24px+env(safe-area-inset-bottom))] sm:absolute sm:inset-x-auto sm:bottom-24 sm:right-[clamp(12px,3vw,56px)] sm:rounded-[20px] sm:border-[1.5px] sm:pb-6 sm:shadow-[0_18px_50px_#1f162826] ${askOpen ? "sm:w-[min(680px,60vw)]" : "sm:w-[min(460px,60vw)]"}`}
+        <aside data-pull className={`rise fixed inset-x-0 bottom-0 z-30 max-h-[78svh] overflow-y-auto rounded-t-2xl border-t-[1.5px] border-line bg-page p-6 pb-[calc(24px+env(safe-area-inset-bottom))] sm:absolute sm:inset-x-auto sm:bottom-24 sm:right-[clamp(12px,3vw,56px)] sm:rounded-2xl sm:border-[1.5px] sm:pb-6 sm:shadow-[0_18px_50px_#1f162826] ${askOpen ? "sm:w-[min(680px,60vw)]" : "sm:w-[min(460px,60vw)]"}`}
           role="dialog" aria-label={askOpen ? "Ask the board" : showNotes ? "Class notes" : showRoom ? "Class tools" : "Join code"}>
           <div className="grip" {...pull} aria-hidden />
           <button type="button" onClick={closePanels} aria-label="Close" className="icon-btn absolute right-3 top-3"><Icon name="close" /></button>

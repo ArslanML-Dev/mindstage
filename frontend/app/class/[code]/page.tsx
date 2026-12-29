@@ -11,6 +11,7 @@ import GrainView from "@/components/GrainView";
 import { Options } from "@/components/QuizCard";
 import { DrawTaskCard } from "@/components/ClassDraws";
 import MemoryDraw from "@/components/MemoryDraw";
+import NotePage from "@/components/NotePage";
 import Sheet from "@/components/Sheet";
 import { Stage } from "@/components/Whiteboard";
 import { useAccount } from "@/lib/account";
@@ -24,6 +25,7 @@ import { useDrawTask } from "@/lib/useDrawTask";
 import { pageName, useInk } from "@/lib/useInk";
 import { useRest } from "@/lib/useLesson";
 import { loadWall, useSolidSoon } from "@/lib/useSolidSoon";
+import { useNotePage } from "@/lib/useNotePage";
 import { useLive, type LiveMessage } from "@/lib/useLive";
 
 const ModelWall = dynamic(loadWall); // the 3D viewer loads when someone opens it
@@ -102,6 +104,7 @@ export default function StudentView({ params }: { params: Promise<{ code: string
   };
   const { connected, send } = useLive(code, `role=student&name=${encodeURIComponent(name ?? "")}&key=${key}`, onMessage, !!name);
   const board = useInk(code, data?.lesson_id, connected), draws = useDrawTask(code, data?.lesson_id, connected, key ? { "x-student-key": key } : NO_KEY, name ?? "");
+  const note = useNotePage(code, data?.lesson_id, board.page), openedNote = useNotePage(code, data?.lesson_id, opened);
   live.current = { board, draws };
 
   // Weak signal: an answer tapped while the connection was down is sent when it comes back, and only to this lesson.
@@ -183,7 +186,7 @@ export default function StudentView({ params }: { params: Promise<{ code: string
 
       {solid && modelFor(current.title, lesson.topic) && <ModelWall model={modelFor(current.title, lesson.topic)!} onClose={closeSolid} />}
       <DrawTaskCard draws={draws} code={code} scene={draws.task ? lesson.scenes[draws.task.scene] : undefined} />
-      <Stage lesson={shown} scene={idx} board={board} lang={lang}>
+      <Stage lesson={shown} scene={idx} board={board} note={note} lang={lang}>
         <div className="rise mt-6 flex flex-wrap gap-2.5" style={{ "--i": 5 } as React.CSSProperties}>
           {modelFor(current.title, lesson.topic) && <button type="button" onClick={() => setSolid(true)} className="btn-2"><Icon name="cube" />Turn it in 3D</button>}
           <MemoryDraw code={code} index={idx} scene={current} />
@@ -249,7 +252,7 @@ export default function StudentView({ params }: { params: Promise<{ code: string
           <h3 className="!text-[1.45rem]">From the whiteboard</h3>
           <p className="mt-1 text-soft">What your teacher drew in this lesson. It stays here.</p>
           <div className="mt-4 flex flex-wrap gap-2">{drawnOn.map((p) => <button key={p} type="button" onClick={() => setOpened(opened === p ? "" : p)} aria-pressed={opened === p} className="chip">{pageName(p)}</button>)}</div>
-          {opened && drawnOn.includes(opened) && <div className="rise mt-5"><Sheet key={opened} strokes={board.at(opened)} visual={opened[0] === "s" ? lesson.scenes[Number(opened.slice(1))]?.visual : null} label={`Whiteboard, ${pageName(opened)}`} className="sheet-page !mx-0" /></div>}
+          {opened && drawnOn.includes(opened) && <div className="rise mt-5"><Sheet key={opened} strokes={board.at(opened)} visual={opened[0] === "s" ? lesson.scenes[Number(opened.slice(1))]?.visual : null} label={`Whiteboard, ${pageName(opened)}`} className="sheet-page !mx-0">{opened[0] === "n" && <NotePage note={openedNote} />}</Sheet></div>}
         </section>
       )}
 

@@ -23,7 +23,7 @@ const PARTS: [string, string[]][] = [
   ]],
   ["In a class", [
     "Teachers see each student's name, answers, questions, “I'm lost” taps, revision and drawings in their own classes. Other students don't, unless the teacher puts a drawing up for everyone, and then it has no name on it.",
-    "Lessons open for anyone with the class code, so don't put private information in your notes.",
+    "Lessons open for anyone with the class code, so don't put private information in your notes. The pages and photos you upload are kept with the lesson, and students can open one only after you have put it on the board.",
     "Notes, questions about them and quiz results without names are sent to Google Gemini to write lessons, translations and answers. So is a drawing, without a name, when a student asks to have it checked.",
   ]],
   ["Deleting it", [

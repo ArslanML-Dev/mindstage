@@ -1,0 +1,14 @@
+/* A page of the teacher's own notes, in sheet units (1200 x 900), and parts of a picture arriving one by one. */
+.note-page { display: grid; align-content: start; width: 1200px; height: 900px; padding: 72px 84px 40px; font-size: 40px; line-height: 1.38; }
+.note-page > * + * { margin-top: 20px; }
+.note-page .note-h { font-size: 60px; line-height: 1.05; text-wrap: balance; }
+.note-page .note-h:not(:first-child) { margin-top: 40px; }
+.note-li { position: relative; padding-left: 52px; }
+.note-li::before { content: ""; position: absolute; left: 4px; top: .4em; width: 24px; height: 24px; border-radius: 50%; background: var(--c); }
+.note-photo { display: block; padding: 0; }
+.note-photo img { width: 100%; height: 100%; object-fit: contain; }
+.note-line { animation: note-line .7s cubic-bezier(.3, .6, .3, 1) backwards; }
+@keyframes note-line { from { clip-path: inset(-10% 100% -10% -5%); } to { clip-path: inset(-10% -5% -10% -5%); } }
+.arrive { animation: arrive .5s .25s cubic-bezier(.2, .7, .2, 1) backwards; }
+@keyframes arrive { from { opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { .note-line, .arrive { animation: none; } }

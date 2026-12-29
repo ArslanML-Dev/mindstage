@@ -24,10 +24,10 @@ from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
-from . import accounts, ai, cache, housekeeping, languages, observe, pools, progress, rag, ratelimit, school, study, whiteboard
+from . import accounts, ai, cache, housekeeping, languages, observe, pools, progress, rag, ratelimit, school, sheets, study, whiteboard
 from .accounts import current_user, owns, student_identity, user_for_access
 from .config import get_settings
-from .db import Answer, Classroom, Doubt, Lesson, NoteChunk, Review, SessionLocal, User, engine as database, get_db, now, release
+from .db import Answer, Classroom, Doubt, Lesson, NoteChunk, NotePage, Review, SessionLocal, User, engine as database, get_db, now, release
 from .deps import get_classroom, require_teacher
 from .live import hub
 from .notes import MAX_BYTES, NotesError, extract_text
@@ -35,7 +35,7 @@ from .ratelimit import TokenBucket
 from .schemas import (AskIn, AskOut, ClassroomCreate, ClassroomCreated, ClassroomInfo, ExplainIn, ExplainOut,
                       InsightsOut, LessonOut, Source, CueIn, CueOut, ChallengeOut,
                       CoachIn, CoachOut, OverviewIn, OverviewOut, ProgressOut, ReviewIn, ReviewOut)
-from .schemas import BLANK_PAGE, Lesson as LessonSchema
+from .schemas import BLANK_PAGE, NOTE_PAGE, Lesson as LessonSchema
 from .security import (HardeningMiddleware, clean_name, client_ip, hash_token, redact_server_logs, request_ip,
                        token_matches)
 
@@ -197,8 +197,9 @@ def is_writing(row: Lesson) -> bool:
     return row.writing_until is not None and row.writing_until > now()
 
 
-def make_lesson(room_id: int, text: str, from_topic: bool, level: str, tell, on_first=None) -> LessonOut:
-    """Write a lesson, save it and tell the class. With `on_first`, the class gets the first scenes as soon as they
+def make_lesson(room_id: int, text: str, from_topic: bool, level: str, pages: list[sheets.Page], tell,
+                on_first=None) -> LessonOut:
+    """Write a lesson, save it with the pages of the teacher's notes and tell the class. With `on_first`, the class gets the first scenes as soon as they
     exist (`on_first` receives them) and the rest is added to the same lesson: earlier scenes never change, so
     answers already given still count. `tell` sends one live message to the room."""
     with SessionLocal() as db:
@@ -212,12 +213,16 @@ def make_lesson(room_id: int, text: str, from_topic: bool, level: str, tell, on_
             if new:  # earlier lessons stay: the newest is the live one, and students keep revising the rest
                 db.add(row)
                 room.current_scene, room.board_page = 0, ""
+                db.flush()
+                db.add_all(NotePage(lesson_id=row.id, n=i, lines=p.lines, picture=p.picture, mime=p.mime)
+                           for i, p in enumerate(pages, 1))
             if writing:  # until the new notes are in, a doubt must not be answered from the last lesson's
                 db.execute(delete(NoteChunk).where(NoteChunk.classroom_id == room_id))
             db.commit()
             for message in ({"type": "lesson"}, {"type": "scene", "index": 0}) if new else ({"type": "lesson_ready"},):
                 tell(message)
-            return LessonOut(code=room.code, engine=engine, lesson=lesson, lesson_id=row.id, writing=writing)
+            return LessonOut(code=room.code, engine=engine, lesson=lesson, lesson_id=row.id, writing=writing,
+                             note_pages=len(pages))
 
         def first(lesson: LessonSchema, engine: str) -> None:
             on_first(save(lesson, engine, writing=True))
@@ -267,19 +272,21 @@ def create_lesson(code: str, notes: str = Form(""), topic: str = Form("", max_le
     require_teacher(room, x_teacher_token, user)
     ratelimit.check("lesson", room.code)
     release(db)
-    text = notes.strip()
+    text, name, data, read = notes.strip(), "", b"", ""
     try:
         if file is not None and file.filename:
-            data = file.file.read(MAX_BYTES + 1)  # never read more than the limit into memory
-            text = (text + "\n\n" + extract_text(file.filename, data)).strip()
+            name, data = file.filename, file.file.read(MAX_BYTES + 1)  # never read more than the limit into memory
+            read = extract_text(name, data)
+            text = (text + "\n\n" + read).strip()
         from_topic = len(text) < 40 and len(topic.strip()) >= 3
         if from_topic:
             text = topic.strip()
         elif len(text) < 40:
             raise HTTPException(422, "Add a topic, a few sentences of notes, or upload a file.")
+        pages = [] if from_topic else sheets.pages_of(notes, name, data, read)
         if early:
-            return start_lesson(room.id, room.code, text, from_topic, level)
-        return make_lesson(room.id, text, from_topic, level, lambda m: from_thread.run(hub.to_all, room.code, m))
+            return start_lesson(room.id, room.code, text, from_topic, level, pages)
+        return make_lesson(room.id, text, from_topic, level, pages, lambda m: from_thread.run(hub.to_all, room.code, m))
     except (NotesError, ai.AIError) as e:
         raise HTTPException(422, str(e)) from e
 
@@ -298,6 +305,7 @@ def get_lesson(code: str, response: Response, if_none_match: str | None = Header
         return Response(status_code=304, headers=headers)
     response.headers.update(headers)
     return LessonOut(code=room.code, engine=room.lesson.engine, lesson_id=room.lesson.id, writing=writing,
+                     note_pages=db.scalar(select(func.count()).where(NotePage.lesson_id == room.lesson.id)),
                      lesson=LessonSchema.model_validate(room.lesson.content))
 
 
@@ -668,6 +676,20 @@ def _move(room_id: int, **where) -> None:
         db.commit()
 
 
+def _open_page(room_id: int, page: str) -> bool:
+    """Put a page on the board. A page of the notes counts as shown from then on, so students can open it too."""
+    with SessionLocal() as db:
+        room = db.get(Classroom, room_id)
+        if page.startswith("n"):
+            note = db.scalar(select(NotePage).where(NotePage.lesson_id == room.lesson.id, NotePage.n == int(page[1:]))) if room.lesson else None
+            if not note:
+                return False
+            note.shown = True
+        room.board_page = page
+        db.commit()
+        return True
+
+
 def _save_answer(room_id: int, student_id: str, name: str, scene: int, question: int, choice: int, lesson_id):
     """Store a checkpoint answer. Returns the answer that counts and the new stats, or None if it came too late."""
     with SessionLocal() as db:
@@ -696,11 +718,12 @@ async def _handle(ws: WebSocket, code: str, room_id: int, role: str, student_id:
             return
         await run_in_threadpool(_move, room_id, current_scene=index, board_page="")
         await hub.to_all(code, {"type": "scene", "index": index})
-    elif role == "teacher" and kind == "page":  # a blank whiteboard page, or "" for the lesson
+    elif role == "teacher" and kind == "page":  # a blank whiteboard page, a page of the notes, or "" for the lesson
         page = str(msg.get("page", ""))
-        if page and not re.fullmatch(BLANK_PAGE, page):
+        if page and not re.fullmatch(f"{BLANK_PAGE}|{NOTE_PAGE}", page):
             return
-        await run_in_threadpool(_move, room_id, board_page=page)
+        if not await run_in_threadpool(_open_page, room_id, page):
+            return
         await hub.to_all(code, {"type": "page", "page": page})
     elif role == "student" and kind == "answer":
         scene, question, choice = int(msg["scene"]), int(msg["question"]), int(msg["choice"])
