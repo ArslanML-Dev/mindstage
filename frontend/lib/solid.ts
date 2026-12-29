@@ -92,7 +92,9 @@ function grainsOf(model: SolidModel, count: number): Built {
   return out;
 }
 
-export type Labels = (spots: { x: number; y: number }[], settled: boolean) => void;
+/** Where a part's pointer ends. `on` is false while no bit of the part can be seen; `grain` changes when the pointer moves to another bit of it. */
+export type Spot = { x: number; y: number; on: boolean; grain: number };
+export type Labels = (spots: Spot[], settled: boolean) => void;
 type Options = { count: number; paper: string; onLabels?: Labels; live?: boolean; shift?: V3 };
 
 export class Solid {
@@ -103,6 +105,7 @@ export class Solid {
   private now = { open: 0, k: 0.45, yaw: 0, pitch: 0, zoom: 1, dim: new Float32Array(MOST_PARTS).fill(1), clock: 0 };
   private raf = 0; private last = 0; private seen = true; private dead = false; private still: MediaQueryList;
   private poses: { p: V3; r: [number, number, number, number]; s: number }[] = []; private V = new Float32Array(9); private f: number[] = [1, 1, 1, 5];
+  private held: number[] = []; private looked = 0; // the grain each pointer ends on, and when that was last checked
   private stop: (() => void)[] = [];
 
   /** Throws when the browser has no WebGL; the caller shows a picture instead. */
@@ -144,7 +147,7 @@ export class Solid {
 
   private load(model: SolidModel) {
     const { data, n } = grainsOf(model, this.o.count);
-    this.model = model; this.n = n;
+    this.model = model; this.n = n; this.held = model.parts.map(() => -1); this.looked = 0;
     this.gl.bufferData(this.gl.ARRAY_BUFFER, data, this.gl.STATIC_DRAW);
     [this.yaw, this.pitch] = model.view ?? [0.4, 0.2]; this.now.yaw = this.yaw - (this.still.matches ? 0 : 0.9); this.now.pitch = this.pitch;
   }
@@ -178,6 +181,7 @@ export class Solid {
     if (this.next && a.k <= 0.13) { this.load(this.next); this.next = null; }
     let busy = this.spin || !still || a.k !== goal || a.open !== this.open || a.yaw !== this.yaw || a.pitch !== this.pitch || a.zoom !== this.zoom;
     this.model.parts.forEach((_, i) => { const to = this.focus < 0 || this.focus === i ? 1 : 0.16; a.dim[i] = ease(a.dim[i], to, 8); if (a.dim[i] !== to) busy = true; });
+    if (!busy) this.looked = 0;
     this.draw();
     if (busy && this.seen) this.raf = requestAnimationFrame(this.tick);
   };
@@ -207,16 +211,66 @@ export class Solid {
     gl.uniform4f(u.now, now.clock, now.k, cx, cyy);
     gl.uniform3f(u.paper, ...hex(this.o.paper)); gl.uniform3f(u.waves, 4 + this.lab * 12, 2.4, 0.42);
     gl.drawArrays(gl.POINTS, 0, this.n);
-    this.o.onLabels?.(model.parts.map((p, i) => this.project(p.at, i)), now.k > 0.9);
+    if (!this.o.onLabels) return;
+    const settled = now.k > 0.9;
+    if (settled && performance.now() - this.looked > 120) { this.look(); this.looked = performance.now(); }
+    this.o.onLabels(model.parts.map((p, i) => { const grain = this.held[i]; return { ...this.project(grain < 0 ? p.at : this.grain(grain), i), on: grain >= 0, grain }; }), settled);
+  }
+
+  /** Where a grain sits in its own part, with the part's wave added as the shader does. */
+  private grain(i: number): V3 {
+    const { data } = grainsOf(this.model, this.o.count), j = i * 10, a: V3 = [data[j], data[j + 1], data[j + 2]], wave = this.model.parts[data[j + 6]].wave;
+    if (wave) a[wave] += data[j + 7] * 0.42 * Math.sin(a[0] * (4 + this.lab * 12) - this.now.clock * 2.4);
+    return a;
+  }
+
+  /** Works out which part shows at each spot of the canvas, so that a pointer always ends on a bit of its own part that can be seen. */
+  private look() {
+    const { model, n } = this, { data } = grainsOf(model, this.o.count), w = this.canvas.clientWidth, h = this.canvas.clientHeight;
+    const cell = Math.max(2.5, ((this.f[0] / this.f[3]) * w * 2.4) / Math.sqrt(n)), W = Math.ceil(w / cell), H = Math.ceil(h / cell); // a cell is about one grain wide
+    const near = new Float32Array(W * H).fill(Infinity), who = new Int32Array(W * H).fill(-1), face = norm(model.cutFrom ?? [0, 0, 1]), o = this.now.open * (2 - this.now.open);
+    // Every grain is placed here, many times a second, so each part's movement is first boiled down to one matrix.
+    const moves = model.parts.map((_, i) => { const t = this.view([0, 0, 0], i); return [t, ...([[1, 0, 0], [0, 1, 0], [0, 0, 1]] as V3[]).map((e) => this.view(e, i).map((v, k) => v - t[k]))]; });
+    const cellOf = (s: { x: number; y: number }) => { const x = Math.floor(s.x / cell), y = Math.floor(s.y / cell); return x < 0 || y < 0 || x >= W || y >= H ? -1 : y * W + x; };
+    for (let i = 0; i < n; i++) {
+      const j = i * 10, part = data[j + 6];
+      if (!this.poses[part].s || (model.parts[part].cut && data[j] * face[0] + data[j + 1] * face[1] + data[j + 2] * face[2] > 1.35 - o * 1.35)) continue;
+      const wave = model.parts[part].wave, [x, y, z] = wave ? this.grain(i) : [data[j], data[j + 1], data[j + 2]], [t, ex, ey, ez] = moves[part];
+      const depth = this.f[3] - (t[2] + ex[2] * x + ey[2] * y + ez[2] * z);
+      const px = Math.floor((((t[0] + ex[0] * x + ey[0] * y + ez[0] * z) * this.f[0]) / depth + 1 + this.shift[0]) * w / 2 / cell), py = Math.floor((1 - ((t[1] + ex[1] * x + ey[1] * y + ez[1] * z) * this.f[1]) / depth - this.shift[1]) * h / 2 / cell);
+      if (px < 0 || py < 0 || px >= W || py >= H) continue;
+      const c = py * W + px;
+      if (depth < near[c]) { near[c] = depth; who[c] = i; }
+    }
+    const partAt = (c: number) => (who[c] < 0 ? -1 : data[who[c] * 10 + 6]);
+    const around = (c: number, part: number, reach: number, others = 0) => { // cells that show the part, less some for each that shows another
+      let sum = 0; const cx = c % W, cy = (c - cx) / W;
+      for (let y = Math.max(0, cy - reach); y <= Math.min(H - 1, cy + reach); y++) for (let x = Math.max(0, cx - reach); x <= Math.min(W - 1, cx + reach); x++) { const p = partAt(y * W + x); if (p === part) sum++; else if (p >= 0) sum -= others; }
+      return sum;
+    };
+    const best = model.parts.map(() => -Infinity), home = model.parts.map((p, i) => this.project(this.held[i] < 0 ? p.at : this.grain(this.held[i]), i)), found = model.parts.map(() => -1);
+    const stays = this.held.map((i, part) => { if (i < 0) return false; const c = cellOf(this.project(this.grain(i), part)); return c >= 0 && around(c, part, 1) >= 4; });
+    for (let c = 0; c < who.length; c++) {
+      const part = partAt(c);
+      if (part < 0 || stays[part] || around(c, part, 1) < 5) continue;
+      const x = ((c % W) + 0.5) * cell, y = (Math.floor(c / W) + 0.5) * cell, score = around(c, part, 2, 1) - (Math.hypot(x - home[part].x, y - home[part].y) / Math.min(w, h)) * 60;
+      if (score > best[part]) { best[part] = score; found[part] = who[c]; }
+    }
+    this.held = this.held.map((i, part) => (stays[part] ? i : found[part]));
   }
 
   /** Where a point of a part is on the canvas, in CSS pixels. */
   private project(a: V3, i: number) {
-    const { p, r, s } = this.poses[i], V = this.V, w = this.canvas.clientWidth, h = this.canvas.clientHeight, [x, y, z] = a.map((v) => v * s);
+    const v = this.view(a, i), w = this.canvas.clientWidth, h = this.canvas.clientHeight, depth = this.f[3] - v[2];
+    return { x: ((v[0] * this.f[0]) / depth + 1 + this.shift[0]) * w / 2, y: (1 - (v[1] * this.f[1]) / depth - this.shift[1]) * h / 2, depth };
+  }
+
+  /** A point of a part as the viewer sees it: right, up, toward. */
+  private view(a: V3, i: number) {
+    const { p, r, s } = this.poses[i], V = this.V, [x, y, z] = a.map((v) => v * s);
     const tx = 2 * (r[1] * z - r[2] * y), ty = 2 * (r[2] * x - r[0] * z), tz = 2 * (r[0] * y - r[1] * x);
     const q = [x + r[3] * tx + r[1] * tz - r[2] * ty + p[0], y + r[3] * ty + r[2] * tx - r[0] * tz + p[1], z + r[3] * tz + r[0] * ty - r[1] * tx + p[2]];
-    const v = [0, 1, 2].map((j) => V[j] * q[0] + V[3 + j] * q[1] + V[6 + j] * q[2]), depth = this.f[3] - v[2];
-    return { x: ((v[0] * this.f[0]) / depth + 1 + this.shift[0]) * w / 2, y: (1 - (v[1] * this.f[1]) / depth - this.shift[1]) * h / 2, depth };
+    return [0, 1, 2].map((j) => V[j] * q[0] + V[3 + j] * q[1] + V[6 + j] * q[2]);
   }
 
   /** The part under a finger or the mouse, or -1. */
