@@ -266,9 +266,11 @@ def start_lesson(*job) -> LessonOut:
 @pools.slow("lesson")
 def create_lesson(code: str, notes: str = Form(""), topic: str = Form("", max_length=120),
                   level: study.Level = Form(""), file: UploadFile | None = File(None), early: bool = Form(False),
+                  shots: list[UploadFile] = File([]),
                   x_teacher_token: str | None = Header(None), user: User | None = Depends(current_user),
                   db: Session = Depends(get_db)):
-    """`early` answers as soon as the first scenes are written, with `writing: true` until the rest has arrived."""
+    """`early` answers as soon as the first scenes are written, with `writing: true` until the rest has arrived.
+    `shots` are pictures of PDF pages, drawn by the browser: "3.jpg" belongs to page 3."""
     room = get_classroom(code, db)
     require_teacher(room, x_teacher_token, user)
     ratelimit.check("lesson", room.code)
@@ -284,7 +286,10 @@ def create_lesson(code: str, notes: str = Form(""), topic: str = Form("", max_le
             text = topic.strip()
         elif len(text) < 40:
             raise HTTPException(422, "Add a topic, a few sentences of notes, or upload a file.")
-        pages = [] if from_topic else sheets.pages_of(notes, name, data, read)
+        elif topic.strip():
+            text = f"Today's lesson: {topic.strip()}\n\n{text}"
+        pages = [] if from_topic else sheets.pages_of(
+            notes, name, data, read, [(s.filename or "", s.file.read(sheets.MAX_PICTURE + 1)) for s in shots[:sheets.MAX_PICTURES]])
         if early:
             return start_lesson(room.id, room.code, text, from_topic, level, pages)
         return make_lesson(room.id, text, from_topic, level, pages, lambda m: from_thread.run(hub.to_all, room.code, m))

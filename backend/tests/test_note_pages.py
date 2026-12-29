@@ -58,12 +58,34 @@ def test_a_page_reaches_students_only_once_it_is_on_the_board(client, classroom)
     assert client.get(f"{url}/ink").json()["pages"]["n1"] == [mark]
 
 
+def test_the_topic_and_the_notes_are_both_taught(client, classroom, monkeypatch):
+    seen, write = [], ai.generate_lesson
+    monkeypatch.setattr(ai, "generate_lesson", lambda text, *a, **k: seen.append(text) or write(text, *a, **k))
+    _, url, head = make(client, classroom, data={"notes": NOTES, "topic": "Leaves"})
+    assert seen[0].startswith("Today's lesson: Leaves") and seen[0].endswith(NOTES)
+    assert "Today's lesson" not in str(client.get(f"{url}/note-pages/1", headers=head).json())  # their page stays theirs
+
+
 def test_a_photo_is_kept_with_what_it_says(client, classroom, monkeypatch):
     monkeypatch.setattr(ai, "transcribe", lambda data, mime: NOTES)
     lesson, url, head = make(client, classroom, files={"file": ("page.jpg", JPEG)})
     assert lesson["note_pages"] == 2
     assert client.get(f"{url}/note-pages/1", headers=head).json()["picture"].startswith("data:image/jpeg;base64,")
     assert client.get(f"{url}/note-pages/2", headers=head).json()["lines"]
+
+
+def test_a_pdf_page_with_a_chart_is_kept_as_the_browser_drew_it(client, classroom):
+    says = ["Friction is a force that slows things down.", "Rough surfaces give more friction than smooth ones."]
+    words = [b"BT /F 12 Tf 72 700 Td (%s) Tj ET" % w.encode() for w in says]
+    parts = [b"<</Type/Catalog/Pages 2 0 R>>", b"<</Type/Pages/Kids[3 0 R 4 0 R]/Count 2>>",
+             *(b"<</Type/Page/Parent 2 0 R/MediaBox[0 0 595 842]/Contents %d 0 R/Resources<</Font<</F 7 0 R>>>>>>" % n for n in (5, 6)),
+             *(b"<</Length %d>>stream\n%s\nendstream" % (len(w), w) for w in words), b"<</Type/Font/Subtype/Type1/BaseFont/Helvetica>>"]
+    pdf = b"%PDF-1.4\n" + b"".join(b"%d 0 obj\n%s\nendobj\n" % (i, p) for i, p in enumerate(parts, 1)) + b"trailer<</Root 1 0 R/Size 8>>\nstartxref\n0\n%%EOF"
+    files = [("file", ("notes.pdf", pdf)), ("shots", ("1.jpg", JPEG)), ("shots", ("1.jpg", JPEG + b"half")),
+             ("shots", ("2.jpg", b"<svg>not a photo</svg>")), ("shots", ("9.jpg", JPEG + b"no such page"))]
+    lesson, url, head = make(client, classroom, files=files)
+    pages = [client.get(f"{url}/note-pages/{n + 1}", headers=head).json() for n in range(lesson["note_pages"])]
+    assert [bool(p["picture"]) for p in pages] == [False, True, True, False]
 
 
 def test_a_topic_has_no_pages_and_repeated_pictures_show_once(client, classroom):

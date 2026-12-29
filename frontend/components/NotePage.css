@@ -1,14 +1,30 @@
-/* A page of the teacher's own notes, in sheet units (1200 x 900), and parts of a picture arriving one by one. */
-.note-page { display: grid; align-content: start; width: 1200px; height: 900px; padding: 72px 84px 40px; font-size: 40px; line-height: 1.38; }
-.note-page > * + * { margin-top: 20px; }
-.note-page .note-h { font-size: 60px; line-height: 1.05; text-wrap: balance; }
-.note-page .note-h:not(:first-child) { margin-top: 40px; }
-.note-li { position: relative; padding-left: 52px; }
-.note-li::before { content: ""; position: absolute; left: 4px; top: .4em; width: 24px; height: 24px; border-radius: 50%; background: var(--c); }
-.note-photo { display: block; padding: 0; }
+/* A page of the teacher's own notes, in sheet units (1200 x 900), and parts of a picture arriving one by one. It is printed like the
+   wall charts: coloured paper, a frame, a red heading, and the words of the lesson's pictures in their own pigments. Where no picture
+   fits, a third of the sheet is left for the pen. */
+.note-page { position: relative; width: 1200px; height: 900px; font-size: calc(40px * var(--k, 1)); line-height: 1.34; color: var(--ink); background: var(--paper, var(--bg)); }
+.note-page[data-paper]::before { content: ""; position: absolute; inset: 18px; border: 3px solid #14211ecc; pointer-events: none; }
+.note-words { display: grid; align-content: start; padding: 66px 76px 30px; }
+.note-beside { display: grid; grid-template-columns: 720px 480px; }
+.note-beside .note-words { padding-right: 10px; }
+.note-words > * + * { margin-top: .55em; }
+.note-page .note-h { font-size: calc(76px * var(--k, 1)); line-height: 1; color: #a3200f; text-wrap: balance; }
+.note-page .note-h:not(:first-child) { margin-top: 38px; font-size: 56px; }
+.note-li { position: relative; padding-left: 1.7em; }
+.note-li > i { position: absolute; left: 0; top: .08em; display: grid; place-items: center; width: 1.2em; height: 1.2em; border-radius: 50%; background: var(--t); color: #fff; font-size: 1em; line-height: 1; font-style: normal; font-weight: 700; }
+.note-li > i:not(:empty) { font-size: .8em; top: .22em; width: 1.5em; height: 1.5em; }
+.note-li > i:empty { left: .25em; top: .32em; width: .72em; height: .72em; background: var(--c); }
+.note-line > i { animation: note-pop .45s .1s cubic-bezier(.3, 1.8, .5, 1) backwards; }
+@keyframes note-pop { from { scale: 0; } }
+.note-lead { color: var(--t, #a3200f); }
+.note-term { padding: 0 .14em; margin: 0 -.06em; border-radius: 4px; font-weight: 700; color: var(--t); background: #ffffffa8; }
+.note-sum { font-size: 1.35em; font-weight: 700; color: #a3200f; }
+.note-pic { align-self: center; height: 640px; padding-right: 34px; font-size: 25px; line-height: 1.25; }
+.note-pic .drawing { width: 100%; height: 100%; min-height: 0; aspect-ratio: auto; }
+.note-photo { display: block; padding: 40px; }
+.note-photo::before { display: none; }
 .note-photo img { width: 100%; height: 100%; object-fit: contain; }
 .note-line { animation: note-line .7s cubic-bezier(.3, .6, .3, 1) backwards; }
 @keyframes note-line { from { clip-path: inset(-10% 100% -10% -5%); } to { clip-path: inset(-10% -5% -10% -5%); } }
 .arrive { animation: arrive .5s .25s cubic-bezier(.2, .7, .2, 1) backwards; }
 @keyframes arrive { from { opacity: 0; } }
-@media (prefers-reduced-motion: reduce) { .note-line, .arrive { animation: none; } }
+@media (prefers-reduced-motion: reduce) { .note-line, .note-line > i, .arrive { animation: none; } }
