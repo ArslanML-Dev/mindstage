@@ -76,7 +76,7 @@ export default function ChapterPlan() {
           <form onSubmit={make} aria-busy={busy}>
             <h1>Plan a whole chapter</h1>
             <p className="lead mt-4 max-w-xl">Every period with its steps, homework and date. Then open any of them as a lesson.</p>
-            <div className="ask-row on-night mt-7">
+            <div className="ask-row mt-7">
               <span className="flex min-w-0 flex-1"><input value={chapter} onChange={(e) => setChapter(e.target.value)} maxLength={120} placeholder="Name the chapter" aria-label="Chapter" aria-invalid={!!error} aria-describedby="chapter-error" autoComplete="off" /><MicButton mic={mic} label="Say the chapter" /></span>
               <ProgressButton busy={busy} k={k} step={k > 0.6 ? "Fitting the steps into each period" : "Splitting the chapter into periods"}>Plan it</ProgressButton>
             </div>

@@ -8,39 +8,53 @@ type Props = {
   /** the middle of the model from -1 to 1, and how much of the shorter side it fills */
   shift?: V3; hold?: boolean; count?: number; className?: string; solid?: Ref<Solid | null>; children?: React.ReactNode;
 };
-export const skyOf = (m: Model) => ({ "--sky": SUBJECTS[m.subject].sky, "--glow": SUBJECTS[m.subject].glow }) as React.CSSProperties;
+export const paperOf = (m: Model) => ({ "--paper": SUBJECTS[m.subject].paper }) as React.CSSProperties;
+const GAP = 7;
 
 /** A 3D model to turn with a finger or the mouse. Tap a part, or its name, to bring it forward. Without WebGL its picture is shown. */
 export default function SolidView({ model, hi = false, focus = -1, onFocus, open = 0, lab = 0.5, clarity = 1, labels = false, shift, hold = false, count = 64000, className = "", solid, children }: Props) {
-  const canvas = useRef<HTMLCanvasElement>(null), box = useRef<HTMLDivElement>(null), tags = useRef<(HTMLButtonElement | null)[]>([]);
+  const canvas = useRef<HTMLCanvasElement>(null), box = useRef<HTMLDivElement>(null), tags = useRef<(HTMLButtonElement | null)[]>([]), lines = useRef<(SVGGElement | null)[]>([]), side = useRef<{ id: string; left: boolean[]; y: number[] }>({ id: "", left: [], y: [] });
   const it = useRef<Solid | null>(null), [flat, setFlat] = useState(false), held = useRef(new Map<number, [number, number]>()), moved = useRef(0);
-  const state = useRef({ labels, focus }); state.current = { labels, focus };
+  const state = useRef({ labels, focus, id: model.id }); state.current = { labels, focus, id: model.id };
   useImperativeHandle(solid, () => it.current!, []);
 
   useEffect(() => {
-    const small = window.innerWidth < 800, placed: { x: number; y: number; w: number }[] = [];
-    try {
-      it.current = new Solid(canvas.current!, model, { count: small ? Math.min(count, 34000) : count, shift, onLabels: (spots) => {
-        const s = state.current;
-        placed.length = 0;
-        spots.map((p, i) => ({ ...p, i })).sort((a, b) => a.y - b.y).forEach(({ x, y, front, i }) => {
-          const el = tags.current[i];
-          if (!el) return;
-          const w = el.offsetWidth, on = s.focus === i;
-          let top = y - 14;
-          const left = Math.max(6, Math.min((box.current?.clientWidth ?? 0) - w - 6, x - w / 2));
-          for (const p of placed) if (left < p.x + p.w + 6 && p.x < left + w + 6 && top < p.y + 31) top = p.y + 31; // names never sit on each other
-          const show = s.labels && (on || (s.focus < 0 && front && (!small || spots.length < 9)));
-          if (show) placed.push({ x: left, y: top, w });
-          el.dataset.off = show ? "0" : "1";
-          el.style.transform = `translate(${left.toFixed(1)}px, ${top.toFixed(1)}px)`;
+    const small = window.innerWidth < 800, glide = matchMedia("(prefers-reduced-motion: reduce)").matches ? 1 : 0.2;
+    /** Names stand in two columns, as on a printed chart, each with a line to its part. A name changes sides only when its part has clearly crossed over. */
+    const place = (spots: { x: number; y: number }[], settled: boolean) => {
+      const s = state.current, at = side.current, W = box.current?.clientWidth ?? 0, H = box.current?.clientHeight ?? 0;
+      const shown = spots.map((_, i) => i).filter((i) => settled && tags.current[i] && s.labels && (s.focus < 0 ? !small || i < 6 : s.focus === i));
+      if (at.id !== s.id || at.left.length !== spots.length) {
+        const byX = spots.map((_, i) => i).filter((i) => !small || i < 6).sort((a, b) => spots[a].x - spots[b].x);
+        side.current = { id: s.id, left: spots.map((_, i) => byX.indexOf(i) < byX.length / 2), y: spots.map((p) => p.y) };
+        return;
+      }
+      if (s.focus < 0) {
+        const l = shown.filter((i) => at.left[i]).sort((a, b) => spots[b].x - spots[a].x)[0], r = shown.filter((i) => !at.left[i]).sort((a, b) => spots[a].x - spots[b].x)[0];
+        if (l !== undefined && r !== undefined && spots[l].x - spots[r].x > W * 0.14) { at.left[l] = false; at.left[r] = true; for (const i of [l, r]) { at.y[i] = spots[i].y; tags.current[i]!.animate([{ opacity: 0 }, { opacity: 1 }], 350); } }
+      }
+      for (const left of [true, false]) {
+        const column = shown.filter((i) => at.left[i] === left).sort((a, b) => spots[a].y - spots[b].y), tall = column.map((i) => tags.current[i]!.offsetHeight);
+        const tops: number[] = [];
+        column.forEach((i, n) => { tops[n] = Math.max(spots[i].y - tall[n] / 2, n ? tops[n - 1] + tall[n - 1] + GAP : 4); });
+        for (let n = column.length - 1, floor = H - 4; n >= 0; n--) { tops[n] = Math.min(tops[n], floor - tall[n]); floor = tops[n] - GAP; }
+        column.forEach((i, n) => {
+          const el = tags.current[i]!, w = el.offsetWidth, y = (at.y[i] += (tops[n] - at.y[i]) * glide), x = left ? 4 : W - w - 4, line = lines.current[i]?.firstElementChild, dot = lines.current[i]?.lastElementChild, p = spots[i];
+          el.dataset.side = left ? "left" : "right";
+          el.style.transform = `translate(${x.toFixed(1)}px, ${y.toFixed(1)}px)`;
+          line?.setAttribute("d", `M${(left ? x + w + 1 : x - 1).toFixed(1)} ${(y + tall[n] / 2).toFixed(1)}L${p.x.toFixed(1)} ${p.y.toFixed(1)}`);
+          dot?.setAttribute("cx", p.x.toFixed(1)); dot?.setAttribute("cy", p.y.toFixed(1));
         });
-      } });
+      }
+      spots.forEach((_, i) => { const off = shown.includes(i) ? "0" : "1"; if (tags.current[i]) tags.current[i]!.dataset.off = off; if (lines.current[i]) lines.current[i]!.dataset.off = off; });
+    };
+    try {
+      it.current = new Solid(canvas.current!, model, { count: small ? Math.min(count, 34000) : count, shift, paper: SUBJECTS[model.subject].paper, onLabels: place });
     } catch { setFlat(true); }
     return () => { it.current?.destroy(); it.current = null; };
   }, []); // eslint-disable-line react-hooks/exhaustive-deps -- made once; the effects below change it
 
-  useEffect(() => { it.current?.show(model); }, [model]);
+  useEffect(() => { const s = it.current; if (s) { s.show(model); s.paper = SUBJECTS[model.subject].paper; } }, [model]);
   useEffect(() => { const s = it.current; if (!s) return; s.focus = focus; s.open = open; s.lab = lab; s.clarity = clarity; if (shift) s.shift = shift; s.wake(); }, [focus, open, lab, clarity, shift, model]);
   useEffect(() => { // the wheel zooms only where the model has the page to itself; it needs a listener that may stop the page scrolling
     const el = box.current;
@@ -76,10 +90,10 @@ export default function SolidView({ model, hi = false, focus = -1, onFocus, open
     <div ref={box} className={`solid ${className}`} style={hold ? { touchAction: "none" } : undefined} onPointerDown={down} onPointerMove={move} onPointerUp={up} onPointerCancel={up}
       tabIndex={hold ? 0 : undefined} role={hold ? "group" : undefined} aria-label={hold ? `${say(model.name, hi)}. ${hi ? "तीर कुंजियों से घुमाएँ" : "Turn it with the arrow keys"}` : undefined} onKeyDown={hold ? keys : undefined}>
       <canvas ref={canvas} aria-hidden hidden={flat} />
-      {flat && <img src={`/models/${model.id}.webp`} alt={say(model.name, hi)} className="absolute inset-0 h-full w-full object-contain [mask-image:radial-gradient(closest-side,#000_62%,transparent)]" />}
+      {flat && <img src={`/models/${model.id}.webp`} alt={say(model.name, hi)} className="absolute inset-0 h-full w-full object-contain" />}
+      {labels && !flat && <svg aria-hidden>{model.parts.map((_, i) => <g key={`${model.id}${i}`} ref={(el) => { lines.current[i] = el; }} data-off="1"><path /><circle r="2.5" /></g>)}</svg>}
       {labels && !flat && model.parts.map((p, i) => (
-        <button key={`${model.id}${i}`} type="button" ref={(el) => { tags.current[i] = el; }} data-off="1" className="tag" aria-pressed={focus === i} tabIndex={-1}
-          style={{ "--c": p.colour } as React.CSSProperties} onClick={() => onFocus?.(focus === i ? -1 : i)}>{say(p.name, hi)}</button>
+        <button key={`${model.id}${i}`} type="button" ref={(el) => { tags.current[i] = el; }} data-off="1" className="tag" aria-pressed={focus === i} tabIndex={-1} onClick={() => onFocus?.(focus === i ? -1 : i)}>{say(p.name, hi)}</button>
       ))}
       {children}
     </div>

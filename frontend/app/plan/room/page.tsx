@@ -61,7 +61,7 @@ export default function RoomPlan() {
         <form onSubmit={make} aria-busy={busy}>
           <h1>One teacher, several classes</h1>
           <p className="lead mt-4 max-w-xl">One topic for the whole room, at the depth each class needs. See who works on their own, and who you sit with.</p>
-          <div className="ask-row on-night mt-7">
+          <div className="ask-row mt-7">
             <span className="flex min-w-0 flex-1"><input value={topic} onChange={(e) => setTopic(e.target.value)} maxLength={120} placeholder="Name a topic" aria-label="Topic" aria-invalid={!!error} aria-describedby="room-error" autoComplete="off" /><MicButton mic={{ ...mic, flip: () => mic.flip(localeOf(lang)) }} label="Say the topic" /></span>
             <ProgressButton busy={busy} k={k} step={k > 0.6 ? "Giving every class its turn with you" : "Finding work for each class"}>Plan it</ProgressButton>
           </div>

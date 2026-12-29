@@ -1,5 +1,5 @@
 import type { Metadata, Viewport } from "next";
-import { Atkinson_Hyperlegible_Next } from "next/font/google";
+import { Anek_Devanagari, Anek_Latin, Atkinson_Hyperlegible_Next } from "next/font/google";
 import Link from "next/link";
 import Everywhere from "@/components/Everywhere";
 import Mark from "@/components/Mark";
@@ -11,8 +11,11 @@ import Tour from "@/components/Tour";
 import { BottomNav, ThemeButton, TopLinks } from "@/components/SiteNav";
 import "./globals.css";
 
-// One family, drawn by the Braille Institute so that every letter stays distinct from the back of a room.
+// Reading: drawn by the Braille Institute so that every letter stays distinct from the back of a room.
 const atkinson = Atkinson_Hyperlegible_Next({ subsets: ["latin"], variable: "--font-atkinson", adjustFontFallback: false });
+// Headings: Anek, by Ek Type in Mumbai, narrow and heavy like the titles on printed school charts, and drawn for Indian scripts as well.
+const anek = Anek_Latin({ subsets: ["latin"], axes: ["wdth"], variable: "--font-anek" });
+const anekHi = Anek_Devanagari({ subsets: ["devanagari"], axes: ["wdth"], variable: "--font-anek-hi", preload: false });
 
 export const metadata: Metadata = {
   metadataBase: new URL("https://mindstage-ai.vercel.app"),
@@ -24,21 +27,21 @@ export const metadata: Metadata = {
 };
 
 export const viewport: Viewport = {
-  themeColor: [{ media: "(prefers-color-scheme: light)", color: "#ffffff" }, { media: "(prefers-color-scheme: dark)", color: "#131017" }], viewportFit: "cover",
+  themeColor: [{ media: "(prefers-color-scheme: light)", color: "#d2dcd1" }, { media: "(prefers-color-scheme: dark)", color: "#1d2b29" }], viewportFit: "cover",
 };
 
-// Runs before the first paint, so a saved choice of light or dark never flashes the other one.
-const THEME = `try{var t=localStorage.getItem("mindstage-theme");if(t)document.documentElement.dataset.theme=t}catch(e){}`;
+// Runs before the first paint: a saved choice of light or dark never flashes the other one, and the sun stands where it is at this hour.
+const THEME = `var d=document.documentElement,h=new Date().getHours();d.style.setProperty("--sun-x",Math.max(0,Math.min(100,(h-7)*10))+"%");try{var t=localStorage.getItem("mindstage-theme");if(t)d.dataset.theme=t}catch(e){}`;
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
-    <html lang="en" className={atkinson.variable} suppressHydrationWarning>
+    <html lang="en" className={`${atkinson.variable} ${anek.variable} ${anekHi.variable}`} suppressHydrationWarning>
       <head><script dangerouslySetInnerHTML={{ __html: THEME }} /></head>
       <body className="min-h-screen font-sans antialiased">
         <a href="#main" className="skip">Skip to content</a>
         <header className="relative z-30 pt-[env(safe-area-inset-top)]">
           <nav aria-label="MindStage" className="mx-auto flex h-16 max-w-[1240px] items-center gap-3 px-5">
-            <Link href="/" className="flex min-h-11 items-center gap-2.5 text-[1.3rem] font-bold tracking-tight" aria-label="MindStage home"><Mark />MindStage</Link>
+            <Link href="/" className="flex min-h-11 items-center gap-2.5 font-sign text-[1.7rem] font-bold [font-stretch:84%]" aria-label="MindStage home"><Mark />MindStage</Link>
             <div className="ml-auto flex items-center gap-1">
               <ServerStatus />
               <Search />
@@ -48,13 +51,13 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
           </nav>
         </header>
         <main id="main" className="mx-auto max-w-[1240px] px-5 pb-16">{children}</main>
-        <footer className="mx-auto flex max-w-[1240px] flex-wrap justify-between gap-x-6 gap-y-2 px-5 py-9 text-[15px] text-soft print:hidden">
+        <footer className="border-t-[6px] border-(--oxide) bg-(--dado) text-[15px] text-white print:hidden"><div className="mx-auto flex max-w-[1240px] flex-wrap justify-between gap-x-6 gap-y-2 px-5 py-8">
           <p>Built by Arslan Khan</p>
           <p className="flex gap-5">
-            <Link href="/privacy" className="underline underline-offset-4 hover:text-ink">What we keep</Link>
-            <a href="https://github.com/ArslanML-Dev/mindstage" className="underline underline-offset-4 hover:text-ink">Source code</a>
+            <Link href="/privacy" className="underline underline-offset-4 hover:decoration-2">What we keep</Link>
+            <a href="https://github.com/ArslanML-Dev/mindstage" className="underline underline-offset-4 hover:decoration-2">Source code</a>
           </p>
-        </footer>
+        </div></footer>
         <BottomNav />
         <Offline />
         <Toasts />

@@ -225,7 +225,7 @@ function Session({ cards, who, onDone }: { cards: PlanCard[]; who: { name: strin
         <TopicPicture key={step} name={card.concept} visual={card.visual} start={0.2} clarity={picked === null ? 0.35 : right ? 1 : 0.35} count={4200} className="max-md:mx-auto max-md:max-w-[min(240px,60vw)]" />
         <QuizCard key={`q${step}`} topic={card.concept} q={card.mcq} order={order} picked={picked} onPick={pick}>
           <p><b className="block text-[1.2rem]">{right ? "That's right" : "Not this time"}</b>{card.mcq.why}</p>
-          {!right && <div className="rounded-[20px] bg-raise p-5"><p>{card.story}</p>{card.analogy && <p className="mt-2 text-soft">{card.analogy}</p>}</div>}
+          {!right && <div className="rounded-2xl bg-raise p-5"><p>{card.story}</p>{card.analogy && <p className="mt-2 text-soft">{card.analogy}</p>}</div>}
           {!right && who && <MistakeCoach card={card} choice={picked!} />}
           {saveError ? (
             <p className="text-warn" role="alert">This answer wasn&apos;t saved. {saveError}{" "}<button onClick={() => save(card, picked!)} className="underline underline-offset-4">Save it again</button></p>
@@ -316,7 +316,7 @@ function YourData({ who, onForgotten }: { who: { name: string; key: string }; on
       </div>
       {show && <p className="mt-2">Anyone with this code can open your progress, so don&apos;t post it.</p>}
       {sure && (
-        <div className="mt-4 rounded-[20px] bg-raise p-5">
+        <div className="mt-4 rounded-2xl bg-raise p-5">
           <p className="text-ink">Delete your progress for good?</p>
           <p className="mt-1">Your revision history goes, and your name comes off your class answers. This can&apos;t be undone.</p>
           <div className="mt-3 flex flex-wrap gap-3">

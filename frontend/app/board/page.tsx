@@ -44,7 +44,7 @@ export default function NewBoard() {
         <h1>What are you teaching today?</h1>
         <p className="lead mt-4 max-w-xl">You get a lesson for the classroom board in under a minute. Students only need to watch.</p>
         <form onSubmit={(e) => { e.preventDefault(); void make({ topic, notes, file, level, website }); }} className="mt-7">
-          <div className="ask-row on-night">
+          <div className="ask-row">
             <span className="flex min-w-0 flex-1"><input value={topic} onChange={(e) => setTopic(e.target.value)} maxLength={120} placeholder="Type a topic" aria-label="Topic" aria-invalid={!!error} aria-describedby="topic-error" autoComplete="off" /><MicButton mic={mic} label="Say the topic" /></span>
             <button className="btn">Make the lesson</button>
           </div>
@@ -57,6 +57,7 @@ export default function NewBoard() {
           <p className="mb-2 mt-6 text-soft">Who is it for?</p>
           <LevelPicker value={level} onChange={setLevel} />
           <button type="button" onClick={() => setMore(!more)} aria-expanded={more} className="mt-3 min-h-11 text-soft underline underline-offset-4 hover:text-ink">{more ? "Just use a topic" : "Use my own notes"}</button>
+          <p className="mt-2 text-soft">Students on their own phones or laptops? <Link href="/teach" className="link">Start a live class</Link></p>
           <input type="text" name="website" value={website} onChange={(e) => setWebsite(e.target.value)} tabIndex={-1} autoComplete="off" aria-hidden className="absolute -left-[9999px] h-0 w-0 opacity-0" />
         </form>
       </SceneHead>
@@ -78,7 +79,6 @@ export default function NewBoard() {
           </ul>
         </section>
       )}
-      <p className="mt-14 border-t border-line pt-6 text-soft">Students on their own phones or laptops? <Link href="/teach" className="link">Start a live class</Link></p>
     </>
   );
 }

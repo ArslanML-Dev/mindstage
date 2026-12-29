@@ -107,7 +107,7 @@ export default function SignInPage() {
 
       <form onSubmit={submit} className="space-y-5">
         {mode !== "reset" && (
-          <Glide role="group" aria-label="Sign in or create an account" className="grid grid-cols-2 rounded-[14px] bg-raise p-1">
+          <Glide role="group" aria-label="Sign in or create an account" className="grid grid-cols-2 rounded-xl bg-raise p-1">
             {(["in", "up"] as const).map((m) => (
               <button key={m} type="button" aria-pressed={mode === m} onClick={() => change(m)}
                 className="min-h-11 rounded-xl font-semibold text-soft hover:text-ink">
@@ -122,7 +122,7 @@ export default function SignInPage() {
               <legend className="font-semibold">How will you use MindStage?</legend>
               <div className="mt-1.5 grid grid-cols-2 gap-3">
                 {ROLES.map(([value, label, about]) => (
-                  <label key={value} className={`press cursor-pointer rounded-[14px] border-[1.5px] px-4 py-3 has-focus-visible:outline-2 has-focus-visible:outline-offset-2 has-focus-visible:outline-main ${role === value ? "border-main" : "border-line hover:border-ink"}`}>
+                  <label key={value} className={`press cursor-pointer rounded-xl border-[1.5px] px-4 py-3 has-focus-visible:outline-2 has-focus-visible:outline-offset-2 has-focus-visible:outline-main ${role === value ? "border-main" : "border-line hover:border-ink"}`}>
                     <input type="radio" name="role" value={value} checked={role === value} onChange={() => { setRole(value); setError(""); }} className="sr-only" />
                     <span className="block font-semibold">{label}</span>
                     <span className="mt-0.5 block text-[15px] text-soft">{about}</span>
@@ -147,7 +147,7 @@ export default function SignInPage() {
           </div>
         )}
         <input type="text" name="website" value={website} onChange={(e) => setWebsite(e.target.value)} tabIndex={-1} autoComplete="off" aria-hidden className="absolute -left-[9999px] h-0 w-0 opacity-0" />
-        {error && <p className="rounded-[14px] border-[1.5px] border-bad px-4 py-3 text-[15px]" role="alert">{error}</p>}
+        {error && <p className="rounded-xl border-[1.5px] border-bad px-4 py-3 text-[15px]" role="alert">{error}</p>}
         <Submit busy={busy}>{mode === "in" ? "Sign in" : mode === "up" ? "Create account" : "Save and sign in"}</Submit>
         <div className="text-center text-[15px] text-soft">
           {mode === "up" ? <p>We use your email only to sign you in. <Link href="/privacy" className="underline underline-offset-4 hover:text-ink">What we keep</Link></p>

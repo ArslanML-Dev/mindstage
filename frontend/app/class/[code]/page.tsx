@@ -235,7 +235,7 @@ export default function StudentView({ params }: { params: Promise<{ code: string
       </div>
 
       {idx === lesson.scenes.length - 1 && results.length > 0 && (
-        <section className="rise mt-12 flex flex-wrap items-center justify-between gap-5 rounded-[20px] bg-raise p-6 sm:p-8">
+        <section className="rise mt-12 flex flex-wrap items-center justify-between gap-5 rounded-2xl bg-raise p-6 sm:p-8">
           <p className="text-xl font-semibold tracking-tight">
             {score === results.length ? "All right so far. A few questions a day will keep it that way."
               : `You missed ${results.length - score}. ${results.length - score === 1 ? "It's" : "They're"} already in your plan.`}
@@ -268,7 +268,7 @@ export default function StudentView({ params }: { params: Promise<{ code: string
       </section>
 
       {work && <AtWork topic={lesson.topic} lang={lang} onClose={closeWork} />}
-      {toast && <div role="status" className="rise fixed inset-x-0 bottom-6 z-40 mx-auto w-fit max-w-[90vw] rounded-[14px] bg-ink px-5 py-3 text-center font-medium text-page">{toast}</div>}
+      {toast && <div role="status" className="rise fixed inset-x-0 bottom-6 z-40 mx-auto w-fit max-w-[90vw] rounded-xl bg-ink px-5 py-3 text-center font-medium text-page">{toast}</div>}
     </div>
   );
 }
