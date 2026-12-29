@@ -28,7 +28,7 @@ In their own language, from what they already know, with or without internet.
 | **Answers the class** | Anyone can ask the board out loud. It answers only from today's notes and shows the lines it used. |
 | **Prepares the teacher** | For each idea: what to say, what to ask, and the mistake to expect. |
 | **Explains a mistake** | Why that exact wrong answer is wrong, with a new question on the same idea. |
-| **Speaks** | The board reads aloud, and any lesson can be read, printed or played as a story in 12 languages: English and 11 Indian ones. |
+| **Speaks** | The board reads aloud, and any lesson can be read, printed or played as a story in 12 languages: English and 11 Indian ones. Students can ask by voice in any of them, and the answer comes back in the same language. |
 
 ## Before and between classes
 

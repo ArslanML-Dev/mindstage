@@ -28,7 +28,7 @@ Most classes don't allow phones, so the lesson is sized for the back row. The bo
 
 - **Draw on anything.** Every picture is a whiteboard, and "Everyone draws" puts the whole class's sheets on one wall.
 - **Open it in 3D.** [Explore](https://mindstage-ai.vercel.app/explore) has 14 models, from a heart to the solar system.
-- **Learn in your language.** Lessons, questions and handouts come in 11 Indian languages, with the English terms kept beside them.
+- **Learn in your language.** Lessons, questions and handouts come in 11 Indian languages, with the English terms kept beside them. Students can ask by voice too, and the answer comes back in their language.
 - **Teach online too.** Students scan a code, and every phone changes scene at the same moment.
 
 <h3 align="center">

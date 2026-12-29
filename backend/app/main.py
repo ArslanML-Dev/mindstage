@@ -24,7 +24,7 @@ from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
-from . import accounts, ai, cache, housekeeping, languages, marks, observe, pools, progress, rag, ratelimit, school, sheets, study, whiteboard
+from . import accounts, ai, cache, hear, housekeeping, languages, marks, observe, pools, progress, rag, ratelimit, school, sheets, study, whiteboard
 from .accounts import current_user, owns, student_identity, user_for_access
 from .config import get_settings
 from .db import Answer, Classroom, Doubt, Lesson, NoteChunk, NotePage, Review, SessionLocal, User, engine as database, get_db, now, release
@@ -78,6 +78,7 @@ app.include_router(whiteboard.router)
 app.include_router(study.router)
 app.include_router(school.router)
 app.include_router(languages.router)
+app.include_router(hear.router)
 app.include_router(marks.router)
 
 CODE_ALPHABET = string.ascii_uppercase.replace("O", "").replace("I", "") + "23456789"
@@ -315,15 +316,16 @@ async def ask(code: str, body: AskIn, x_student_key: str | None = Header(None),
               user: User | None = Depends(current_user)):
     ratelimit.check("ask", code.upper())
     student = user.name if user else clean_name(body.student)
+    in_lang = () if body.lang == "en" else (body.lang,)  # English keeps the keys it had
 
     def work():
         with SessionLocal() as db:
             room = get_classroom(code, db)
-            key = cache.make_key("ask", room.id, room.lesson.id if room.lesson else 0, normalise(body.question))
+            key = cache.make_key("ask", room.id, room.lesson.id if room.lesson else 0, normalise(body.question), *in_lang)
             with cache.turn(db, key) as out:
                 if out is None:
                     hits = rag.search(db, room.id, body.question)
-                    text = ai.answer(body.question, [c.text for c, _ in hits])
+                    text = ai.answer(body.question, [c.text for c, _ in hits], languages.NAMES[body.lang])
                     sources = [Source(position=c.position, text=c.text[:300], score=s) for c, s in hits]
                     out = AskOut(answer=text, sources=sources).model_dump()
                     if hits:
@@ -358,13 +360,14 @@ async def explain(code: str, body: ExplainIn):
             lesson = LessonSchema.model_validate(room.lesson.content)
             if body.scene >= len(lesson.scenes):
                 raise HTTPException(422, "That scene doesn't exist.")
-            key = cache.make_key("explain", room.lesson.id, body.scene, body.style)
+            key = cache.make_key("explain", room.lesson.id, body.scene, body.style, *(() if body.lang == "en" else (body.lang,)))
             with cache.turn(db, key) as hit:
                 if hit:
                     return hit["text"], hit["engine"]
                 sc = lesson.scenes[body.scene]
                 hits = rag.search(db, room.id, f"{sc.title}. {sc.story}", k=3)
-                text, engine = ai.explain(body.style, sc.title, sc.story, sc.analogy, [c.text for c, _ in hits])
+                text, engine = ai.explain(body.style, sc.title, sc.story, sc.analogy, [c.text for c, _ in hits],
+                                          languages.NAMES[body.lang])
                 cache.put(db, key, {"text": text, "engine": engine})
                 return text, engine
 
