@@ -36,7 +36,7 @@ export default function MistakeCoach({ card, choice }: { card: PlanCard; choice:
   }
   const q = out.question;
   return (
-    <div className="rise rounded-[20px] bg-raise p-5">
+    <div className="rise rounded-2xl bg-raise p-5">
       <p className="text-[1.08rem]">{out.mixup}</p>
       {q && (
         <div className="mt-5">

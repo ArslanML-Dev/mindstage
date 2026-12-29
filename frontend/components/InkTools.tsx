@@ -23,7 +23,7 @@ export default function InkTools({ ink, onInk, undo, redo, clear, children }: Pr
         <div className="relative">
           <button type="button" onClick={() => { set({ tool: shape }); setShapes(!shapes); }} aria-pressed={isShape} aria-expanded={shapes} aria-label="Shapes" title="Shapes" className="tool !px-2.5"><Icon name={shape as IconName} /></button>
           {shapes && (
-            <div className="rise absolute bottom-full left-1/2 z-20 mb-2 flex -translate-x-1/2 gap-0.5 rounded-[14px] border-[1.5px] border-line bg-page p-1">
+            <div className="rise absolute bottom-full left-1/2 z-20 mb-2 flex -translate-x-1/2 gap-0.5 rounded-xl border-[1.5px] border-line bg-page p-1">
               {SHAPES.map(([s, name]) => <button key={s} type="button" onClick={() => { setShape(s); set({ tool: s }); setShapes(false); }} aria-label={name} title={name} aria-pressed={ink.tool === s} className="tool !px-2.5"><Icon name={s as IconName} /></button>)}
             </div>
           )}

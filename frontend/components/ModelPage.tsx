@@ -4,15 +4,15 @@ import { useEffect, useRef, useState } from "react";
 import Icon from "./Icon";
 import LiquidHeart from "./LiquidHeart";
 import ModelCard from "./ModelCard";
-import SolidView, { skyOf } from "./SolidView";
+import SolidView, { paperOf } from "./SolidView";
 import { modelById, MODELS, say } from "@/lib/models";
 import { savePoster } from "@/lib/poster";
 import { useHindi, useSaved } from "@/lib/saved";
-import type { Solid } from "@/lib/solid";
+import { inkOf, type Solid } from "@/lib/solid";
 import { toast } from "@/lib/toast";
 import { useTour } from "@/lib/useTour";
 
-const MIDDLE: [number, number, number] = [0, 0.07, 0.78];
+const MIDDLE: [number, number, number] = [0, 0.1, 0.68];
 
 /** One model with the page to itself: turn it, open it, change it, hear it explained, or find the parts from memory. */
 export default function ModelPage({ id }: { id: string }) {
@@ -48,11 +48,11 @@ export default function ModelPage({ id }: { id: string }) {
 
   return (
     <div lang={hi ? "hi" : undefined}>
-      <div ref={page} className="night under-header bleed !px-0" style={{ ...skyOf(model), "--gx": "66%" } as React.CSSProperties}>
+      <div ref={page} className="chart-page paper under-header bleed !px-0" style={paperOf(model)}>
         <div className="model-page !min-h-[calc(100svh-64px)]">
           <div className="model-side">
             <Link href="/explore" className="-ml-2 inline-flex min-h-11 items-center gap-1.5 self-start px-2 text-soft hover:text-ink max-lg:hidden"><Icon name="back" />{t("All models", "सभी मॉडल")}</Link>
-            <h1 className="mt-2 !text-[clamp(2.1rem,3.6vw,3.3rem)]">{say(model.name, hi)}</h1>
+            <h1 className="mt-2 !text-[clamp(2.6rem,4.6vw,4.4rem)] text-[#a3200f]">{say(model.name, hi)}</h1>
             <p className="mt-3 text-[1.1rem] leading-snug text-soft">{say(model.line, hi)}</p>
             {quiz ? (
               <div className="mt-7" aria-live="polite">
@@ -65,7 +65,7 @@ export default function ModelPage({ id }: { id: string }) {
             ) : (
               <ul className="-ml-3.5 mt-5">
                 {model.parts.map((p, i) => (
-                  <li key={p.name[0]}><button type="button" className="model-part" aria-expanded={focus === i} style={{ "--c": p.colour } as React.CSSProperties} onClick={() => touch(focus === i ? -1 : i)}>
+                  <li key={p.name[0]}><button type="button" className="model-part" aria-expanded={focus === i} style={{ "--c": inkOf(p.colour) } as React.CSSProperties} onClick={() => touch(focus === i ? -1 : i)}>
                     <i aria-hidden /><b className="font-semibold">{say(p.name, hi)}</b>{focus === i && <span className="rise mt-1 block pl-6 leading-snug text-soft">{say(p.fact, hi)}</span>}
                   </button></li>
                 ))}
@@ -87,7 +87,7 @@ export default function ModelPage({ id }: { id: string }) {
               <button type="button" onClick={() => solid.current && savePoster(model, solid.current.frame(), hi)} aria-label={t("Save a picture to share", "साझा करने के लिए चित्र")} title={t("Save a picture to share", "साझा करने के लिए चित्र")} className="tool"><Icon name="share" /></button>
               <button type="button" onClick={full} aria-label={t("Full screen", "पूरी स्क्रीन")} title={t("Full screen", "पूरी स्क्रीन")} className="tool max-sm:hidden"><Icon name="full" /></button>
             </div>
-            {!touched && <p className="pointer-events-none absolute inset-x-0 bottom-[104px] text-center text-[15px] text-soft max-lg:hidden">{t("Drag to turn. Tap a part.", "घुमाने के लिए खींचें। किसी भाग को छुएँ।")}</p>}
+            {!touched && <p className="pointer-events-none absolute inset-x-0 bottom-[104px] text-center text-[15px] max-lg:hidden">{t("Drag to turn. Tap a part.", "घुमाने के लिए खींचें। किसी भाग को छुएँ।")}</p>}
             {(model.open || model.lab) && <div className="absolute inset-x-5 bottom-3 mx-auto flex max-w-2xl gap-5 sm:gap-8 lg:inset-x-10 lg:bottom-6">
               {model.open && <label className="flex flex-1 flex-col justify-end"><span className="font-semibold">{say(model.open, hi)}</span><input type="range" min={0} max={100} value={open * 100} onChange={(e) => { if (!open && model.still) solid.current?.face(); setOpen(+e.target.value / 100); setTouched(true); }} style={{ "--at": `${open * 100}%` } as React.CSSProperties} /></label>}
               {model.lab && <label className="block flex-1"><span className="flex justify-between gap-x-2 max-sm:flex-col max-sm:leading-tight"><b className="font-semibold">{say(model.lab.label, hi)}</b><span className="text-soft tabular-nums">{model.lab.read ? say(model.lab.read(lab), hi) : ""}</span></span>
@@ -98,7 +98,7 @@ export default function ModelPage({ id }: { id: string }) {
       </div>
       <section className="pt-14">
         <h2>{t("Look at these next", "आगे ये देखें")}</h2>
-        <div className="rail mt-6 pb-4">{near.map((m) => <ModelCard key={m.id} model={m} hi={hi} />)}</div>
+        <div className="rail pb-6">{near.map((m) => <ModelCard key={m.id} model={m} hi={hi} />)}</div>
       </section>
     </div>
   );

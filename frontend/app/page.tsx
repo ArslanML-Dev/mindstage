@@ -1,4 +1,4 @@
-import { ClarityRow, FirstModels, Hero, Pictures, Tasks, TryBoard } from "@/components/Home";
+import { ClarityRow, FirstModels, Hero, Pictures, TryBoard } from "@/components/Home";
 
 const HELPS = [
   ["Reads your handwriting", "Photograph a notebook page or bring a PDF, and it can be taught."],
@@ -30,8 +30,8 @@ const GAPS: { does: string; how: string; go: [string, string]; why: string; sour
 
 const Dots = ({ n, children }: { n: number; children: React.ReactNode }) => (
   <figure>
-    <div className="grid grid-cols-10 gap-[5px]" aria-hidden>{Array.from({ length: 100 }, (_, i) => <i key={i} className={`aspect-square rounded-full ${i < n ? "bg-white" : "bg-white/20"}`} />)}</div>
-    <figcaption className="mt-4 leading-snug"><b className="block text-[clamp(2.4rem,5vw,4rem)] font-semibold leading-none tracking-tight">{n}</b> {children}</figcaption>
+    <div className="grid grid-cols-10 gap-[5px]" aria-hidden>{Array.from({ length: 100 }, (_, i) => <i key={i} className={`aspect-square rounded-full ${i < n ? "bg-[#ffd95e]" : "bg-white/20"}`} />)}</div>
+    <figcaption className="mt-4 leading-snug"><b className="block text-[clamp(2.4rem,5vw,4rem)] font-sign font-bold leading-none">{n}</b> {children}</figcaption>
   </figure>
 );
 
@@ -39,16 +39,15 @@ export default function Home() {
   return (
     <>
       <Hero />
-      <Tasks />
       <FirstModels />
       <Pictures />
       <TryBoard />
 
       <section>
-        <h2 className="!text-[clamp(1.9rem,3.6vw,3.1rem)]">Every answer has somewhere to go</h2>
+        <h2 className="big">Every answer has somewhere to go</h2>
         <div className="mt-12 grid items-center gap-8 lg:grid-cols-[1fr_2.5fr] lg:gap-20">
           <div>
-            <h3 className="!text-[1.45rem]">Teachers see what to teach again</h3>
+            <h3 className="!text-[1.7rem]">Teachers see what to teach again</h3>
             <p className="mt-3 text-soft">The fuzzier the drawing, the fewer students got it. This is a sample class.</p>
             <a href="/teach/overview?sample" className="btn-2 mt-6">See a class report</a>
           </div>
@@ -57,7 +56,7 @@ export default function Home() {
         </div>
         <div className="mt-16 grid items-center gap-8 lg:grid-cols-[1fr_2.5fr] lg:gap-20">
           <div>
-            <h3 className="!text-[1.45rem]">Students watch it come clear</h3>
+            <h3 className="!text-[1.7rem]">Students watch it come clear</h3>
             <p className="mt-3 text-soft">What they missed comes back as a few questions, further apart each time.</p>
             <a href="/me?sample" className="btn-2 mt-6">See a student&apos;s progress</a>
           </div>
@@ -67,11 +66,11 @@ export default function Home() {
       </section>
 
       <section className="pt-20 md:pt-32">
-        <h2 className="max-w-[17em] !text-[clamp(1.9rem,3.6vw,3.1rem)]">Every student can follow the lesson</h2>
+        <h2 className="max-w-[17em] big">Every student can follow the lesson</h2>
         <div className="mt-10">
           {GAPS.map((g) => (
             <div key={g.does} className="grid gap-x-20 gap-y-4 border-t border-line py-8 lg:grid-cols-2">
-              <div><h3 className="!text-[1.45rem]">{g.does}</h3><p className="mt-2">{g.how}</p><a href={g.go[0]} className="link mt-1 inline-block py-2.5">{g.go[1]}</a></div>
+              <div><h3 className="!text-[1.7rem]">{g.does}</h3><p className="mt-2">{g.how}</p><a href={g.go[0]} className="link mt-1 inline-block py-2.5">{g.go[1]}</a></div>
               <p className="text-soft lg:pt-1">{g.why} <a href={g.source[0]} className="underline underline-offset-4 hover:text-ink">{g.source[1]}</a></p>
             </div>
           ))}
@@ -79,18 +78,18 @@ export default function Home() {
       </section>
 
       <section className="py-20 md:py-32">
-        <h2 className="!text-[clamp(1.9rem,3.6vw,3.1rem)]">What else it does in a class</h2>
+        <h2 className="big">What else it does in a class</h2>
         <dl className="mt-10 grid gap-x-16 sm:grid-cols-2">
           {HELPS.map(([name, text]) => (
-            <div key={name} className="border-t border-line py-6"><dt className="text-xl font-semibold tracking-tight">{name}</dt><dd className="mt-1.5 text-soft">{text}</dd></div>
+            <div key={name} className="border-t border-line py-6"><dt className="font-sign text-[1.6rem] font-bold leading-tight [font-stretch:86%]">{name}</dt><dd className="mt-1.5 text-soft">{text}</dd></div>
           ))}
         </dl>
       </section>
 
-      <section className="bleed -mb-16 bg-band py-16 text-white md:py-28">
+      <section className="bleed -mb-16 border-t-[6px] border-(--oxide) bg-band py-16 text-white md:py-28">
         <div className="grid items-center gap-12 md:grid-cols-[1fr_1.1fr] md:gap-24">
           <div>
-            <h2 className="!text-[clamp(1.9rem,3.6vw,3.1rem)]">Fewer students fail when they take part</h2>
+            <h2 className="big">Fewer students fail when they take part</h2>
             <p className="mt-5 max-w-[34em] text-[1.1rem]">Across 225 studies of science, engineering and maths courses, 34% failed with lectures alone and 22% failed with active learning.{" "}
               <a className="underline underline-offset-4" href="https://doi.org/10.1073/pnas.1319030111">Freeman and others, PNAS 2014</a></p>
           </div>

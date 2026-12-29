@@ -1,7 +1,7 @@
 /* A page of the teacher's own notes, in sheet units (1200 x 900), and parts of a picture arriving one by one. */
 .note-page { display: grid; align-content: start; width: 1200px; height: 900px; padding: 72px 84px 40px; font-size: 40px; line-height: 1.38; }
 .note-page > * + * { margin-top: 20px; }
-.note-page .note-h { font-size: 60px; line-height: 1.12; letter-spacing: -.02em; text-wrap: balance; }
+.note-page .note-h { font-size: 60px; line-height: 1.05; text-wrap: balance; }
 .note-page .note-h:not(:first-child) { margin-top: 40px; }
 .note-li { position: relative; padding-left: 52px; }
 .note-li::before { content: ""; position: absolute; left: 4px; top: .4em; width: 24px; height: 24px; border-radius: 50%; background: var(--c); }

@@ -314,7 +314,7 @@ export default function Board({ params }: { params: Promise<{ code: string }> })
       {pointing && <div ref={dot} className="pointer-events-none absolute left-0 top-0 z-20 hidden h-[clamp(28px,2.6vw,56px)] w-[clamp(28px,2.6vw,56px)] rounded-full border-4 border-page bg-main md:block" style={{ transform: "translate(calc(var(--x, 50vw) - 50%), calc(var(--y, 40vh) - 50%))" }} aria-hidden />}
 
       {(askOpen || showNotes || showQR || showRoom) && (
-        <aside data-pull className={`rise fixed inset-x-0 bottom-0 z-30 max-h-[78svh] overflow-y-auto rounded-t-[20px] border-t-[1.5px] border-line bg-page p-6 pb-[calc(24px+env(safe-area-inset-bottom))] sm:absolute sm:inset-x-auto sm:bottom-24 sm:right-[clamp(12px,3vw,56px)] sm:rounded-[20px] sm:border-[1.5px] sm:pb-6 sm:shadow-[0_18px_50px_#1f162826] ${askOpen ? "sm:w-[min(680px,60vw)]" : "sm:w-[min(460px,60vw)]"}`}
+        <aside data-pull className={`rise fixed inset-x-0 bottom-0 z-30 max-h-[78svh] overflow-y-auto rounded-t-2xl border-t-[1.5px] border-line bg-page p-6 pb-[calc(24px+env(safe-area-inset-bottom))] sm:absolute sm:inset-x-auto sm:bottom-24 sm:right-[clamp(12px,3vw,56px)] sm:rounded-2xl sm:border-[1.5px] sm:pb-6 sm:shadow-[0_18px_50px_#1f162826] ${askOpen ? "sm:w-[min(680px,60vw)]" : "sm:w-[min(460px,60vw)]"}`}
           role="dialog" aria-label={askOpen ? "Ask the board" : showNotes ? "Class notes" : showRoom ? "Class tools" : "Join code"}>
           <div className="grip" {...pull} aria-hidden />
           <button type="button" onClick={closePanels} aria-label="Close" className="icon-btn absolute right-3 top-3"><Icon name="close" /></button>
