@@ -1,7 +1,7 @@
 "use client";
 import { useEffect, useImperativeHandle, useRef, useState, type Ref } from "react";
 import { say, SUBJECTS, type Model } from "@/lib/models";
-import { Solid, type V3 } from "@/lib/solid";
+import { Solid, type Spot, type V3 } from "@/lib/solid";
 
 type Props = {
   model: Model; hi?: boolean; focus?: number; onFocus?: (part: number) => void; open?: number; lab?: number; clarity?: number; labels?: boolean;
@@ -13,25 +13,34 @@ const GAP = 7;
 
 /** A 3D model to turn with a finger or the mouse. Tap a part, or its name, to bring it forward. Without WebGL its picture is shown. */
 export default function SolidView({ model, hi = false, focus = -1, onFocus, open = 0, lab = 0.5, clarity = 1, labels = false, shift, hold = false, count = 64000, className = "", solid, children }: Props) {
-  const canvas = useRef<HTMLCanvasElement>(null), box = useRef<HTMLDivElement>(null), tags = useRef<(HTMLButtonElement | null)[]>([]), lines = useRef<(SVGGElement | null)[]>([]), side = useRef<{ id: string; left: boolean[]; y: number[] }>({ id: "", left: [], y: [] });
+  const canvas = useRef<HTMLCanvasElement>(null), box = useRef<HTMLDivElement>(null), tags = useRef<(HTMLButtonElement | null)[]>([]), lines = useRef<(SVGGElement | null)[]>([]), side = useRef<{ id: string; left: boolean[]; y: number[]; grain: number[]; seen?: boolean }>({ id: "", left: [], y: [], grain: [] });
   const it = useRef<Solid | null>(null), [flat, setFlat] = useState(false), held = useRef(new Map<number, [number, number]>()), moved = useRef(0);
   const state = useRef({ labels, focus, id: model.id }); state.current = { labels, focus, id: model.id };
   useImperativeHandle(solid, () => it.current!, []);
 
   useEffect(() => {
     const small = window.innerWidth < 800, glide = matchMedia("(prefers-reduced-motion: reduce)").matches ? 1 : 0.2;
-    /** Names stand in two columns, as on a printed chart, each with a line to its part. A name changes sides only when its part has clearly crossed over. */
-    const place = (spots: { x: number; y: number }[], settled: boolean) => {
+    /** Names stand in two columns, as on a printed chart, each with a line to its part. A name changes sides only when its part has clearly crossed over, and goes while its part is out of sight. */
+    const place = (spots: Spot[], settled: boolean) => {
       const s = state.current, at = side.current, W = box.current?.clientWidth ?? 0, H = box.current?.clientHeight ?? 0;
-      const shown = spots.map((_, i) => i).filter((i) => settled && tags.current[i] && s.labels && (s.focus < 0 ? !small || i < 6 : s.focus === i));
+      const shown = spots.map((_, i) => i).filter((i) => settled && spots[i].on && tags.current[i] && s.labels && (s.focus < 0 ? !small || i < 6 : s.focus === i));
       if (at.id !== s.id || at.left.length !== spots.length) {
         const byX = spots.map((_, i) => i).filter((i) => !small || i < 6).sort((a, b) => spots[a].x - spots[b].x);
-        side.current = { id: s.id, left: spots.map((_, i) => byX.indexOf(i) < byX.length / 2), y: spots.map((p) => p.y) };
+        side.current = { id: s.id, left: spots.map((_, i) => byX.indexOf(i) < byX.length / 2), y: spots.map((p) => p.y), grain: spots.map(() => -1) };
         return;
       }
+      const xs = shown.map((i) => spots[i].x), middle = (Math.min(...xs) + Math.max(...xs)) / 2;
+      for (const i of shown) {
+        if (at.grain[i] === spots[i].grain) continue;
+        if (at.grain[i] < 0) { at.y[i] = spots[i].y; if (at.seen) at.left[i] = spots[i].x < middle; }
+        else if (Math.hypot(spots[i].x - Number(lines.current[i]?.lastElementChild?.getAttribute("cx")), spots[i].y - Number(lines.current[i]?.lastElementChild?.getAttribute("cy"))) > 24) lines.current[i]?.animate([{ opacity: 0 }, { opacity: 1 }], 250); // the pointer has moved to another bit of its part
+      }
+      if (settled) { at.grain = spots.map((p) => p.grain); at.seen = true; }
       if (s.focus < 0) {
-        const l = shown.filter((i) => at.left[i]).sort((a, b) => spots[b].x - spots[a].x)[0], r = shown.filter((i) => !at.left[i]).sort((a, b) => spots[a].x - spots[b].x)[0];
-        if (l !== undefined && r !== undefined && spots[l].x - spots[r].x > W * 0.14) { at.left[l] = false; at.left[r] = true; for (const i of [l, r]) { at.y[i] = spots[i].y; tags.current[i]!.animate([{ opacity: 0 }, { opacity: 1 }], 350); } }
+        const cross = (i: number) => { at.left[i] = !at.left[i]; at.y[i] = spots[i].y; tags.current[i]!.animate([{ opacity: 0 }, { opacity: 1 }], 350); };
+        const lefts = shown.filter((i) => at.left[i]).sort((a, b) => spots[b].x - spots[a].x), rights = shown.filter((i) => !at.left[i]).sort((a, b) => spots[a].x - spots[b].x), l = lefts[0], r = rights[0];
+        if (Math.abs(lefts.length - rights.length) > 2) cross(lefts.length > rights.length ? l : r);
+        else if (l !== undefined && r !== undefined && spots[l].x - spots[r].x > W * 0.14) { cross(l); cross(r); }
       }
       for (const left of [true, false]) {
         const column = shown.filter((i) => at.left[i] === left).sort((a, b) => spots[a].y - spots[b].y), tall = column.map((i) => tags.current[i]!.offsetHeight);

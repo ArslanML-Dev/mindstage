@@ -5,6 +5,7 @@ What changed in MindStage, newest first. The numbers are pull requests.
 ## 29 December 2026
 - Teachers can see each student's work in a lesson and give a mark. A fixed rule suggests one and shows why; the student sees it only once it is saved.
 - A new look: a sunlit classroom wall with school science charts that turn, come apart and name their parts. The first page lets you take a chart apart straight away.
+- Every pointer on a 3D chart ends on a bit of its own part that can be seen, and a name goes while its part is out of sight.
 - A teacher's own notes go on the board as pages to draw on, with the photos in them. Pictures and notes can build up one part at a time, and the pens stay out for the whole lesson.
 - Docs: an index, an API page, a contributing guide and this changelog.
 
