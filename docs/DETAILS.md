@@ -154,7 +154,7 @@ What breaks first when a whole class shows up, and what I did about each ([full 
 | 60 students get the same question wrong | A question has only three wrong options, so explaining every mistake costs at most three Gemini calls for the whole class. |
 | Someone opens a class that isn't theirs | A class opens only for the account that owns it, or with its key if it was made without an account. |
 | A page script steals a session | The long-lived token is in an `HttpOnly`, `SameSite=Strict` cookie. Scripts only see a 15-minute token. |
-| The database leaks | Passwords are hashed with scrypt; session tokens, teacher tokens and student keys are stored as SHA-256 hashes, so a leaked table doesn't hand out anyone's access. |
+| The database leaks | Passwords are hashed with Argon2id; session tokens, teacher tokens and student keys are stored as SHA-256 hashes, so a leaked table doesn't hand out anyone's access. |
 
 **It runs anywhere without a key.** No `GEMINI_API_KEY` means a clearly labelled demo mode: a built-in lesson, hash embeddings, and rule-based teacher notes. That's how CI runs the whole test suite against a real Postgres with pgvector.
 
@@ -197,7 +197,7 @@ frontend/
   app/          /  ·  /board  ·  /board/[code]  ·  /teach  ·  /teach/[code]  ·  /teach/overview  ·  /me  ·  /join  ·  /class/[code] (+ /story, /revise, /handout)
   components/   scene and visual renderers
   lib/          REST client and WebSocket hook
-docs/           SYSTEM_DESIGN.md: scaling, caching, security
+docs/           README.md lists every page: features, system design, API, 3D library
 render.yaml     backend deploy
 .github/        CI: pytest, Docker build, Next.js build; keep-warm ping in school hours
 ```

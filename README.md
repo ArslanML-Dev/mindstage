@@ -6,7 +6,9 @@
   <b><a href="https://mindstage-ai.vercel.app">Open the app</a></b> &nbsp;·&nbsp;
   <a href="https://mindstage-ai.vercel.app/me?sample">Sample progress page</a> &nbsp;·&nbsp;
   <a href="docs/DETAILS.md">Every feature</a> &nbsp;·&nbsp;
-  <a href="docs/SYSTEM_DESIGN.md">System design</a>
+  <a href="docs/SYSTEM_DESIGN.md">System design</a> &nbsp;·&nbsp;
+  <a href="docs/README.md">All docs</a> &nbsp;·&nbsp;
+  <a href="CHANGELOG.md">Changelog</a>
 </p>
 
 > *“One teacher talks, a board fills up, and we spend the class copying instead of understanding.”*
@@ -98,6 +100,20 @@ It runs without a Gemini key, in a clearly labelled demo mode. Open `/teach` in 
 
 FastAPI, WebSockets, PostgreSQL with pgvector, Gemini, Next.js 16 and Docker. Every push is tested in [CI](.github/workflows/ci.yml). The [code map](docs/DETAILS.md#where-to-find-things) says where everything is.
 
+<details>
+<summary>What is in each folder</summary>
+
+| Folder | What is in it |
+|:--|:--|
+| [`backend/app/`](backend/app) | Routes, lesson writing, answers from the notes, live classes, accounts |
+| [`backend/tests/`](backend/tests) | Tests against a real Postgres with pgvector |
+| [`backend/alembic/`](backend/alembic) | Database migrations |
+| [`frontend/app/`](frontend/app) | One folder per page: board, teach, class, explore, plan, stuck |
+| [`frontend/components/`](frontend/components), [`frontend/lib/`](frontend/lib) | Shared parts, and the grain drawings |
+| [`docs/`](docs/README.md) | Features, system design, API and the 3D library |
+
+</details>
+
 <h3 align="center">
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset="docs/assets/headings/limits-dark.svg">
@@ -109,4 +125,7 @@ I haven't yet measured how often an answer finds the right passage in the notes,
 
 ---
 
-<p align="center">Designed and built by <a href="https://github.com/ArslanML-Dev">Arslan Khan</a>, with help from AI tools</p>
+<p align="center">
+  Designed and built by <a href="https://github.com/ArslanML-Dev">Arslan Khan</a>, with help from AI tools<br>
+  <a href="CONTRIBUTING.md">Contributing</a>
+</p>
