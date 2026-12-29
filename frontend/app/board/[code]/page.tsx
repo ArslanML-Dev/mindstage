@@ -10,6 +10,7 @@ import QRCode from "@/components/QRCode";
 import Icon, { type IconName } from "@/components/Icon";
 import { DrawWall } from "@/components/ClassDraws";
 import { FIRST_INK } from "@/components/InkTools";
+import ReadAloud from "@/components/ReadAloud";
 import RoomTools, { TimerChip, useTimer } from "@/components/RoomTools";
 import { BoardTools, Stage } from "@/components/Whiteboard";
 import { useAccount } from "@/lib/account";
@@ -17,6 +18,7 @@ import { api, type AskOut } from "@/lib/api";
 import { classKey } from "@/lib/classes";
 import { localeOf, nameOf, useSaid } from "@/lib/language";
 import { modelFor } from "@/lib/models";
+import { useListen } from "@/lib/listen";
 import { speak, voiceFor } from "@/lib/speak";
 import { toast } from "@/lib/toast";
 import { useDrawTask } from "@/lib/useDrawTask";
@@ -34,12 +36,6 @@ const ModelWall = dynamic(loadWall); // the 3D viewer loads when someone opens i
 const chosen = (name: string) => { try { const v = localStorage.getItem(`mindstage-${name}`); return v === null ? null : v === "yes"; } catch { return null; } };
 const choose = (name: string, on: boolean) => { try { localStorage.setItem(`mindstage-${name}`, on ? "yes" : "no"); } catch { /* storage blocked */ } };
 
-type Recognition = {
-  lang: string; interimResults: boolean; start(): void; stop(): void;
-  onresult: ((e: { results: ArrayLike<ArrayLike<{ transcript: string }>> }) => void) | null;
-  onend: (() => void) | null; onerror: (() => void) | null;
-};
-type RecognitionCtor = new () => Recognition;
 
 /**
  * The classroom board: one idea at a time, big enough for the back row. Keyboard (or a clicker) moves on, the
@@ -77,12 +73,10 @@ export default function Board({ params }: { params: Promise<{ code: string }> })
   const [question, setQuestion] = useState("");
   const [answer, setAnswer] = useState<AskOut | null>(null);
   const [asking, setAsking] = useState(false);
-  const [listening, setListening] = useState(false);
   const [askError, setAskError] = useState("");
   const [origin, setOrigin] = useState("");
   const stage = useRef<HTMLDivElement>(null);
   const dot = useRef<HTMLDivElement>(null);
-  const rec = useRef<Recognition | null>(null);
 
   useEffect(() => { setToken(classKey(code)); setOrigin(window.location.origin); }, [code, account?.email]);
   const board = useRef<ReturnType<typeof useInk>>(null!), draws = useRef<ReturnType<typeof useDrawTask>>(null!);
@@ -187,6 +181,7 @@ export default function Board({ params }: { params: Promise<{ code: string }> })
     dot.current.style.setProperty("--y", `${e.clientY - r.top}px`);
   }
 
+  const mic = useListen(setQuestion, (heard) => void ask(heard));
   async function ask(q: string) {
     if (q.trim().length < 3) return;
     setAsking(true);
@@ -195,33 +190,13 @@ export default function Board({ params }: { params: Promise<{ code: string }> })
     try {
       setAnswer(await api<AskOut>(`/api/classrooms/${code}/ask`, {
         method: "POST", headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ student: "The class", question: q.trim() }),
+        body: JSON.stringify({ student: "The class", question: q.trim(), lang: want }),
       }));
     } catch (e) {
       setAskError((e as Error).message);
     } finally {
       setAsking(false);
     }
-  }
-
-  function listen() {
-    const w = window as unknown as { SpeechRecognition?: RecognitionCtor; webkitSpeechRecognition?: RecognitionCtor };
-    const Ctor = w.SpeechRecognition || w.webkitSpeechRecognition;
-    if (!Ctor) { setAskError("This browser can't listen. Type the question instead (Chrome and Edge can listen)."); return; }
-    if (listening) { rec.current?.stop(); return; }
-    const r = new Ctor();
-    r.lang = "en-IN";
-    r.interimResults = true;
-    let heard = "";
-    r.onresult = (e) => {
-      heard = Array.from(e.results).map((res) => res[0].transcript).join(" ");
-      setQuestion(heard);
-    };
-    r.onend = () => { setListening(false); if (heard) ask(heard); };
-    r.onerror = () => setListening(false);
-    rec.current = r;
-    setListening(true);
-    r.start();
   }
 
   if (error && !missing) {
@@ -325,16 +300,17 @@ export default function Board({ params }: { params: Promise<{ code: string }> })
               <h3 className="!text-[1.45rem]">Ask about this lesson</h3>
               <form onSubmit={(e) => { e.preventDefault(); void ask(question); }} className="mt-4 flex gap-2">
                 <input value={question} onChange={(e) => setQuestion(e.target.value)} autoFocus maxLength={500} placeholder="Type or say a question" aria-label="Question" className="field min-w-0 flex-1 !text-[1.15rem]" />
-                <button type="button" onClick={listen} aria-pressed={listening} aria-label={listening ? "Stop listening" : "Say the question"} title="Say the question" className={`btn-2 !px-3.5 ${listening ? "listening" : ""}`}><Icon name="mic" /></button>
+                <button type="button" onClick={() => mic.flip(localeOf(want))} aria-pressed={mic.on} aria-label={mic.on ? "Stop listening" : "Say the question"} title="Say the question" className={`btn-2 !px-3.5 ${mic.on ? "listening" : ""}`}><Icon name="mic" /></button>
                 <button disabled={asking} className="btn !px-5">Ask</button>
               </form>
               <div aria-live="polite">
-                {listening && <p className="mt-3 text-soft">Listening. Speak, then pause.</p>}
+                {(mic.on || mic.writing) && <p className="mt-3 text-soft">{mic.on ? "Listening. Speak, then pause." : "Writing it down"}</p>}
                 {asking && <p className="mt-5 flex items-center gap-3 text-soft"><Spinner /> Looking in today&apos;s notes</p>}
-                {askError && <p className="mt-4 text-bad" role="alert">{askError}</p>}
+                {(askError || mic.problem) && <p className="mt-4 text-bad" role="alert">{askError || mic.problem}</p>}
                 {answer && (
                   <div className="rise mt-5">
-                    <p className="text-[clamp(1.2rem,1.5vw,1.8rem)] leading-normal">{answer.answer}</p>
+                    <p className="text-[clamp(1.2rem,1.5vw,1.8rem)] leading-normal" dir="auto">{answer.answer}</p>
+                    <ReadAloud text={answer.answer} lang={want} />
                     {answer.sources.length > 0 && (
                       <details className="mt-3 text-soft">
                         <summary className="cursor-pointer py-2.5">From the class notes ({answer.sources.length})</summary>

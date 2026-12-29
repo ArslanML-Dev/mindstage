@@ -21,6 +21,8 @@ flowchart LR
 | Repeated doubt | 1 cache lookup + log row | Question is normalised (case, punctuation, spaces) before hashing |
 | Story read aloud | 0 | The words are already on the page; the browser speaks them |
 | Lesson in another language | 1 Gemini call per lesson and language, then cached | Shared by everyone. Refused unless every scene, question and right answer is still in its place |
+| Doubt or explanation in another language | As in English, cached per language | One language never gets another's answer |
+| Speaking instead of typing | 0 where the browser can listen; otherwise 1 Gemini call | At most 20 seconds of sound, not kept, with limits per address and for the whole server |
 | Basics before a topic | 1 Gemini call per topic, level and language, then cached | |
 
 ## Where state lives

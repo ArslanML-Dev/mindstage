@@ -6,6 +6,8 @@ import AtWork from "@/components/AtWork";
 import Icon from "@/components/Icon";
 import ExplainBox from "@/components/ExplainBox";
 import LanguagePicker from "@/components/LanguagePicker";
+import MicButton from "@/components/MicButton";
+import ReadAloud from "@/components/ReadAloud";
 import Spinner from "@/components/Spinner";
 import GrainView from "@/components/GrainView";
 import { Options } from "@/components/QuizCard";
@@ -18,7 +20,8 @@ import { useAccount } from "@/lib/account";
 import { api, type AskOut, type LessonOut } from "@/lib/api";
 import { FIGURES } from "@/lib/figures";
 import { keepLesson, keptLesson } from "@/lib/keep";
-import { inLang, useSaid } from "@/lib/language";
+import { inLang, localeOf, useSaid, type Lang } from "@/lib/language";
+import { useListen } from "@/lib/listen";
 import { modelFor } from "@/lib/models";
 import { currentName, setCurrentName, studentKey } from "@/lib/student";
 import { useDrawTask } from "@/lib/useDrawTask";
@@ -32,7 +35,7 @@ const ModelWall = dynamic(loadWall); // the 3D viewer loads when someone opens i
 
 type Picked = Record<string, { choice: number; correct?: boolean }>;
 const NO_KEY = {};
-type Asked = { question: string; reply: AskOut };
+type Asked = { question: string; reply: AskOut; lang: Lang };
 
 export default function StudentView({ params }: { params: Promise<{ code: string }> }) {
   const { code } = use(params);
@@ -46,6 +49,7 @@ export default function StudentView({ params }: { params: Promise<{ code: string
   const [question, setQuestion] = useState("");
   const [asked, setAsked] = useState<Asked[]>([]);
   const [asking, setAsking] = useState(false);
+  const mic = useListen(setQuestion);
   const [error, setError] = useState("");
   const [toast, setToast] = useState(""), [solid, setSolid] = useState(false), closeSolid = useCallback(() => setSolid(false), []);
   const [work, setWork] = useState(false), closeWork = useCallback(() => setWork(false), []);
@@ -138,9 +142,9 @@ export default function StudentView({ params }: { params: Promise<{ code: string
     try {
       const reply = await api<AskOut>(`/api/classrooms/${code}/ask`, {
         method: "POST", headers: { "Content-Type": "application/json", ...(key && { "x-student-key": key }) },
-        body: JSON.stringify({ student: name, question: q }),
+        body: JSON.stringify({ student: name, question: q, lang: want }),
       });
-      setAsked((a) => [{ question: q, reply }, ...a]);
+      setAsked((a) => [{ question: q, reply, lang: want }, ...a]);
       setQuestion("");
     } catch (err) {
       setError((err as Error).message);
@@ -210,20 +214,22 @@ export default function StudentView({ params }: { params: Promise<{ code: string
         </section>
 
         <div className="space-y-12">
-          <ExplainBox code={code} scene={idx} />
+          <ExplainBox code={code} scene={idx} lang={want} />
           <section>
             <h3 className="!text-[1.45rem]">Ask a question</h3>
             <p className="mt-1 text-soft">Answered from your teacher&apos;s notes.</p>
             <form onSubmit={ask} className="mt-4 flex gap-2">
               <input value={question} onChange={(e) => setQuestion(e.target.value)} minLength={3} maxLength={500} required placeholder="What don't you get?" aria-label="Your question" className="field min-w-0 flex-1" />
+              <MicButton mic={{ ...mic, flip: () => mic.flip(localeOf(want)) }} label="Say the question" />
               <button disabled={asking || question.trim().length < 3} className="btn min-w-20 !px-5">{asking ? <Spinner /> : "Ask"}</button>
             </form>
-            {error && <p className="mt-2 text-bad" role="alert">{error}</p>}
+            {(error || mic.problem) && <p className="mt-2 text-bad" role="alert">{error || mic.problem}</p>}
             <ul aria-live="polite">
               {asked.map((a, i) => (
                 <li key={asked.length - i} className="rise border-b border-line py-5 last:border-0">
                   <p className="text-soft">{a.question}</p>
-                  <p className="mt-1.5">{a.reply.answer}</p>
+                  <p className="mt-1.5" {...inLang(a.lang)}>{a.reply.answer}</p>
+                  <ReadAloud text={a.reply.answer} lang={a.lang} />
                   {a.reply.sources.length > 0 && (
                     <details className="text-[15px] text-soft">
                       <summary className="cursor-pointer select-none py-2.5 hover:text-ink">From the notes ({a.reply.sources.length})</summary>

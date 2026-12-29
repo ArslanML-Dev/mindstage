@@ -227,9 +227,14 @@ class LessonOut(BaseModel):
     note_pages: int = 0  # pages of the teacher's own notes, for the whiteboard
 
 
+# The languages a student can read and ask in. The same list is in frontend/lib/language.ts.
+Lang = Literal["en", "hi", "bn", "mr", "te", "ta", "gu", "ur", "kn", "or", "ml", "pa"]
+
+
 class AskIn(BaseModel):
     student: Annotated[str, Field(min_length=1, max_length=40)]
     question: Annotated[str, Field(min_length=3, max_length=500)]
+    lang: Lang = "en"
 
 
 class Source(BaseModel):
@@ -251,6 +256,7 @@ ExplainStyle = Literal["simpler", "example", "exam"]
 class ExplainIn(BaseModel):
     scene: Annotated[int, Field(ge=0, le=5)]
     style: ExplainStyle = "simpler"
+    lang: Lang = "en"
 
 
 class ExplainOut(BaseModel):

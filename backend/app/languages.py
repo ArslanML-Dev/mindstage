@@ -5,7 +5,7 @@ exams and later classes use the English terms. One AI call per lesson and langua
 """
 import json
 import re
-from typing import Annotated, Literal
+from typing import Annotated
 
 from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel, Field
@@ -15,13 +15,11 @@ from . import ai, cache, pools, ratelimit
 from .config import get_settings
 from .db import get_db, now
 from .deps import get_classroom
-from .schemas import Lesson
+from .schemas import Lang, Lesson
 
 router = APIRouter(tags=["languages"])
 VERSION = 2  # bump when the prompt changes
 
-# The same list is in frontend/lib/language.ts.
-Lang = Literal["en", "hi", "bn", "mr", "te", "ta", "gu", "ur", "kn", "or", "ml", "pa"]
 # How each language is asked for, and the letters it is written in.
 SCRIPTS = {"hi": ("Hindi", "Devanagari", "\u0900-\u097f"), "bn": ("Bengali", "Bengali", "\u0980-\u09ff"),
            "mr": ("Marathi", "Devanagari", "\u0900-\u097f"), "te": ("Telugu", "Telugu", "\u0c00-\u0c7f"),

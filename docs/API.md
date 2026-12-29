@@ -27,6 +27,7 @@ A class that belongs to an account opens only for that account. Calls that use t
 | `POST /api/classrooms/{code}/said` | The lesson's words in another language | Class |
 | `POST /api/classrooms/{code}/ask` | Answers a doubt from the notes, with the passages used | Class |
 | `POST /api/classrooms/{code}/explain` | Explains one scene again: simpler, by example, or for an exam | Class |
+| `POST /api/hear` | Turns a short recording into text, for browsers that can't listen themselves. The sound is not kept | Anyone |
 | `POST /api/classrooms/{code}/cue` | What to say, what to ask and the mistake to expect | Teacher |
 | `GET /api/classrooms/{code}/report` | Answers, doubts and "I'm lost" taps | Teacher |
 | `POST /api/classrooms/{code}/insights` | What to teach again, written from that report | Teacher |

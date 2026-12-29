@@ -13,6 +13,10 @@ export const localeOf = (lang: Lang) => `${lang}-IN`;
 export const inLang = (lang: Lang) => (lang === "en" ? {} : { lang, dir: lang === "ur" ? "rtl" : "ltr" });
 
 const KEY = "mindstage-lang"; // the 3D library reads the same choice (lib/saved.ts)
+/** The language chosen on this device, English if none. */
+export function keptLang(): Lang {
+  try { return LANGS.find(([id]) => id === localStorage.getItem(KEY))?.[0] ?? "en"; } catch { return "en"; }
+}
 /** The language someone reads in, remembered on this device. */
 export function useLang() {
   const [lang, setLang] = useState<Lang>("en");
