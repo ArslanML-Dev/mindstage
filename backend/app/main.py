@@ -24,7 +24,7 @@ from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
-from . import accounts, ai, cache, housekeeping, languages, observe, pools, progress, rag, ratelimit, school, sheets, study, whiteboard
+from . import accounts, ai, cache, housekeeping, languages, marks, observe, pools, progress, rag, ratelimit, school, sheets, study, whiteboard
 from .accounts import current_user, owns, student_identity, user_for_access
 from .config import get_settings
 from .db import Answer, Classroom, Doubt, Lesson, NoteChunk, NotePage, Review, SessionLocal, User, engine as database, get_db, now, release
@@ -78,6 +78,7 @@ app.include_router(whiteboard.router)
 app.include_router(study.router)
 app.include_router(school.router)
 app.include_router(languages.router)
+app.include_router(marks.router)
 
 CODE_ALPHABET = string.ascii_uppercase.replace("O", "").replace("I", "") + "23456789"
 
@@ -531,7 +532,9 @@ def my_progress(request: Request, x_student_key: str | None = Header(None),
     ratelimit.check("progress_ip", request_ip(request))
     student_id = require_student(user, x_student_key)
     ratelimit.check("progress", student_id)
-    return progress.student_progress(db, student_id)
+    out = progress.student_progress(db, student_id)
+    out.marks = marks.marks_of(db, student_id)
+    return out
 
 
 @app.post("/api/me/forget")

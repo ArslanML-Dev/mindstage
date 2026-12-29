@@ -379,6 +379,15 @@ class LessonProgress(BaseModel):
     now_right: int
 
 
+class MyMark(BaseModel):
+    title: str
+    topic: str
+    mark: float
+    out_of: int
+    note: str
+    given_at: datetime
+
+
 class ProgressOut(BaseModel):
     name: str
     due: list[PlanCard]
@@ -386,6 +395,7 @@ class ProgressOut(BaseModel):
     next_due: datetime | None
     concepts: list[StudentConcept]
     lessons: list[LessonProgress]
+    marks: list[MyMark] = []
 
 
 class ClassKey(BaseModel):
@@ -433,6 +443,7 @@ class StudentRow(BaseModel):
 
 class TaughtLesson(BaseModel):
     code: str
+    lesson_id: int
     title: str
     topic: str
     taught_at: datetime
@@ -647,3 +658,73 @@ class SketchCheck(BaseModel):
 
 class SketchCheckOut(SketchCheck):
     engine: str
+
+
+# ---------- activity and marks (marks.py) ----------
+
+class MarkLesson(BaseModel):
+    id: int
+    topic: str
+    taught_at: datetime
+
+
+class MarkRow(BaseModel):
+    ref: str  # this student on this lesson's page; not their id
+    name: str
+    answered: int
+    right: int  # the first time
+    fixed: int  # wrong at first, right at least 12 hours later
+    lost: int
+    asked: int
+    drawings: int
+    last_answer: datetime | None
+    suggested: float | None  # None: too few answers to suggest anything
+    mark: float | None
+    note: str
+
+
+class MarksOut(BaseModel):
+    title: str
+    lesson_id: int
+    topic: str
+    out_of: int
+    questions: int
+    lessons: list[MarkLesson]
+    students: list[MarkRow]
+
+
+class MarkIn(BaseModel):
+    ref: Annotated[str, Field(min_length=16, max_length=16)]
+    mark: Annotated[float, Field(ge=0, le=10, multiple_of=0.5, allow_inf_nan=False)] | None  # None takes it back
+    note: Annotated[str, Field(max_length=200)] = ""
+
+    @field_validator("note")
+    @classmethod
+    def plain(cls, v: str) -> str:
+        return " ".join("".join(c if c.isprintable() else " " for c in v).split())
+
+
+class MarksIn(BaseModel):
+    lesson_id: Annotated[int, Field(ge=1, le=2**31 - 1)]
+    marks: Annotated[list[MarkIn], Field(min_length=1, max_length=500)]
+
+
+class WorkAnswer(BaseModel):
+    concept: str
+    question: str
+    answer: str
+    chosen: str  # their answer in class; "" when they only answered while revising
+    result: Literal["right", "fixed", "wrong", "none"]
+    tries: int
+
+
+class WorkDrawing(BaseModel):
+    prompt: str
+    strokes: list[dict]
+
+
+class StudentWork(BaseModel):
+    answers: list[WorkAnswer]
+    lost: list[str]
+    asked: list[str]
+    drawings: list[WorkDrawing]

@@ -1,4 +1,5 @@
 import { accessToken, currentAccount, dropAccess } from "./account";
+import type { Stroke } from "./ink";
 
 export const API_URL = (process.env.NEXT_PUBLIC_API_URL || "http://localhost:8000").replace(/\/$/, "");
 export const WS_URL = API_URL.replace(/^http/, "ws");
@@ -115,6 +116,20 @@ export type Progress = {
   next_due: string | null;
   concepts: { concept: string; topic: string; code: string; status: "shaky" | "building" | "solid"; missed: boolean; lost: boolean; visual?: Visual | null }[];
   lessons: { code: string; title: string; topic: string; taught_at: string; questions: number; first_right: number; now_right: number }[];
+  marks?: { title: string; topic: string; mark: number; out_of: number; note: string; given_at: string }[]; // missing on progress saved by an older version
+};
+/** One student in one lesson: what they did, the mark the rule suggests, and the mark the teacher saved. */
+export type MarkRow = {
+  ref: string; name: string; answered: number; right: number; fixed: number; lost: number; asked: number; drawings: number;
+  last_answer: string | null; suggested: number | null; mark: number | null; note: string;
+};
+export type Marks = {
+  title: string; lesson_id: number; topic: string; out_of: number; questions: number;
+  lessons: { id: number; topic: string; taught_at: string }[]; students: MarkRow[];
+};
+export type StudentWork = {
+  answers: { concept: string; question: string; answer: string; chosen: string; result: "right" | "fixed" | "wrong" | "none"; tries: number }[];
+  lost: string[]; asked: string[]; drawings: { prompt: string; strokes: Stroke[] }[];
 };
 export type TopicRow = {
   concept: string; topic: string; answers: number; right: number; lost: number; revised: number; before: number; after: number;
@@ -129,7 +144,7 @@ export type Overview = {
   classes: number;
   topics: TopicRow[];
   students: StudentRow[];
-  lessons: { code: string; title: string; topic: string; taught_at: string; students: number; answers: number;
+  lessons: { code: string; lesson_id?: number; title: string; topic: string; taught_at: string; students: number; answers: number;
     first_right: number; now_right: number; revised: number }[];
 };
 

@@ -112,6 +112,20 @@ export default function MyProgress() {
         </section>
       )}
 
+      {!!data.marks?.length && (
+        <section className="grid gap-8 md:grid-cols-[1fr_1.6fr] md:gap-20">
+          <div><h2>Marks from your teacher</h2><p className="mt-2 text-soft">Only you and your teacher can see these.</p></div>
+          <ul>
+            {data.marks.map((m, i) => (
+              <li key={i} className="flex items-baseline justify-between gap-4 border-b border-line py-4 first:pt-0">
+                <div className="min-w-0"><b className="font-semibold">{m.topic}</b><p className="text-[15px] text-soft">{m.title}, {shortDate(m.given_at)}</p>{m.note && <p className="mt-1 break-words">{m.note}</p>}</div>
+                <p className="shrink-0 tabular-nums"><b className="text-xl font-semibold">{m.mark}</b> of {m.out_of}</p>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
+
       {who?.key === ACCOUNT && <p className="border-t border-line pt-6 text-soft">Saved to your account. <Link href="/account" className="link">Password, devices and your data</Link></p>}
       {who?.key && who.key !== ACCOUNT && <YourData who={who} onForgotten={() => { dropKey(who.name); setData(null); setWho({ name: who.name, key: "" }); }} />}
     </div>

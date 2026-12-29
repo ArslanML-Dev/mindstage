@@ -30,6 +30,9 @@ A class that belongs to an account opens only for that account. Calls that use t
 | `POST /api/classrooms/{code}/cue` | What to say, what to ask and the mistake to expect | Teacher |
 | `GET /api/classrooms/{code}/report` | Answers, doubts and "I'm lost" taps | Teacher |
 | `POST /api/classrooms/{code}/insights` | What to teach again, written from that report | Teacher |
+| `GET /api/classrooms/{code}/marks` | What each student did in one lesson, a mark suggested by a fixed rule, and the saved mark | Teacher |
+| `POST /api/classrooms/{code}/marks` | Gives, changes or takes back marks. Safe to send twice | Teacher |
+| `GET /api/classrooms/{code}/marks/{ref}` | One student's answers, questions and drawings in that lesson | Teacher |
 | `POST /api/overview` | Weak topics and who needs help, across a teacher's classes | Teacher |
 
 ## Whiteboard
