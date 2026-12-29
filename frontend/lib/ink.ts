@@ -113,11 +113,15 @@ export function toJpeg(strokes: Stroke[]): string {
 export function savePicture(sheet: HTMLElement, name: string) {
   const frame = sheet.getBoundingClientRect(), k = 1600 / frame.width, pad = document.createElement("canvas"), c = pad.getContext("2d")!;
   pad.width = 1600; pad.height = Math.round(frame.height * k);
-  c.fillStyle = getComputedStyle(document.body).backgroundColor;
+  c.fillStyle = getComputedStyle(sheet.querySelector("[data-paper]") ?? document.body).backgroundColor;
   c.fillRect(0, 0, pad.width, pad.height);
   const at = (r: DOMRect): [number, number, number, number] => [(r.left - frame.left) * k, (r.top - frame.top) * k, r.width * k, r.height * k];
   const all = [...sheet.querySelectorAll("canvas")], ink = all.filter((e) => e.dataset.ink !== undefined);
   all.filter((e) => !ink.includes(e) && e.width).forEach((e) => c.drawImage(e, ...at(e.getBoundingClientRect())));
+  sheet.querySelectorAll("img").forEach((e) => { // a photo of the notes, as large as it fits
+    const [x, y, W, H] = at(e.getBoundingClientRect()), s = Math.min(W / e.naturalWidth, H / e.naturalHeight) || 0, w = e.naturalWidth * s, h = e.naturalHeight * s;
+    c.drawImage(e, x + (W - w) / 2, y + (H - h) / 2, w, h);
+  });
   const texts = document.createTreeWalker(sheet, NodeFilter.SHOW_TEXT), range = document.createRange();
   c.textBaseline = "middle";
   for (let n = texts.nextNode(); n; n = texts.nextNode()) {

@@ -1,7 +1,8 @@
 """The teacher's own notes as whiteboard pages: their words set large enough for the back row, and their pictures.
 
 A page is either lines (heading, point or sentence, shown one at a time) or one picture. Nothing here calls the AI and
-nothing is reworded. Only pictures stored as JPEG or PNG can be shown; a chart that a PDF draws with lines can't.
+nothing is reworded. The browser draws the PDF pages that hold a chart, a table or a photo and sends them as `shots`;
+without them, only the photos stored in the PDF as JPEG can be shown.
 """
 import hashlib
 import io
@@ -14,9 +15,9 @@ from dataclasses import dataclass, field
 
 log = logging.getLogger("uvicorn.error")
 
-MAX_PAGES, MAX_PICTURES = 24, 12
+MAX_PAGES, MAX_PICTURES = 40, 12
 MAX_PICTURE, MAX_PICTURES_SIZE = 2_000_000, 6_000_000  # bytes, for one picture and for all of them
-WIDE, ROOM = 50, 12.0  # characters in a line and lines on a 1200 x 900 sheet, at the size a classroom can read
+WIDE, ROOM = 34, 12.0  # characters in a line and lines on a sheet, at the size a classroom can read; a third is left for a picture or the pen
 BULLET = re.compile(r"^\s*(?:[-*•▪◦●‣·]|\(?(?:\d{1,2}|[a-z])[.)])\s+")
 SENTENCE = re.compile(r"(?<=[.?!।])\s+(?=[^a-z\s])")
 
@@ -136,7 +137,7 @@ def _mime(data: bytes) -> str:
         "image/webp" if data[:4] == b"RIFF" and data[8:12] == b"WEBP" else ""
 
 
-def _from_file(name: str, data: bytes, text: str) -> list[Page]:
+def _from_file(name: str, data: bytes, text: str, shots: list[tuple[str, bytes]]) -> list[Page]:
     ext = name[name.rfind("."):].lower() if "." in name else ""
     if ext == ".pdf":
         from pypdf import PdfReader
@@ -144,8 +145,9 @@ def _from_file(name: str, data: bytes, text: str) -> list[Page]:
         words = _pdf_text(sheets)
         typed = len("".join(words).strip()) >= 50
         out: list[Page] = []
-        for sheet, own in zip(sheets, words):
-            out += (lay_out(own) if typed else []) + [Page(picture=p) for p in _pdf_pictures(sheet)]
+        for n, (sheet, own) in enumerate(zip(sheets, words), 1):
+            seen = [data for shot, data in shots if shot == f"{n}.jpg"] or _pdf_pictures(sheet)
+            out += (lay_out(own) if typed else []) + [Page(picture=p) for p in seen]
         return out if typed else out + lay_out(text)  # a scan: the pages themselves, then what they say
     if ext == ".docx":
         with zipfile.ZipFile(io.BytesIO(data)) as z:
@@ -154,12 +156,13 @@ def _from_file(name: str, data: bytes, text: str) -> list[Page]:
     return ([Page(picture=data)] if _mime(data) else []) + lay_out(text)
 
 
-def pages_of(notes: str, name: str = "", data: bytes = b"", text: str = "") -> list[Page]:
+def pages_of(notes: str, name: str = "", data: bytes = b"", text: str = "",
+             shots: list[tuple[str, bytes]] = ()) -> list[Page]:
     """Every page to keep with a lesson: pasted notes first, then the file. `text` is what was read out of the file."""
     out = lay_out(notes)
     if data:
         try:
-            out += _from_file(name, data, text)
+            out += _from_file(name, data, text, shots)
         except Exception as e:  # the lesson matters more than its pages
             log.warning("note pages: %s", " ".join(str(e).split())[:200])
             out += lay_out(text)

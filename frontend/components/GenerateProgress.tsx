@@ -2,9 +2,12 @@
 import { useEffect, useMemo, useState } from "react";
 import Chart from "./Chart";
 import GrainView from "./GrainView";
+import NotePage from "./NotePage";
+import Sheet from "./Sheet";
 import { figureNamed } from "@/lib/figures";
 import { modelFor } from "@/lib/models";
 import type { V3 } from "@/lib/solid";
+import type { NotePageData } from "@/lib/useNotePage";
 
 const MIDDLE: V3 = [0, 0, 0.8];
 
@@ -33,9 +36,15 @@ export function MakingText({ title, step, k }: { title: string; step: string; k:
   );
 }
 
-/** A lesson being made: its grains start scattered and settle as the work goes on. */
-export default function GenerateProgress({ title = "Your lesson" }: { title?: string }) {
+/** A lesson being made: its grains start scattered and settle as the work goes on. With the teacher's own `page`, the class can start on that. */
+export default function GenerateProgress({ title = "Your lesson", page }: { title?: string; page?: NotePageData | null }) {
   const { step, k } = useMaking(true), figure = useMemo(() => figureNamed(title), [title]), model = modelFor(title);
+  if (page) return (
+    <div className="grid items-center gap-8 py-6 lg:grid-cols-[minmax(0,1fr)_minmax(0,2fr)] lg:gap-12">
+      <div><MakingText title={title} step={step} k={k} /><p className="mt-5 text-soft">Start with your first page. The board opens by itself.</p></div>
+      <Sheet strokes={[]} label="The first page of your notes" className="sheet-page"><NotePage note={{ page, problem: "" }} /></Sheet>
+    </div>
+  );
   if (model) return (
     <section className="painted under-header bleed">
       <div className="scene-head">

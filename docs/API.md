@@ -22,7 +22,7 @@ A class that belongs to an account opens only for that account. Calls that use t
 |:--|:--|:--|
 | `POST /api/classrooms` | Makes a class with a six-letter code | Anyone |
 | `GET /api/classrooms/{code}` | Says whether a class exists, and a little about it | Anyone |
-| `POST /api/classrooms/{code}/lesson` | Writes the lesson from a topic, notes or a file. With `early`, it answers once the first scenes are ready | Teacher |
+| `POST /api/classrooms/{code}/lesson` | Writes the lesson from a topic, notes or a file. `shots` are pictures of PDF pages (`3.jpg` is page 3). With `early`, it answers once the first scenes are ready | Teacher |
 | `GET /api/classrooms/{code}/lesson` | The lesson, with an ETag so a reload is a short `304` | Class |
 | `POST /api/classrooms/{code}/said` | The lesson's words in another language | Class |
 | `POST /api/classrooms/{code}/ask` | Answers a doubt from the notes, with the passages used | Class |
