@@ -16,7 +16,9 @@ import { api, ApiError, type LessonOut, type Report } from "@/lib/api";
 import { classKey } from "@/lib/classes";
 import { SAMPLE_NOTES } from "@/lib/sample";
 import { useDrawTask } from "@/lib/useDrawTask";
+import { lightFile } from "@/lib/photo";
 import { useInk } from "@/lib/useInk";
+import { useNotePage } from "@/lib/useNotePage";
 import { useRest } from "@/lib/useLesson";
 import { useLive, type LiveMessage } from "@/lib/useLive";
 
@@ -80,6 +82,7 @@ export default function TeacherConsole({ params }: { params: Promise<{ code: str
   };
   const { connected, send } = useLive(code, `role=teacher&token=${encodeURIComponent(token ?? "")}`, onMessage, token != null);
   const board = useInk(code, data?.lesson_id, connected, token), draws = useDrawTask(code, data?.lesson_id, connected, { "x-teacher-token": token ?? "" });
+  const note = useNotePage(code, data?.lesson_id, board.page, token);
   live.current = { board, draws };
   const { setPage } = board;
 
@@ -132,10 +135,10 @@ export default function TeacherConsole({ params }: { params: Promise<{ code: str
     e.preventDefault();
     setBusy(true);
     setError("");
-    const form = new FormData();
+    const form = new FormData(), sent = file && (await lightFile(file));
     form.append("notes", notes);
     form.append("early", "true");
-    if (file) form.append("file", file);
+    if (sent) form.append("file", sent);
     try {
       setData(await api<LessonOut>(`/api/classrooms/${code}/lesson`, {
         method: "POST", headers: { "x-teacher-token": token ?? "" }, body: form, timeoutMs: 180_000,
@@ -218,9 +221,9 @@ export default function TeacherConsole({ params }: { params: Promise<{ code: str
       {showCode && <div className="rise border-b border-line py-7">{joining}{who}</div>}
 
       <div ref={stage} className="bg-page [&:fullscreen]:overflow-y-auto [&:fullscreen]:p-10">
-        <div data-stage className="py-5"><Stage lesson={lesson} scene={scene} board={board} ink={drawing || board.page ? ink : null} /></div>
+        <div data-stage className="py-5"><Stage lesson={lesson} scene={scene} board={board} ink={drawing || board.page ? ink : null} note={note} /></div>
         <div className="sticky bottom-0 z-10 border-t border-line bg-page pb-[calc(10px+env(safe-area-inset-bottom))] pt-2.5">
-          {(drawing || board.page) && <div className="mb-2 border-b border-line pb-2"><BoardTools scene={scene} board={board} ink={ink} onInk={setInk} topic={lesson.topic} onPage={openPage} onDone={() => { setDrawing(false); if (board.page) openPage(""); }} /></div>}
+          {(drawing || board.page) && <div className="mb-2 border-b border-line pb-2"><BoardTools scene={scene} board={board} ink={ink} onInk={setInk} topic={lesson.topic} notes={data?.note_pages} onPage={openPage} onDone={() => { setDrawing(false); if (board.page) openPage(""); }} /></div>}
           <div className="flex items-center gap-3 sm:gap-5">
           <button onClick={() => goto(scene - 1)} disabled={scene === 0} aria-label="Previous idea" className="icon-btn"><Icon name="back" /></button>
           <ol className="flex flex-1 gap-2">

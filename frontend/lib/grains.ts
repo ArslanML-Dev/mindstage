@@ -4,7 +4,7 @@
  */
 export type Pigment = "ink" | "haldi" | "mor" | "rani" | "jamun" | "patta";
 export type Pen = CanvasRenderingContext2D;
-export type Part = { name: string; colour: Pigment; weight?: number; draw: (c: Pen) => void };
+export type Part = { name: string; colour: Pigment; weight?: number; /** the part it arrives with, when a picture is built up */ after?: number; draw: (c: Pen) => void };
 /** h: height of the sheet (width is always 100). cut: parts in front clear the grains behind them. */
 export type Figure = { id: string; h: number; parts: Part[]; cut?: boolean };
 
@@ -12,7 +12,7 @@ const TAU = Math.PI * 2, RES = 256, MOST = 16000;
 export const rand = (i: number) => { const v = Math.sin(i * 127.1 + 311.7) * 43758.5453; return v - Math.floor(v); };
 const smooth = (v: number) => { const k = v < 0 ? 0 : v > 1 ? 1 : v; return k * k * (3 - 2 * k); };
 
-type Settled = { x: Float32Array; y: Float32Array; part: Uint8Array; colours: Pigment[] };
+type Settled = { x: Float32Array; y: Float32Array; part: Uint8Array; colours: Pigment[]; turn: number[] };
 type Kit = { hilbert: Uint32Array; r1: Float32Array; r2: Float32Array; r3: Float32Array; pen: Pen; probe: HTMLElement; still: MediaQueryList };
 let kit: Kit | null = null;
 let palette = {} as Record<Pigment, string>;
@@ -104,7 +104,7 @@ function settle(figure: Figure, n: number): Settled {
     }
     while (left-- > 0) { x[i] = i ? x[i - 1] : 50; y[i] = i ? y[i - 1] : figure.h / 2; part[i++] = pi; }
   });
-  const out = { x, y, part, colours: figure.parts.map((p) => p.colour) };
+  const out = { x, y, part, colours: figure.parts.map((p) => p.colour), turn: figure.parts.map((p, k) => p.after ?? k) };
   if (cache.size > 80) cache.delete(cache.keys().next().value!);
   cache.set(key, out);
   return out;
@@ -117,7 +117,9 @@ type Options = { figure: Figure; count: number; start: number; live?: boolean; s
 export class Grains {
   focus = -1;
   limit: number | null = null; // grains right of this x fall to the bottom (the slider's curve)
+  upto = Infinity; // the last part built so far; later ones are not drawn yet
   box?: Options["box"];
+  private grown = 0;
   private ctx: Pen; private k = tools();
   private now: number; private goal: number; private speed = 1.1;
   private morph = 1; private dim = 0; private push = 0;
@@ -180,16 +182,18 @@ export class Grains {
     this.now += Math.max(-step, Math.min(step, this.goal - this.now));
     this.morph = Math.min(1, this.morph + dt / 1.5);
     this.dim += still ? lit - this.dim : (lit - this.dim) * Math.min(1, dt * 9);
+    const built = Math.min(this.upto + 1, this.figure.parts.length);
+    this.grown = still || built < this.grown ? built : Math.min(built, this.grown + step * Math.max(0.8, built - this.grown));
     this.push += ((this.pointer ? 1 : 0) - this.push) * Math.min(1, dt * 7);
     if (this.pointer) this.at = this.pointer;
     this.draw(t / 1000);
-    const busy = Math.abs(this.now - this.goal) > 0.001 || this.morph < 1 || (this.push > 0.01 && this.push < 0.99)
+    const busy = this.grown < built || Math.abs(this.now - this.goal) > 0.001 || this.morph < 1 || (this.push > 0.01 && this.push < 0.99)
       || Math.abs(this.dim - lit) > 0.01 || (this.o.live && this.now < 0.98 && !still);
     if (busy && this.seen) this.raf = requestAnimationFrame(this.tick);
   };
 
   private draw(t: number) {
-    const { ctx, from, to, w, h, d, now, morph, dim, focus, limit, figure } = this, { r1, r2, r3 } = this.k, n = this.o.count;
+    const { ctx, from, to, w, h, d, morph, dim, focus, limit, figure } = this, { r1, r2, r3 } = this.k, n = this.o.count;
     const tall = figure.h / 100;
     const [ox, oy, side] = this.box ? this.box(w, h) : ((s: number): Frame => [(w - s) / 2, (h - s * tall) / 2, s])(Math.min(w, h / tall));
     const u = side / 100, s = Math.max(1.15, Math.min(3.4, Math.sqrt((side * side * tall) / n) * 0.3)) * (this.o.size ?? 1), r = Math.max(46, side * 0.13);
@@ -198,6 +202,9 @@ export class Grains {
     let style = "", alpha = -1;
     for (let i = 0; i < n; i++) {
       const a = r1[i], b = r2[i], c = r3[i];
+      const here = this.upto === Infinity ? 1 : Math.min(1, this.grown - to.turn[to.part[i]]);
+      if (here <= 0) continue;
+      const now = Math.min(this.now, here);
       // the figure, on its way from the last one
       const m = smooth(morph * 1.7 - a * 0.7), arc = Math.sin(m * Math.PI);
       let x = from.x[i] + (to.x[i] - from.x[i]) * m + arc * (b - 0.5) * 26, y = from.y[i] + (to.y[i] - from.y[i]) * m + arc * (c - 0.5) * 26;
@@ -213,7 +220,7 @@ export class Grains {
         const dx = X - this.at[0], dy = Y - this.at[1], dist = Math.sqrt(dx * dx + dy * dy) || 1;
         if (dist < r) { const f = (1 - dist / r) ** 2 * r * 0.6 * this.push * (0.5 + a); X += (dx / dist) * f; Y += (dy / dist) * f; }
       }
-      const src = m < 0.5 ? from : to, col = palette[src.colours[src.part[i]]], al = 1 - dim * (focus === src.part[i] ? 0 : 0.84);
+      const src = m < 0.5 ? from : to, col = palette[src.colours[src.part[i]]], al = (1 - dim * (focus === src.part[i] ? 0 : 0.84)) * Math.min(1, here * 3);
       if (col !== style) ctx.fillStyle = style = col;
       if (al !== alpha) ctx.globalAlpha = alpha = al;
       const z = s * (0.75 + c * 0.6);

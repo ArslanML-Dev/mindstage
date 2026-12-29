@@ -38,6 +38,7 @@ A class that belongs to an account opens only for that account. Calls that use t
 |:--|:--|:--|
 | `GET /api/classrooms/{code}/ink` | The marks on every page | Class |
 | `POST /api/classrooms/{code}/ink` | Adds or removes marks on one page. Safe to send twice | Teacher |
+| `GET /api/classrooms/{code}/note-pages/{n}` | One page of the teacher's own notes, as lines or a picture. `note_pages` in the lesson says how many there are | Teacher; the class once it has been on the board |
 | `GET /api/classrooms/{code}/draw-task` | The newest "Everyone draws" task. A student sees only their own sheet | Class |
 | `POST /api/classrooms/{code}/draw-task` | Starts one | Teacher |
 | `POST /api/classrooms/{code}/draw-task/{id}` | Stops or reopens it, or shows one sheet to everyone, without a name | Teacher |
@@ -76,7 +77,7 @@ Under `/api/account`: `POST name`, `GET classes`, `POST classes/{code}/delete`, 
 | Sent by | `type` | What it means |
 |:--|:--|:--|
 | Teacher | `goto` | Move everyone to scene `index` |
-| Teacher | `page` | Open a blank whiteboard page, or go back to the lesson |
+| Teacher | `page` | Open a blank whiteboard page (`w1`) or a page of the notes (`n1`), or go back to the lesson |
 | Student | `answer` | An answer to a checkpoint. Only the first one counts |
 | Student | `lost` | "I'm lost" on this scene, on or off |
 | Server, to all | `scene`, `page`, `lesson`, `lesson_ready`, `ink`, `task` | The class moved, the lesson changed, or something was drawn |

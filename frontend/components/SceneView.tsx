@@ -4,26 +4,26 @@ import Icon from "./Icon";
 import Visual from "./Visual";
 import type { Scene } from "@/lib/api";
 import { inLang, type Lang } from "@/lib/language";
-import { flowRows, inkOf, pictureOf, wordsOf } from "@/lib/visualFigure";
+import { flowRows, inkOf, pictureOf, stepsOf, wordsOf } from "@/lib/visualFigure";
 
 const LINKED = ["drawing", "flowchart", "cycle", "compare", "timeline"]; // pictures whose parts the story can name
 type SheetOf = (focus: number, onFocus: (part: number) => void) => React.ReactNode;
-/** big: sized for a classroom. spoken: the character a voice reading "title. story" has reached. sheet: a page with ink, shown in place of the picture. */
-type Props = { scene: Scene; big?: boolean; spoken?: number; sheet?: SheetOf; lang?: Lang; children?: React.ReactNode };
+/** big: sized for a classroom. spoken: the character a voice reading "title. story" has reached. sheet: a page with ink, shown in place of the picture. upto: the last part of the picture built so far. */
+type Props = { scene: Scene; big?: boolean; spoken?: number; sheet?: SheetOf; upto?: number; lang?: Lang; children?: React.ReactNode };
 
 /** One idea: its picture, and the words that explain it. A word and its part share a colour, and touching either shows both. */
 export default function SceneView(props: Props) {
   return <Idea key={props.scene.title} {...props} />;
 }
 
-function Idea({ scene, big = false, spoken, sheet, lang = "en", children }: Props) {
+function Idea({ scene, big = false, spoken, sheet, upto = Infinity, lang = "en", children }: Props) {
   const [focus, setFocus] = useState(-1), [naming, setNaming] = useState(false);
   const { words, colours } = useMemo(() => {
     const pic = pictureOf(scene.visual);
     return { words: wordsOf(scene.story, LINKED.includes(scene.visual.type) ? pic.names : []), colours: pic.figure.parts.map((p) => p.colour) };
   }, [scene]);
   const flip = (part: number) => setFocus(focus === part ? -1 : part);
-  const v = scene.visual, nameable = !sheet && ((v.type === "drawing" && v.parts.length > 2) || (v.type === "flowchart" && v.nodes.length > 2 && flowRows(v).some((r) => r.length > 1)));
+  const v = scene.visual, nameable = !sheet && upto >= stepsOf(v) - 1 && ((v.type === "drawing" && v.parts.length > 2) || (v.type === "flowchart" && v.nodes.length > 2 && flowRows(v).some((r) => r.length > 1)));
 
   // While a voice reads the story, the part it is talking about comes forward.
   const said = spoken === undefined ? -2 : (() => {
@@ -36,14 +36,14 @@ function Idea({ scene, big = false, spoken, sheet, lang = "en", children }: Prop
   return (
     <article className={`idea ${sheet ? "idea-sheet" : `idea-${v.type}`} ${big ? "idea-big" : ""}`}>
       <div className="idea-pic">
-        {sheet ? sheet(focus, setFocus) : naming && nameable ? <NameParts scene={scene} onDone={() => setNaming(false)} /> : <Visual v={v} focus={focus} onFocus={setFocus} />}
+        {sheet ? sheet(focus, setFocus) : naming && nameable ? <NameParts scene={scene} onDone={() => setNaming(false)} /> : <Visual v={v} focus={focus} onFocus={setFocus} upto={upto} />}
         {nameable && !naming && <p className="mt-1 text-center"><button type="button" onClick={() => { setFocus(-1); setNaming(true); }} className="tool"><Icon name="ask" />Can you name the parts?</button></p>}
       </div>
       <div className="idea-words">
         <h2 className="focus-in" {...inLang(lang)}>{scene.title}</h2>
         <p className="say rise" {...inLang(lang)} style={{ "--i": 2 } as React.CSSProperties}>
           {words.map((w, i) => w.part === undefined ? w.text : (
-            <span key={i} role="button" tabIndex={0} aria-pressed={focus === w.part} className="word" style={{ "--c": inkOf(colours[w.part]) } as React.CSSProperties} onClick={() => flip(w.part!)}
+            <span key={i} role="button" tabIndex={0} aria-pressed={focus === w.part || upto === w.part} className="word" style={{ "--c": inkOf(colours[w.part]) } as React.CSSProperties} onClick={() => flip(w.part!)}
               onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); e.stopPropagation(); flip(w.part!); } }}>{w.text}</span>
           ))}
         </p>
