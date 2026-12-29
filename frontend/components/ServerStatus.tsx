@@ -22,7 +22,7 @@ export default function ServerStatus() {
   // Nothing to say while everything works.
   const text = { checking: "", gemini: "", waking: "Waking the server, about 30 seconds", demo: "Sample mode, no AI key", down: "Can't reach the server" }[state];
   return (
-    <p className={text ? `mr-1 flex items-center gap-2 text-sm leading-tight text-soft max-sm:pointer-events-none max-sm:fixed max-sm:inset-x-0 max-sm:bottom-[calc(4rem+env(safe-area-inset-bottom))] max-sm:z-20 max-sm:mr-0 max-sm:justify-center max-sm:bg-[#241b2e] max-sm:py-2 max-sm:text-[#efe9f5] ${state === "demo" ? "max-sm:hidden" : ""}` : "sr-only"} role="status" aria-live="polite">
+    <p className={text ? `mr-1 flex items-center gap-2 text-sm leading-tight text-soft max-sm:pointer-events-none max-sm:fixed max-sm:inset-x-0 max-sm:bottom-[calc(4rem+env(safe-area-inset-bottom))] max-sm:z-20 max-sm:mr-0 max-sm:justify-center max-sm:bg-[#14211e] max-sm:py-2 max-sm:text-[#eff3ee] ${state === "demo" ? "max-sm:hidden" : ""}` : "sr-only"} role="status" aria-live="polite">
       {text && <><span className={`h-2.5 w-2.5 shrink-0 rounded-full ${state === "down" ? "bg-bad" : "bg-[var(--g-haldi)]"}`} aria-hidden />{text}</>}
     </p>
   );

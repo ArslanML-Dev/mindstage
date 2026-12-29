@@ -15,12 +15,12 @@ export type Model = SolidModel & {
   lab?: { label: Two; low: Two; high: Two; start: number; read?: (v: number) => Two };
   note?: Two;
 };
-export const SUBJECTS: Record<Subject, { hi: string; sky: string; glow: string }> = {
-  Biology: { hi: "जीव विज्ञान", sky: "#0c1714", glow: "#1d3b31" },
-  Physics: { hi: "भौतिकी", sky: "#0c1022", glow: "#1f2a55" },
-  Chemistry: { hi: "रसायन", sky: "#170e20", glow: "#3a2150" },
-  Earth: { hi: "पृथ्वी", sky: "#190f0b", glow: "#46261a" },
-  Computing: { hi: "कंप्यूटर", sky: "#0a1519", glow: "#173a45" },
+export const SUBJECTS: Record<Subject, { hi: string; paper: string }> = {
+  Biology: { hi: "जीव विज्ञान", paper: "#f7dd86" },
+  Physics: { hi: "भौतिकी", paper: "#b9dcec" },
+  Chemistry: { hi: "रसायन", paper: "#f5c3c6" },
+  Earth: { hi: "पृथ्वी", paper: "#c9e2bd" },
+  Computing: { hi: "कंप्यूटर", paper: "#d9cfee" },
 };
 
 const RED = "#ff6275", ROSE = "#ff8fb0", CLARET = "#d13a5c", BLUE = "#5b9dff", SEA = "#35d0d6", GOLD = "#ffc247", LEAF = "#86dc5c", VIOLET = "#a98bff", BONE = "#f1e6d8", SLATE = "#9aa3c4", ORANGE = "#ff8b3d";

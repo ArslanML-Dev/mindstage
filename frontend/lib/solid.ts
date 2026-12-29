@@ -25,7 +25,7 @@ export const MOST_PARTS = 12;
 const VERT = `
 attribute vec3 p; attribute vec3 n; attribute vec4 q;
 uniform vec4 T[${MOST_PARTS}]; uniform vec4 R[${MOST_PARTS}]; uniform vec4 C[${MOST_PARTS}]; uniform vec4 F[${MOST_PARTS}];
-uniform mat3 V; uniform vec4 cut; uniform vec4 frame; uniform vec4 now; uniform vec3 waves;
+uniform mat3 V; uniform vec4 cut; uniform vec4 frame; uniform vec4 now; uniform vec3 waves; uniform vec3 paper;
 varying vec3 col;
 vec3 spin(vec4 r, vec3 a) { return a + 2.0 * cross(r.xyz, cross(r.xyz, a) + r.w * a); }
 void main() {
@@ -36,30 +36,34 @@ void main() {
   if (f.w > 0.5) { float lift = s * waves.z * sin(a.x * waves.x - t * waves.y); if (f.w > 1.5) a.z += lift; else a.y += lift; }
   float gone = step(cut.w, dot(a, cut.xyz)) * f.x;
   a = spin(R[i], a * pose.w) + pose.xyz;
-  // Scattered: a wide, slowly turning field with every colour mixed. Each grain sets off at its own moment.
+  // Scattered: a loose, slowly turning cloud with every colour mixed, that stays on its paper. Each grain sets off at its own moment.
   float g = clamp(k * 1.9 - q.z * 0.9, 0.0, 1.0); g = g * g * (3.0 - 2.0 * g);
-  float an = q.w * 6.2832 + t * 0.03, rad = 0.7 + 2.6 * fract(q.z * 7.13 + q.w * 3.7);
-  vec3 far = vec3(cos(an) * rad, (fract(q.z * 13.7) - 0.5) * 2.6, sin(an) * rad * 0.8);
+  float an = q.w * 6.2832 + t * 0.03, up = 2.0 * fract(q.z * 13.7) - 1.0, rad = 1.12 * sqrt(fract(q.z * 7.13 + q.w * 3.7)) * sqrt(1.0 - up * up);
+  vec3 far = vec3(cos(an) * rad, up * 0.95, sin(an) * rad);
   a = mix(far, a, g);
   a.xz += sin(g * 3.1416) * 0.35 * vec2(cos(an + g * 2.0), sin(an + g * 2.0));
   vec3 v = V * a, nv = V * spin(R[i], n);
   float z = frame.w - v.z;
   gl_Position = vec4(v.x * frame.x + now.z * z, v.y * frame.y + now.w * z, (z - frame.w + 4.0) / 8.0 * z * 2.0 - z, z);
   if (gone > 0.5) gl_Position = vec4(2.0, 2.0, 2.0, 0.0);
-  float lit = 0.34 + 0.78 * max(dot(nv, normalize(vec3(-0.45, 0.7, 0.62))), 0.0) + 0.3 * pow(1.0 - abs(nv.z), 3.0);
-  lit *= nv.z < -0.05 ? 0.42 : 1.0;                     // the inside of a shell is in shade
-  lit = mix(0.75, lit, g) * mix(0.62, 1.12, clamp((v.z + 1.1) / 2.2, 0.0, 1.0));
+  float lit = (0.52 + 0.72 * max(dot(nv, normalize(vec3(-0.45, 0.7, 0.62))), 0.0)) * (1.0 - 0.5 * pow(1.0 - abs(nv.z), 3.0)); // inked darker at its edges, as a print is
+  lit *= nv.z < -0.05 ? 0.6 : 1.0;                     // the inside of a shell is in shade
+  lit = mix(0.9, lit, g) * mix(0.78, 1.08, clamp((v.z + 1.1) / 2.2, 0.0, 1.0));
   float beat = f.y > 0.0 ? pow(0.5 + 0.5 * cos(6.2832 * (s * f.z - t * f.y)), 14.0) : 0.0;
   col = c.rgb * lit + beat * (c.rgb * 0.7 + 0.3);
-  col = mix(vec3(dot(col, vec3(0.3, 0.5, 0.2))) * 0.3, col, c.a);
+  col = mix(paper * (0.72 + 0.2 * lit), col, c.a);
   gl_PointSize = max(1.0, frame.z * (0.72 + 0.6 * q.w) * (1.0 + beat * 0.7) * mix(0.75, 1.0, c.a) / z);
 }`;
 const FRAG = `precision mediump float; varying vec3 col;
 void main() { vec2 d = gl_PointCoord - 0.5; if (dot(d, d) > 0.25) discard; gl_FragColor = vec4(col, 1.0); }`;
 
+/** A part's colour as ink: light colours are deepened until they show on paper. */
+const inked = (c: V3): V3 => { const light = c[0] * 0.3 + c[1] * 0.55 + c[2] * 0.15, k = Math.min(1, 0.6 / light), grey = light * k; return c.map((v) => Math.max(0, Math.min(1, grey + (v * k - grey) * 1.25))) as V3; };
 const frac = (v: number) => v - Math.floor(v);
 const noise = (i: number) => frac(Math.sin(i * 127.1 + 311.7) * 43758.5453);
 const hex = (c: string): V3 => [1, 3, 5].map((i) => parseInt(c.slice(i, i + 2), 16) / 255) as V3;
+/** A part's colour as it is printed, for a key beside the model. */
+export const inkOf = (colour: string) => `rgb(${inked(hex(colour)).map((v) => Math.round(v * 255)).join(" ")})`;
 const norm = (v: number[]): V3 => { const l = Math.hypot(v[0], v[1], v[2]) || 1; return [v[0] / l, v[1] / l, v[2] / l]; };
 
 /** The i-th of a run of points spread evenly over a square (R2 sequence, nudged a little so no stripes show), and a third number. */
@@ -88,15 +92,15 @@ function grainsOf(model: SolidModel, count: number): Built {
   return out;
 }
 
-export type Labels = (spots: { x: number; y: number; front: boolean }[]) => void;
-type Options = { count: number; onLabels?: Labels; live?: boolean; shift?: V3 };
+export type Labels = (spots: { x: number; y: number }[], settled: boolean) => void;
+type Options = { count: number; paper: string; onLabels?: Labels; live?: boolean; shift?: V3 };
 
 export class Solid {
   focus = -1; open = 0; lab = 0.5; clarity = 1; zoom = 1; spin = true; yaw = 0; pitch = 0; hidden = new Set<number>();
   shift: V3; // [x, y] of the model's middle, from -1 to 1, and how much of the shorter side it fills
   private gl: WebGLRenderingContext; private u: Record<string, WebGLUniformLocation | null> = {};
   private model: SolidModel; private next: SolidModel | null = null; private n = 0;
-  private now = { open: 0, k: 0, yaw: 0, pitch: 0, zoom: 1, dim: new Float32Array(MOST_PARTS).fill(1), clock: 0 };
+  private now = { open: 0, k: 0.45, yaw: 0, pitch: 0, zoom: 1, dim: new Float32Array(MOST_PARTS).fill(1), clock: 0 };
   private raf = 0; private last = 0; private seen = true; private dead = false; private still: MediaQueryList;
   private poses: { p: V3; r: [number, number, number, number]; s: number }[] = []; private V = new Float32Array(9); private f: number[] = [1, 1, 1, 5];
   private stop: (() => void)[] = [];
@@ -131,10 +135,12 @@ export class Solid {
       gl.attachShader(prog, s);
     }
     gl.linkProgram(prog); gl.useProgram(prog); gl.enable(gl.DEPTH_TEST); gl.clearColor(0, 0, 0, 0);
-    for (const name of ["T", "R", "C", "F", "V", "cut", "frame", "now", "waves"]) this.u[name] = gl.getUniformLocation(prog, name);
+    for (const name of ["T", "R", "C", "F", "V", "cut", "frame", "now", "waves", "paper"]) this.u[name] = gl.getUniformLocation(prog, name);
     gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer());
     ([["p", 3, 0], ["n", 3, 12], ["q", 4, 24]] as const).forEach(([name, size, off]) => { const at = gl.getAttribLocation(prog, name); gl.enableVertexAttribArray(at); gl.vertexAttribPointer(at, size, gl.FLOAT, false, 40, off); });
   }
+
+  set paper(c: string) { this.o.paper = c; this.wake(); }
 
   private load(model: SolidModel) {
     const { data, n } = grainsOf(model, this.o.count);
@@ -188,7 +194,7 @@ export class Solid {
     this.poses = model.parts.map((part, i) => {
       const pose = part.pose?.(now.clock, this.lab) ?? {}, at = pose.at ?? [0, 0, 0], out = part.out ?? [0, 0, 0], [ax, ang] = pose.turn ?? [[0, 1, 0] as V3, 0], s = Math.sin(ang / 2), e = norm(ax);
       const out3 = { p: at.map((v, j) => v + out[j] * o) as V3, r: [e[0] * s, e[1] * s, e[2] * s, Math.cos(ang / 2)] as [number, number, number, number], s: this.hidden.has(i) ? 0 : pose.size ?? 1 };
-      T.push(...out3.p, out3.s); R.push(...out3.r); C.push(...hex(part.tint?.(this.lab) ?? part.colour), now.dim[i]);
+      T.push(...out3.p, out3.s); R.push(...out3.r); C.push(...inked(hex(part.tint?.(this.lab) ?? part.colour)), now.dim[i]);
       F.push(part.cut ? 1 : 0, part.flow?.[0] ?? 0, part.flow?.[1] ?? 0, part.wave ?? 0);
       return out3;
     });
@@ -197,11 +203,11 @@ export class Solid {
     gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
     gl.uniform4fv(u.T, T); gl.uniform4fv(u.R, R); gl.uniform4fv(u.C, C); gl.uniform4fv(u.F, F); gl.uniformMatrix3fv(u.V, false, V);
     gl.uniform4f(u.cut, face[0], face[1], face[2], 1.35 - o * 1.35);
-    gl.uniform4f(u.frame, this.f[0], this.f[1], Math.sqrt((side * side * d * d) / this.n) * near * 1.5, near);
+    gl.uniform4f(u.frame, this.f[0], this.f[1], Math.sqrt((side * side * d * d) / this.n) * near * 1.8, near);
     gl.uniform4f(u.now, now.clock, now.k, cx, cyy);
-    gl.uniform3f(u.waves, 4 + this.lab * 12, 2.4, 0.42);
+    gl.uniform3f(u.paper, ...hex(this.o.paper)); gl.uniform3f(u.waves, 4 + this.lab * 12, 2.4, 0.42);
     gl.drawArrays(gl.POINTS, 0, this.n);
-    this.o.onLabels?.(model.parts.map((p, i) => this.project(p.at, i)));
+    this.o.onLabels?.(model.parts.map((p, i) => this.project(p.at, i)), now.k > 0.9);
   }
 
   /** Where a point of a part is on the canvas, in CSS pixels. */
@@ -210,7 +216,7 @@ export class Solid {
     const tx = 2 * (r[1] * z - r[2] * y), ty = 2 * (r[2] * x - r[0] * z), tz = 2 * (r[0] * y - r[1] * x);
     const q = [x + r[3] * tx + r[1] * tz - r[2] * ty + p[0], y + r[3] * ty + r[2] * tx - r[0] * tz + p[1], z + r[3] * tz + r[0] * ty - r[1] * tx + p[2]];
     const v = [0, 1, 2].map((j) => V[j] * q[0] + V[3 + j] * q[1] + V[6 + j] * q[2]), depth = this.f[3] - v[2];
-    return { x: ((v[0] * this.f[0]) / depth + 1 + this.shift[0]) * w / 2, y: (1 - (v[1] * this.f[1]) / depth - this.shift[1]) * h / 2, front: v[2] > -0.35, depth };
+    return { x: ((v[0] * this.f[0]) / depth + 1 + this.shift[0]) * w / 2, y: (1 - (v[1] * this.f[1]) / depth - this.shift[1]) * h / 2, depth };
   }
 
   /** The part under a finger or the mouse, or -1. */

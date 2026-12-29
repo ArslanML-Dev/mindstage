@@ -23,7 +23,7 @@ const accountOn = (path: string) => isOn(path, "/account") || isOn(path, "/signi
 export function TopLinks() {
   const path = usePathname();
   const account = useAccount();
-  const tone = (on: boolean) => `rounded-xl px-3.5 py-2.5 font-medium transition-colors hover:text-ink ${on ? "bg-raise text-ink" : "text-soft"}`;
+  const tone = (on: boolean) => `rounded-xl px-3.5 py-2.5 font-medium transition-colors hover:text-ink ${on ? "text-ink underline decoration-(--oxide) decoration-[3px] underline-offset-8" : "text-ink/80"}`;
   return (
     <>
       {PLACES.map((p) => (

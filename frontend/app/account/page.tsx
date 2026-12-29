@@ -104,7 +104,7 @@ function OnThisDevice({ account }: { account: Account }) {
 
   if (!classes.length && !people.length && !note) return null;
   return (
-    <section className="mt-10 rounded-[20px] bg-raise p-5 sm:p-7">
+    <section className="mt-10 rounded-2xl bg-raise p-5 sm:p-7">
       <h2 >Made on this device before you signed in</h2>
       {(classes.length > 0 || people.length > 0) && <p className="mt-2 text-soft">Move it to your account to open it anywhere. After that, only you can.</p>}
       <ul className="mt-4 divide-y divide-line">
@@ -168,7 +168,7 @@ function TwoStep({ on, onDone }: { on: boolean; onDone: (note: string) => void }
   if (backups.length) return (
     <div className="space-y-5">
       <p><b>It&apos;s on. Save these backup codes now.</b> Each one signs you in once if you lose your phone. We can&apos;t show them again, and without your phone or a code nobody can open this account, including us.</p>
-      <ul className="grid grid-cols-2 gap-x-4 gap-y-2 rounded-[20px] bg-raise px-4 py-5 text-center tabular-nums tracking-wider">{backups.map((c) => <li key={c}>{c}</li>)}</ul>
+      <ul className="grid grid-cols-2 gap-x-4 gap-y-2 rounded-2xl bg-raise px-4 py-5 text-center tabular-nums tracking-wider">{backups.map((c) => <li key={c}>{c}</li>)}</ul>
       <div className="flex flex-wrap gap-3">
         <button type="button" className="btn" onClick={() => onDone("Two-step sign-in is on.")}>I&apos;ve saved them</button>
         <CopyButton text={backups.join("\n")} label="Copy codes" />

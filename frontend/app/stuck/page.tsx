@@ -59,11 +59,11 @@ export default function Stuck() {
 
   if (!help) return (
     <div lang={hi ? "hi" : undefined}>
-      <SceneHead model={model} clarity={busy ? 0.1 + k * 0.5 : typed || photo ? 0.22 : 0.12}>
+      <SceneHead model={model} named={!!known} clarity={busy ? 0.1 + k * 0.5 : typed || photo ? 0.22 : 0.12}>
           <form onSubmit={ask} aria-busy={busy}>
             <h1>{t("Stuck on something?", "कहीं अटक गए?")}</h1>
             <p className="lead mt-4 max-w-xl">{t("Get one hint at a time, so you still solve it yourself. The answer is there when you want it.", "एक बार में एक संकेत, ताकि हल आप ही करें। उत्तर भी मिलेगा, जब आप चाहें।")}</p>
-            <div className="ask-row on-night mt-7 !flex-col">
+            <div className="ask-row mt-7 !flex-col">
               <textarea value={typed} onChange={(e) => setQuestion(e.target.value)} maxLength={800} rows={3} placeholder={t("Type the question", "प्रश्न लिखें")} aria-label={t("Your question", "आपका प्रश्न")} readOnly={busy} aria-invalid={!!error} aria-describedby="question-error" className="min-h-[92px] w-full resize-none bg-transparent px-3.5 py-2.5 text-[1.15rem] leading-snug outline-0 placeholder:text-soft" />
               {photo && <div className="flex items-center gap-3 px-3">{/* eslint-disable-next-line @next/next/no-img-element -- the student's own photo, not sent until they ask */}
                 <img src={photo} alt={t("Your photo", "आपकी फ़ोटो")} className="h-20 max-w-40 rounded-lg object-cover" /><button type="button" onClick={() => setPhoto("")} className="min-h-11 underline underline-offset-4">{t("Remove", "हटाएँ")}</button></div>}
@@ -87,7 +87,7 @@ export default function Stuck() {
   const all = help.hints.length + (help.answer ? 1 : 0), done = shown >= all, right = picked !== null && picked === help.check?.answer_index;
   return (
     <div lang={hi ? "hi" : undefined}>
-      <SceneHead model={model} clarity={picked !== null && right ? 1 : 0.2 + 0.6 * (all ? shown / all : 1)}>
+      <SceneHead model={model} named={!!known} clarity={picked !== null && right ? 1 : 0.2 + 0.6 * (all ? shown / all : 1)}>
         <button type="button" onClick={() => { setHelp(null); setAsked(""); setQuestion(""); setPhoto(""); }} className="-ml-2 inline-flex min-h-11 items-center gap-1.5 px-2 text-soft hover:text-ink"><Icon name="back" />{t("Ask something else", "कुछ और पूछें")}</button>
         <p className="mt-2 line-clamp-4 text-[1.1rem] text-soft">{asked}</p>
         <h1 className="mt-4 !text-[clamp(1.5rem,2.5vw,2.2rem)] !leading-[1.25] !tracking-[-.012em]" {...said}>{help.idea}</h1>

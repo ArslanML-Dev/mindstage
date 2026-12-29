@@ -243,7 +243,7 @@ export default function TeacherConsole({ params }: { params: Promise<{ code: str
       </div>
       {wall && <DrawWall draws={draws} scene={current} index={scene} students={students.length} hideNames={false} onClose={() => setWall(false)} />}
 
-      {lostNow > 0 && <p key={lostNow} role="status" className="rise mt-3 rounded-[14px] bg-raise px-5 py-4"><b>{lostNow} student{lostNow === 1 ? " is" : "s are"} lost here.</b> Try the comparison again, or slow down.</p>}
+      {lostNow > 0 && <p key={lostNow} role="status" className="rise mt-3 rounded-xl bg-raise px-5 py-4"><b>{lostNow} student{lostNow === 1 ? " is" : "s are"} lost here.</b> Try the comparison again, or slow down.</p>}
 
       <div className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-2 text-soft">
         <button onClick={() => setAutopilot(!autopilot)} aria-pressed={autopilot} className="btn-2 btn-small text-ink">

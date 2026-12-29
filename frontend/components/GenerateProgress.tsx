@@ -1,12 +1,12 @@
 "use client";
 import { useEffect, useMemo, useState } from "react";
+import Chart from "./Chart";
 import GrainView from "./GrainView";
-import SolidView, { skyOf } from "./SolidView";
 import { figureNamed } from "@/lib/figures";
 import { modelFor } from "@/lib/models";
 import type { V3 } from "@/lib/solid";
 
-const ABOVE: V3 = [0, 0.14, 0.62];
+const MIDDLE: V3 = [0, 0, 0.8];
 
 const STEPS = [[0, "Reading what you gave it"], [5, "Writing the lesson"], [10, "Drawing the first pictures"], [18, "Opening on the first ideas in a moment"],
   [35, "Taking longer than usual. Still working"]] as const;
@@ -25,10 +25,10 @@ export function useMaking(on: boolean) {
 
 export function MakingText({ title, step, k }: { title: string; step: string; k: number }) {
   return (
-    <div className="grid justify-items-center gap-2 text-center" role="status" aria-live="polite">
-      <h2 className="line-clamp-2 max-w-2xl">{title}</h2>
-      <p className="text-soft">{step}</p>
-      <div className="mt-1 h-1.5 w-[min(320px,70vw)] overflow-hidden rounded-full bg-line"><i className="block h-full origin-left bg-main transition-transform duration-1000 ease-linear" style={{ transform: `scaleX(${k})` }} /></div>
+    <div className="grid justify-items-start gap-3" role="status" aria-live="polite">
+      <h2 className="big line-clamp-3 max-w-2xl">{title}</h2>
+      <p className="lead">{step}</p>
+      <div className="mt-1 h-2.5 w-[min(420px,80vw)] overflow-hidden rounded-[2px] bg-line"><i className="block h-full origin-left bg-main transition-transform duration-1000 ease-linear" style={{ transform: `scaleX(${k})` }} /></div>
     </div>
   );
 }
@@ -37,15 +37,18 @@ export function MakingText({ title, step, k }: { title: string; step: string; k:
 export default function GenerateProgress({ title = "Your lesson" }: { title?: string }) {
   const { step, k } = useMaking(true), figure = useMemo(() => figureNamed(title), [title]), model = modelFor(title);
   if (model) return (
-    <section className="hero is-making night bleed" style={skyOf(model)}>
-      <SolidView model={model} shift={ABOVE} clarity={0.12 + k * 0.7} className="!absolute inset-0" />
-      <div className="absolute inset-x-5 bottom-[max(9%,104px)]"><MakingText title={title} step={step} k={k} /></div>
+    <section className="painted under-header bleed">
+      <div className="scene-head">
+        <div className="min-w-0"><MakingText title={title} step={step} k={k} /></div>
+        <Chart model={model} shift={MIDDLE} clarity={0.12 + k * 0.7} />
+      </div>
+      <div className="dado" />
     </section>
   );
   return (
-    <div className="py-4">
-      <GrainView figure={figure} clarity={k * 0.8} speed={0.05} live count={9000} className="mx-auto aspect-square w-[min(440px,84vw)]" />
+    <div className="grid items-center gap-8 py-10 lg:grid-cols-2 lg:gap-20">
       <MakingText title={title} step={step} k={k} />
+      <GrainView figure={figure} clarity={k * 0.8} speed={0.05} live count={9000} className="aspect-square w-full max-w-[520px]" />
     </div>
   );
 }

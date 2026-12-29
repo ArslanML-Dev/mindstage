@@ -50,7 +50,7 @@ export default function NewBoard() {
         {more && <p className="mt-4 max-w-xl text-soft">Your pages go on the board in your own words, ready to draw on, along with a lesson of moving pictures made from them. Students can open a page once you have shown it.</p>}
         <form onSubmit={(e) => { e.preventDefault(); void make({ topic, notes: more ? notes : "", file: more ? file : null, level, website }); }} className="mt-5">
           {more && <div className="rise mb-5"><NotesInput notes={notes} onNotes={setNotes} file={file} onFile={setFile} /></div>}
-          <div className="ask-row on-night">
+          <div className="ask-row">
             <span className="flex min-w-0 flex-1"><input value={topic} onChange={(e) => setTopic(e.target.value)} maxLength={120} placeholder={more ? "Name the lesson, if you like" : "Type a topic"} aria-label="Topic" aria-invalid={!!error} aria-describedby="topic-error" autoComplete="off" /><MicButton mic={mic} label="Say the topic" /></span>
             <button className="btn">Make the lesson</button>
           </div>
@@ -62,6 +62,7 @@ export default function NewBoard() {
           )}
           <p className="mb-2 mt-6 text-soft">Who is it for?</p>
           <LevelPicker value={level} onChange={setLevel} />
+          <p className="mt-4 text-soft">Students on their own phones or laptops? <Link href="/teach" className="link">Start a live class</Link></p>
           <input type="text" name="website" value={website} onChange={(e) => setWebsite(e.target.value)} tabIndex={-1} autoComplete="off" aria-hidden className="absolute -left-[9999px] h-0 w-0 opacity-0" />
         </form>
       </SceneHead>
@@ -83,7 +84,6 @@ export default function NewBoard() {
           </ul>
         </section>
       )}
-      <p className="mt-14 border-t border-line pt-6 text-soft">Students on their own phones or laptops? <Link href="/teach" className="link">Start a live class</Link></p>
     </>
   );
 }

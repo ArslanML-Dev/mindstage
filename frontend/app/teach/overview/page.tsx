@@ -9,7 +9,7 @@ import { savedClasses } from "@/lib/classes";
 import { SAMPLE_OVERVIEW } from "@/lib/sampleProgress";
 
 const STATUS: Record<StudentRow["status"], [string, string, string]> = { // label, dot, text
-  help: ["Needs help", "bg-[var(--g-rani)]", "text-main"], watch: ["Keep an eye on", "bg-[var(--g-haldi)]", "text-warn"],
+  help: ["Needs help", "bg-[var(--g-rani)]", "text-bad"], watch: ["Keep an eye on", "bg-[var(--g-haldi)]", "text-warn"],
   ok: ["Doing well", "bg-[var(--g-mor)]", "text-good"], early: ["Too early to say", "bg-line", "text-soft"],
 };
 const reteach = (t: TopicRow) => `/board?topic=${encodeURIComponent(`${t.concept} (${t.topic})`.slice(0, 120))}`;

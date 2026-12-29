@@ -68,7 +68,7 @@ export function RecoveryCode({ code, onDone, done = "I've saved it" }: { code: s
         If you forget your password, this code lets you set a new one. We can&apos;t show it again, so write it down or
         take a screenshot.
       </p>
-      <p className="grid grid-cols-2 gap-x-4 gap-y-2 rounded-[20px] bg-raise px-5 py-6 text-center tabular-nums text-2xl tracking-widest" aria-label={`Recovery code ${showCode(code)}`}>
+      <p className="grid grid-cols-2 gap-x-4 gap-y-2 rounded-2xl bg-raise px-5 py-6 text-center tabular-nums text-2xl tracking-widest" aria-label={`Recovery code ${showCode(code)}`}>
         {showCode(code).split("-").map((part, i) => <span key={i}>{part}</span>)}
       </p>
       <div className="flex flex-wrap items-center gap-3">
