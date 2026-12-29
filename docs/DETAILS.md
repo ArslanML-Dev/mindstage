@@ -42,7 +42,7 @@ In their own language, from what they already know, with or without internet.
 
 ## On the classroom board
 
-<p align="center"><img src="assets/smartboard.jpg" alt="The board at 1920 by 1080: a labelled leaf drawn in grains on the left, the explanation in large type on the right with each part's name in its colour" width="900"></p>
+<p align="center"><img src="assets/smartboard.jpg" alt="The board at 1920 by 1080: sunlight reaching the chloroplasts in green leaf cells, drawn in grains on the left, the explanation in large type on the right with each part's name in its colour" width="900"></p>
 
 **Most classes don't allow phones, so the main mode is the board.** The teacher types a topic at `/board` and gets a lesson sized for the back row:
 
@@ -64,7 +64,7 @@ In their own language, from what they already know, with or without internet.
 
 ## In a live class
 
-<p align="center"><img src="assets/teacher.jpg" alt="The teacher's screen: the lesson, how many students are lost, what to say next and the answers coming in" width="900"></p>
+<p align="center"><img src="assets/teacher.jpg" alt="The teacher's screen: the lesson, who is here, the steps of the lesson and the tools for drawing with the class" width="900"></p>
 
 For online classes and labs where devices are allowed. Students **scan the QR code** (or type the six-letter code) and enter only their name. The teacher presses **Next**, or lets the lesson move on by itself, and every phone changes at the same moment. It waits when a quarter of the class taps “I'm lost”. Answers arrive as live bars, and questions arrive with their answers already written from the notes.
 
@@ -96,7 +96,7 @@ sequenceDiagram
 
 ## After class
 
-<p align="center"><img src="assets/phones.webp" alt="On a phone: the live class, a student's progress, and revision" width="900"></p>
+<p align="center"><img src="assets/phones.webp" alt="On a phone: the live class, a student's progress, and the heart in 3D" width="900"></p>
 
 **The learning loop.** In a live class, every checkpoint answer goes somewhere afterwards:
 

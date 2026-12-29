@@ -41,7 +41,7 @@ export function Hero() {
       <div className="scene-head hero-head">
         {making ? <div className="min-w-0"><MakingText title={making} step={step} k={k} /></div> : (
           <div className="min-w-0">
-            <h1>Make the whole class lean in</h1>
+            <h1>Bring the spark back to class</h1>
             <p className="lead mt-5 max-w-[500px]">Type any topic. MindStage draws it as a lesson that moves, for your classroom board, and shows you who understood it.</p>
             <form onSubmit={(e) => { e.preventDefault(); window.scrollTo({ top: 0 }); void make({ topic, website }); }} className="ask-row mt-7 max-w-[600px]">
               <span className="flex min-w-0 flex-1"><input value={topic} onChange={(e) => setTopic(e.target.value)} aria-label="Topic" aria-invalid={!!error} aria-describedby="topic-error" placeholder="What are you teaching?" maxLength={120} autoComplete="off" /><MicButton mic={mic} label="Say the topic" /></span>

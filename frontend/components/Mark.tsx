@@ -1,11 +1,9 @@
-const DOTS = [[13.2, 6, 1.7], [13, 12, 1.7], [13, 18.4, 1.7], [13.4, 25, 1.7], [8, 9, 1.5], [7.4, 15.6, 1.5], [8.2, 22, 1.5], [3, 12.4, 1.2], [3.2, 19, 1.2]];
-
-/** The logo: scattered grains on the left, settled into a solid shape on the right. */
-export default function Mark({ className = "h-7 w-7" }: { className?: string }) {
+/** The logo: an M that is an open book, with a flame where its pages meet. The same drawing is in `app/icon.svg`. */
+export default function Mark({ className = "h-8 w-8" }: { className?: string }) {
   return (
-    <svg viewBox="0 0 32 32" className={className} aria-hidden>
-      <path d="M17 3a13 13 0 0 1 0 26z" fill="var(--main)" />
-      {DOTS.map(([x, y, r]) => <circle key={`${x}${y}`} cx={x} cy={y} r={r} fill="currentColor" />)}
+    <svg viewBox="0 0 100 100" className={className} aria-hidden>
+      <path fill="var(--sign)" d="M6 30C26 29 42 36 50 55C58 36 74 29 94 30V94H78V68C78 59 73.5 53 67 50C63 59 57.5 71 50 83C42.5 71 37 59 33 50C26.5 53 22 59 22 68V94H6Z" />
+      <path className="flame" fill="var(--flame)" d="M51 2C52 13 63.5 19 63.5 30.5C63.5 37 58 40 50 44C42 40 36.5 37 36.5 30.5C36.5 20 47.5 15 51 2Z" />
     </svg>
   );
 }

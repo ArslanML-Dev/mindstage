@@ -1,5 +1,5 @@
 <p align="center">
-  <a href="https://mindstage-ai.vercel.app"><img src="docs/assets/banner.jpg" width="100%" alt="MindStage: any topic, drawn for the whole class. Loose coloured grains gather into a leaf in the sun"></a>
+  <a href="https://mindstage-ai.vercel.app"><img src="docs/assets/banner.jpg" width="100%" alt="MindStage: bring the spark back to class. The logo, an M that is an open book with a flame, beside a school wall chart of the human heart in 3D"></a>
 </p>
 
 <p align="center">
@@ -22,7 +22,7 @@ I sat through that as a student. MindStage is the class I wanted instead, for te
   </picture>
 </h3>
 
-<p align="center"><img src="docs/assets/smartboard.jpg" width="100%" alt="The board: a labelled leaf drawn in grains on the left, the explanation in large type on the right with each part's name in its colour"></p>
+<p align="center"><img src="docs/assets/smartboard.jpg" width="100%" alt="The board: sunlight reaching the chloroplasts in green leaf cells, drawn in grains on the left, and the explanation in large type on the right with each part's name in its colour"></p>
 
 Most classes don't allow phones, so the lesson is sized for the back row. The board reads aloud, and anyone can ask it a question. It answers only from today's notes and shows the lines it used.
 
@@ -38,7 +38,7 @@ Most classes don't allow phones, so the lesson is sized for the back row. The bo
   </picture>
 </h3>
 
-<p align="center"><img src="docs/assets/phones.webp" width="100%" alt="On a phone: the live class, a student's progress, and revision"></p>
+<p align="center"><img src="docs/assets/phones.webp" width="100%" alt="On a phone: the live class, a student's progress, and the heart in 3D"></p>
 
 Each student gets a short plan built from their own mistakes, and flashcards that come back after 1, 3, 7 and 16 days. The teacher sees which topic is still weak and who needs help. A student who is stuck gets one hint at a time, and the answer only when they ask for it. Accounts are optional.
 
