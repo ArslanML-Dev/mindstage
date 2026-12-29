@@ -71,6 +71,15 @@ def test_an_overloaded_or_rate_limited_model_is_skipped(models):
         assert ai.generate_lesson("notes")[1] == LITE
 
 
+def test_a_short_spike_everywhere_gets_one_more_round(models, monkeypatch):
+    monkeypatch.setattr(ai, "BREATHER", 0)
+    models[0].update({FLASH: [[busy()], pieces(WHOLE)], LITE: [[busy()], [busy()]], "other": [[busy()]]})
+    assert ai.generate_lesson("notes")[1] == FLASH
+    models[0].update({FLASH: [[busy()], [busy()]], LITE: [[busy()]] * 4, "other": [[busy()], [busy()]]})
+    with pytest.raises(ai.AIError, match="overloaded"):  # and then it stops
+        ai.generate_lesson("notes")
+
+
 def test_a_bad_key_is_said_at_once(models):
     models[0][FLASH] = [[busy(403)]]
     with pytest.raises(ai.AIError, match="GEMINI_API_KEY"):
