@@ -2,6 +2,9 @@
 
 What changed in MindStage, newest first. The numbers are pull requests.
 
+## 1 January 2027
+- Measured: how often doubts find the right passage, whether answers stay true to the notes, and how a class of 50 or 100 holds up. Results and failures are in [Evaluation](docs/EVALUATION.md).
+
 ## 30 December 2026
 - Realistic 3D: planets with their real surfaces, and organs, rock and metal with material, light and shadow. New pictures of all 14 models.
 - PowerPoint, Excel, OpenDocument, RTF, CSV and web files open as board pages, beside PDF, Word and photos. Slides keep their order, points, tables and pictures, and a large deck is made small before it uploads.

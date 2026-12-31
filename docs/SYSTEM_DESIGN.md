@@ -103,7 +103,7 @@ One free Render instance holds a few hundred sockets comfortably; each class is 
 
 Set `OTEL_EXPORTER_OTLP_ENDPOINT` (and `OTEL_EXPORTER_OTLP_HEADERS`) to send traces of requests, SQL and Gemini calls to any OpenTelemetry service.
 
-**Load test, 26 Dec 2026** (`backend/scripts/loadtest.py`, 4 cores, demo mode, tracing on): 60 students in one class, all answering while the lesson was loaded 180 times and "explain simpler" tapped 40 times in the same second. No errors; answers p95 448 ms, joining p95 160 ms, loading the lesson p95 1.5 s.
+**Load test, 26 Dec 2026** (`backend/scripts/loadtest.py`, 4 cores, demo mode, tracing on): 60 students in one class, all answering while the lesson was loaded 180 times and "explain simpler" tapped 40 times in the same second. No errors; answers p95 448 ms, joining p95 160 ms, loading the lesson p95 1.5 s. A slower and more realistic test, on a server as small as the live one, is in [Evaluation](EVALUATION.md).
 
 ## Smartboard mode and joining
 
