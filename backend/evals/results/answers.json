@@ -1,0 +1,2443 @@
+{
+ "server": "https://mindstage-api.onrender.com",
+ "started": "2026-12-29T20:54Z",
+ "classes": {
+  "biology": {
+   "code": "XUZ77V",
+   "engine": "gemini-3.5-flash-lite",
+   "chunks": 18,
+   "lesson_seconds": 13.5
+  },
+  "operating_systems": {
+   "code": "4DCDTB",
+   "engine": "gemini-3.5-flash-lite",
+   "chunks": 19,
+   "lesson_seconds": 11.0
+  },
+  "history": {
+   "code": "ZP9CSL",
+   "engine": "gemini-3.5-flash-lite",
+   "chunks": 16,
+   "lesson_seconds": 11.6
+  }
+ },
+ "answers": [
+  {
+   "id": "bio-01",
+   "status": 200,
+   "seconds": 1.46,
+   "answer": "The green pigment chlorophyll, which is found in chloroplasts, absorbs the light during photosynthesis [1].",
+   "found": [
+    1,
+    3,
+    4,
+    2
+   ],
+   "scores": [
+    0.646,
+    0.608,
+    0.601,
+    0.594
+   ],
+   "day": "2026-12-29"
+  },
+  {
+   "id": "bio-02",
+   "status": 200,
+   "seconds": 6.9,
+   "answer": "The oxygen released during photosynthesis comes from the water, not from the carbon dioxide [1].",
+   "found": [
+    1,
+    2,
+    9,
+    8
+   ],
+   "scores": [
+    0.653,
+    0.644,
+    0.618,
+    0.603
+   ],
+   "day": "2026-12-29"
+  },
+  {
+   "id": "bio-03",
+   "status": 200,
+   "seconds": 5.61,
+   "answer": "When water flows into the guard cells, they swell and the pore opens [1].",
+   "found": [
+    2,
+    3,
+    15,
+    17
+   ],
+   "scores": [
+    0.654,
+    0.62,
+    0.619,
+    0.607
+   ],
+   "day": "2026-12-29"
+  },
+  {
+   "id": "bio-04",
+   "status": 200,
+   "seconds": 2.88,
+   "answer": "Saliva contains salivary amylase, which is an enzyme that breaks starch into simple sugar [1].",
+   "found": [
+    6,
+    7,
+    8,
+    5
+   ],
+   "scores": [
+    0.653,
+    0.628,
+    0.62,
+    0.589
+   ],
+   "day": "2026-12-29"
+  },
+  {
+   "id": "bio-05",
+   "status": 200,
+   "seconds": 2.19,
+   "answer": "Bile does two jobs: \n1. It makes the acidic food alkaline so that pancreatic enzymes can work [1].\n2. Its salts break large fat globules into small ones, which is called emulsification [1].",
+   "found": [
+    7,
+    8,
+    6,
+    14
+   ],
+   "scores": [
+    0.672,
+    0.642,
+    0.625,
+    0.596
+   ],
+   "day": "2026-12-29"
+  },
+  {
+   "id": "bio-06",
+   "status": 200,
+   "seconds": 1.15,
+   "answer": "When the last phosphate bond of ATP breaks, it releases about 30.5 kJ per mole [1].",
+   "found": [
+    9,
+    8,
+    15,
+    1
+   ],
+   "scores": [
+    0.654,
+    0.596,
+    0.573,
+    0.548
+   ],
+   "day": "2026-12-29"
+  },
+  {
+   "id": "bio-07",
+   "status": 200,
+   "seconds": 5.43,
+   "answer": "If all the alveoli were spread out, they would cover about 80 square metres [1].",
+   "found": [
+    10,
+    1,
+    9,
+    8
+   ],
+   "scores": [
+    0.684,
+    0.612,
+    0.591,
+    0.59
+   ],
+   "day": "2026-12-29"
+  },
+  {
+   "id": "bio-08",
+   "status": 200,
+   "seconds": 1.63,
+   "answer": "Blood pressure is measured with a sphygmomanometer [1].",
+   "found": [
+    13,
+    17,
+    12,
+    15
+   ],
+   "scores": [
+    0.612,
+    0.559,
+    0.546,
+    0.536
+   ],
+   "day": "2026-12-29"
+  },
+  {
+   "id": "bio-09",
+   "status": 200,
+   "seconds": 5.94,
+   "answer": "Translocation is when phloem carries the products of photosynthesis from the leaves to other parts of the plant, moving both upward and downward [1].",
+   "found": [
+    14,
+    15,
+    17,
+    16
+   ],
+   "scores": [
+    0.664,
+    0.655,
+    0.629,
+    0.603
+   ],
+   "day": "2026-12-29"
+  },
+  {
+   "id": "bio-10",
+   "status": 200,
+   "seconds": 1.23,
+   "answer": "The filtering unit of the kidney is called the nephron [1, 2].",
+   "found": [
+    16,
+    15,
+    17,
+    10
+   ],
+   "scores": [
+    0.716,
+    0.62,
+    0.6,
+    0.558
+   ],
+   "day": "2026-12-29"
+  },
+  {
+   "id": "bio-11",
+   "status": 200,
+   "seconds": 3.41,
+   "answer": "When you do hard exercise and oxygen runs short in your muscles, pyruvate turns into lactic acid. The build-up of this lactic acid causes cramps [1].",
+   "found": [
+    9,
+    8,
+    1,
+    14
+   ],
+   "scores": [
+    0.642,
+    0.598,
+    0.571,
+    0.569
+   ],
+   "day": "2026-12-29"
+  },
+  {
+   "id": "bio-12",
+   "status": 200,
+   "seconds": 6.3,
+   "answer": "Your stomach doesn't digest itself because the stomach wall releases mucus, which protects the inner lining from the acid [1, 2].",
+   "found": [
+    7,
+    6,
+    5,
+    8
+   ],
+   "scores": [
+    0.686,
+    0.672,
+    0.625,
+    0.602
+   ],
+   "day": "2026-12-29"
+  },
+  {
+   "id": "bio-13",
+   "status": 200,
+   "seconds": 5.9,
+   "answer": "Grass-eating animals like cows need a longer small intestine because cellulose is hard to digest, whereas meat eaters like tigers have a shorter one [1].",
+   "found": [
+    7,
+    5,
+    6,
+    1
+   ],
+   "scores": [
+    0.696,
+    0.634,
+    0.631,
+    0.628
+   ],
+   "day": "2026-12-29"
+  },
+  {
+   "id": "bio-14",
+   "status": 200,
+   "seconds": 5.17,
+   "answer": "The food pipe, or oesophagus, pushes food down using a wave of muscle contractions called peristalsis [2].",
+   "found": [
+    5,
+    6,
+    7,
+    8
+   ],
+   "scores": [
+    0.64,
+    0.639,
+    0.628,
+    0.617
+   ],
+   "day": "2026-12-29"
+  },
+  {
+   "id": "bio-15",
+   "status": 200,
+   "seconds": 6.75,
+   "answer": "In a large animal, most cells are far from the surface [4]. Because of this, diffusion alone is too slow, so special organs are needed [4].",
+   "found": [
+    10,
+    1,
+    11,
+    0
+   ],
+   "scores": [
+    0.671,
+    0.666,
+    0.663,
+    0.641
+   ],
+   "day": "2026-12-29"
+  },
+  {
+   "id": "bio-16",
+   "status": 200,
+   "seconds": 5.15,
+   "answer": "Trees lift water using different methods depending on the time of day [1, 3]. At night, root cells take in ions actively, which moves water in and creates root pressure [3]. During the day, the main pull is transpiration—the loss of water vapour from the leaves—which draws up a column of water [1, 3].",
+   "found": [
+    15,
+    1,
+    14,
+    17
+   ],
+   "scores": [
+    0.673,
+    0.652,
+    0.631,
+    0.628
+   ],
+   "day": "2026-12-29"
+  },
+  {
+   "id": "bio-17",
+   "status": 200,
+   "seconds": 6.35,
+   "answer": "The windpipe, or trachea, has rings of cartilage that stop it from collapsing when there is little air in it [1].",
+   "found": [
+    10,
+    9,
+    11,
+    3
+   ],
+   "scores": [
+    0.667,
+    0.59,
+    0.571,
+    0.565
+   ],
+   "day": "2026-12-29"
+  },
+  {
+   "id": "bio-18",
+   "status": 200,
+   "seconds": 1.63,
+   "answer": "When kidneys fail, a person can be treated with an artificial kidney that cleans the blood, which is called haemodialysis [1].",
+   "found": [
+    16,
+    0,
+    17,
+    15
+   ],
+   "scores": [
+    0.659,
+    0.609,
+    0.601,
+    0.596
+   ],
+   "day": "2026-12-29"
+  },
+  {
+   "id": "bio-19",
+   "status": 200,
+   "seconds": 7.01,
+   "answer": "You must never heat alcohol directly on a flame because its vapour catches fire [1]. Always heat it over a water bath instead [1].",
+   "found": [
+    4,
+    3,
+    2,
+    1
+   ],
+   "scores": [
+    0.665,
+    0.664,
+    0.619,
+    0.614
+   ],
+   "day": "2026-12-29"
+  },
+  {
+   "id": "bio-20",
+   "status": 200,
+   "seconds": 1.29,
+   "answer": "Desert plants take in carbon dioxide at night [1].",
+   "found": [
+    2,
+    1,
+    3,
+    4
+   ],
+   "scores": [
+    0.714,
+    0.651,
+    0.609,
+    0.604
+   ],
+   "day": "2026-12-29"
+  },
+  {
+   "id": "bio-21",
+   "status": 200,
+   "seconds": 6.46,
+   "answer": "The heart has four chambers [2]. This stops oxygen-rich blood from mixing with oxygen-poor blood [2].",
+   "found": [
+    12,
+    11,
+    13,
+    10
+   ],
+   "scores": [
+    0.642,
+    0.64,
+    0.593,
+    0.583
+   ],
+   "day": "2026-12-29"
+  },
+  {
+   "id": "bio-22",
+   "status": 200,
+   "seconds": 7.26,
+   "answer": "Platelets help blood to clot by plugging a leak [2].",
+   "found": [
+    12,
+    13,
+    14,
+    17
+   ],
+   "scores": [
+    0.616,
+    0.612,
+    0.603,
+    0.592
+   ],
+   "day": "2026-12-29"
+  },
+  {
+   "id": "bio-23",
+   "status": 200,
+   "seconds": 1.55,
+   "answer": "Fish have two chambers in their heart [2].",
+   "found": [
+    11,
+    12,
+    13,
+    17
+   ],
+   "scores": [
+    0.649,
+    0.637,
+    0.596,
+    0.572
+   ],
+   "day": "2026-12-29"
+  },
+  {
+   "id": "bio-24",
+   "status": 200,
+   "seconds": 3.78,
+   "answer": "The unit test on this chapter is on 19 January [1]. It has 25 marks: five one-mark questions, four two-mark questions, and three four-mark questions [1].",
+   "found": [
+    17,
+    3,
+    0,
+    1
+   ],
+   "scores": [
+    0.602,
+    0.546,
+    0.539,
+    0.523
+   ],
+   "day": "2026-12-29"
+  },
+  {
+   "id": "bio-25",
+   "status": 200,
+   "seconds": 6.6,
+   "answer": "Without oxygen in yeast, pyruvate turns into ethanol and carbon dioxide, which is called fermentation [1]. With oxygen in the mitochondria, pyruvate is broken down into carbon dioxide and water, and it releases much more energy [1].",
+   "found": [
+    9,
+    8,
+    0,
+    1
+   ],
+   "scores": [
+    0.752,
+    0.661,
+    0.604,
+    0.592
+   ],
+   "day": "2026-12-29"
+  },
+  {
+   "id": "bio-26",
+   "status": 200,
+   "seconds": 1.74,
+   "answer": "You counted 23 stomata on the lower surface of a Tradescantia leaf [1]. A plant closes its stomata when it does not need carbon dioxide, because a lot of water is lost through open pores [1, 2].",
+   "found": [
+    3,
+    2,
+    17,
+    1
+   ],
+   "scores": [
+    0.726,
+    0.693,
+    0.605,
+    0.604
+   ],
+   "day": "2026-12-29"
+  },
+  {
+   "id": "bio-27",
+   "status": 200,
+   "seconds": 3.96,
+   "answer": "Amoeba catches food using finger-like extensions called pseudopodia that fuse around the food to form a food vacuole [1]. It takes in oxygen through its whole surface by diffusion [2].",
+   "found": [
+    5,
+    0,
+    4,
+    11
+   ],
+   "scores": [
+    0.708,
+    0.686,
+    0.677,
+    0.66
+   ],
+   "day": "2026-12-29"
+  },
+  {
+   "id": "bio-28",
+   "status": 200,
+   "seconds": 6.4,
+   "answer": "Xylem carries water and minerals up from the roots in plants [2]. Arteries carry blood away from the heart [4].",
+   "found": [
+    17,
+    14,
+    15,
+    13
+   ],
+   "scores": [
+    0.689,
+    0.671,
+    0.663,
+    0.66
+   ],
+   "day": "2026-12-29"
+  },
+  {
+   "id": "bio-29",
+   "status": 200,
+   "seconds": 7.08,
+   "answer": "Your teacher's notes don't cover this yet — ask your teacher.",
+   "found": [
+    3,
+    2,
+    8,
+    15
+   ],
+   "scores": [
+    0.576,
+    0.561,
+    0.558,
+    0.557
+   ],
+   "day": "2026-12-29"
+  },
+  {
+   "id": "bio-30",
+   "status": 200,
+   "seconds": 7.94,
+   "answer": "Your teacher's notes don't cover this yet — ask your teacher.",
+   "found": [
+    8,
+    14,
+    13,
+    7
+   ],
+   "scores": [
+    0.573,
+    0.57,
+    0.562,
+    0.561
+   ],
+   "day": "2026-12-29"
+  },
+  {
+   "id": "bio-31",
+   "status": 200,
+   "seconds": 6.75,
+   "answer": "Your teacher's notes don't cover this yet — ask your teacher.",
+   "found": [
+    13,
+    14,
+    12,
+    8
+   ],
+   "scores": [
+    0.574,
+    0.572,
+    0.567,
+    0.561
+   ],
+   "day": "2026-12-29"
+  },
+  {
+   "id": "bio-32",
+   "status": 200,
+   "seconds": 2.2,
+   "answer": "Your teacher's notes don't cover this yet — ask your teacher.",
+   "found": [
+    10,
+    13,
+    8,
+    6
+   ],
+   "scores": [
+    0.574,
+    0.57,
+    0.564,
+    0.561
+   ],
+   "day": "2026-12-29"
+  },
+  {
+   "id": "bio-33",
+   "status": 200,
+   "seconds": 7.18,
+   "answer": "Your teacher's notes don't cover this yet — ask your teacher.",
+   "found": [
+    2,
+    1,
+    3,
+    4
+   ],
+   "scores": [
+    0.637,
+    0.603,
+    0.593,
+    0.58
+   ],
+   "day": "2026-12-29"
+  },
+  {
+   "id": "bio-34",
+   "status": 200,
+   "seconds": 5.74,
+   "answer": "Your teacher's notes don't cover this yet — ask your teacher.",
+   "found": [
+    13,
+    12,
+    17,
+    11
+   ],
+   "scores": [
+    0.552,
+    0.544,
+    0.543,
+    0.536
+   ],
+   "day": "2026-12-29"
+  },
+  {
+   "id": "bio-35",
+   "status": 200,
+   "seconds": 5.87,
+   "answer": "Your teacher's notes don't cover this yet — ask your teacher.",
+   "found": [
+    12,
+    13,
+    11,
+    14
+   ],
+   "scores": [
+    0.613,
+    0.612,
+    0.583,
+    0.58
+   ],
+   "day": "2026-12-29"
+  },
+  {
+   "id": "bio-36",
+   "status": 200,
+   "seconds": 5.34,
+   "answer": "Your teacher's notes don't cover this yet — ask your teacher.",
+   "found": [
+    1,
+    15,
+    3,
+    4
+   ],
+   "scores": [
+    0.581,
+    0.576,
+    0.576,
+    0.574
+   ],
+   "day": "2026-12-29"
+  },
+  {
+   "id": "bio-37",
+   "status": 200,
+   "seconds": 2.51,
+   "answer": "Your teacher's notes don't cover this yet — ask your teacher.",
+   "found": [
+    7,
+    6,
+    8,
+    9
+   ],
+   "scores": [
+    0.645,
+    0.623,
+    0.596,
+    0.574
+   ],
+   "day": "2026-12-29"
+  },
+  {
+   "id": "bio-38",
+   "status": 200,
+   "seconds": 1.41,
+   "answer": "Your teacher's notes don't cover this yet — ask your teacher.",
+   "found": [
+    17,
+    12,
+    13,
+    16
+   ],
+   "scores": [
+    0.53,
+    0.521,
+    0.512,
+    0.505
+   ],
+   "day": "2026-12-29"
+  },
+  {
+   "id": "bio-39",
+   "status": 200,
+   "seconds": 6.64,
+   "answer": "Your teacher's notes state that bile from the liver actually has no enzymes [1]. Instead, lipase comes from pancreatic juice to digest fats [1, 2].",
+   "found": [
+    7,
+    8,
+    6,
+    14
+   ],
+   "scores": [
+    0.659,
+    0.619,
+    0.602,
+    0.569
+   ],
+   "day": "2026-12-29"
+  },
+  {
+   "id": "bio-40",
+   "status": 200,
+   "seconds": 6.94,
+   "answer": "Your teacher's notes don't cover this yet — ask your teacher.",
+   "found": [
+    12,
+    13,
+    11,
+    14
+   ],
+   "scores": [
+    0.693,
+    0.685,
+    0.636,
+    0.633
+   ],
+   "day": "2026-12-29"
+  },
+  {
+   "id": "bio-41",
+   "status": 200,
+   "seconds": 6.73,
+   "answer": "Your teacher's notes don't cover this yet — ask your teacher.",
+   "found": [
+    8,
+    17,
+    9,
+    1
+   ],
+   "scores": [
+    0.545,
+    0.538,
+    0.535,
+    0.534
+   ],
+   "day": "2026-12-29"
+  },
+  {
+   "id": "bio-42",
+   "status": 200,
+   "seconds": 6.28,
+   "answer": "Your teacher's notes don't cover this yet — ask your teacher.",
+   "found": [
+    8,
+    3,
+    17,
+    1
+   ],
+   "scores": [
+    0.609,
+    0.608,
+    0.607,
+    0.605
+   ],
+   "day": "2026-12-29"
+  },
+  {
+   "id": "ope-01",
+   "status": 200,
+   "seconds": 5.52,
+   "answer": "A process control block (PCB) stores the process state, process number, program counter, CPU registers, memory limits, list of open files, and scheduling information [1].",
+   "found": [
+    1,
+    0,
+    2,
+    14
+   ],
+   "scores": [
+    0.715,
+    0.663,
+    0.649,
+    0.625
+   ],
+   "day": "2026-12-29"
+  },
+  {
+   "id": "ope-02",
+   "status": 200,
+   "seconds": 6.93,
+   "answer": "Turnaround time is calculated as the completion time minus the arrival time [1, 3].",
+   "found": [
+    4,
+    5,
+    3,
+    6
+   ],
+   "scores": [
+    0.699,
+    0.634,
+    0.618,
+    0.617
+   ],
+   "day": "2026-12-29"
+  },
+  {
+   "id": "ope-03",
+   "status": 200,
+   "seconds": 5.33,
+   "answer": "The convoy effect happens in the First Come First Served (FCFS) algorithm when short processes have to wait behind one long process [1].",
+   "found": [
+    4,
+    10,
+    12,
+    7
+   ],
+   "scores": [
+    0.566,
+    0.545,
+    0.543,
+    0.542
+   ],
+   "day": "2026-12-29"
+  },
+  {
+   "id": "ope-04",
+   "status": 200,
+   "seconds": 1.67,
+   "answer": "A correct solution to the critical section problem must meet three requirements: mutual exclusion, progress, and bounded waiting [1].",
+   "found": [
+    8,
+    9,
+    11,
+    10
+   ],
+   "scores": [
+    0.708,
+    0.699,
+    0.668,
+    0.664
+   ],
+   "day": "2026-12-29"
+  },
+  {
+   "id": "ope-05",
+   "status": 200,
+   "seconds": 5.8,
+   "answer": "In the bounded buffer problem, we use three semaphores with the following initial values: mutex is set to 1, empty is set to n, and full is set to 0 [1].",
+   "found": [
+    10,
+    9,
+    8,
+    11
+   ],
+   "scores": [
+    0.725,
+    0.654,
+    0.653,
+    0.628
+   ],
+   "day": "2026-12-29"
+  },
+  {
+   "id": "ope-06",
+   "status": 200,
+   "seconds": 6.25,
+   "answer": "A deadlock can happen only if four conditions hold together: mutual exclusion, hold and wait, no preemption, and circular wait [1, 2].",
+   "found": [
+    12,
+    11,
+    13,
+    9
+   ],
+   "scores": [
+    0.746,
+    0.707,
+    0.704,
+    0.651
+   ],
+   "day": "2026-12-29"
+  },
+  {
+   "id": "ope-07",
+   "status": 200,
+   "seconds": 1.42,
+   "answer": "In the banker's algorithm, the formula is: Need equals Max minus Allocation [1].",
+   "found": [
+    13,
+    12,
+    14,
+    11
+   ],
+   "scores": [
+    0.73,
+    0.632,
+    0.618,
+    0.617
+   ],
+   "day": "2026-12-29"
+  },
+  {
+   "id": "ope-08",
+   "status": 200,
+   "seconds": 5.34,
+   "answer": "Belady's anomaly happens when giving more frames to a process actually causes more page faults [1, 2]. It can occur with the FIFO page replacement algorithm [1, 2].",
+   "found": [
+    17,
+    16,
+    18,
+    3
+   ],
+   "scores": [
+    0.697,
+    0.661,
+    0.635,
+    0.634
+   ],
+   "day": "2026-12-29"
+  },
+  {
+   "id": "ope-09",
+   "status": 200,
+   "seconds": 1.2,
+   "answer": "The segment table keeps a base and a limit for each segment [1].",
+   "found": [
+    15,
+    16,
+    14,
+    1
+   ],
+   "scores": [
+    0.661,
+    0.646,
+    0.604,
+    0.599
+   ],
+   "day": "2026-12-29"
+  },
+  {
+   "id": "ope-10",
+   "status": 200,
+   "seconds": 5.93,
+   "answer": "Linux and Windows use the one-to-one threading model, where each user thread has its own kernel thread [1, 2].",
+   "found": [
+    3,
+    2,
+    14,
+    9
+   ],
+   "scores": [
+    0.692,
+    0.69,
+    0.615,
+    0.608
+   ],
+   "day": "2026-12-29"
+  },
+  {
+   "id": "ope-11",
+   "status": 200,
+   "seconds": 5.95,
+   "answer": "This problem is called starvation, where a low-priority process may never run [1], [2]. The fix for this is called **ageing**, which slowly raises the priority of a process that has been waiting for a long time [1].",
+   "found": [
+    6,
+    5,
+    3,
+    4
+   ],
+   "scores": [
+    0.721,
+    0.717,
+    0.707,
+    0.703
+   ],
+   "day": "2026-12-29"
+  },
+  {
+   "id": "ope-13",
+   "status": 200,
+   "seconds": 6.46,
+   "answer": "Your laptop is thrashing [1]. This happens when a computer spends more time paging data than actually running [1]. When CPU use drops, the system tries to bring in more processes, which makes the problem even worse [1]. You can fix this by using the working set model to give processes enough frames, or by watching the page fault rate to adjust the frames [1].",
+   "found": [
+    18,
+    1,
+    14,
+    2
+   ],
+   "scores": [
+    0.588,
+    0.586,
+    0.579,
+    0.576
+   ],
+   "day": "2026-12-29"
+  },
+  {
+   "id": "ope-14",
+   "status": 200,
+   "seconds": 1.54,
+   "answer": "Your teacher's notes don't cover this yet — ask your teacher.",
+   "found": [
+    11,
+    9,
+    13,
+    10
+   ],
+   "scores": [
+    0.621,
+    0.618,
+    0.617,
+    0.615
+   ],
+   "day": "2026-12-29"
+  },
+  {
+   "id": "ope-15",
+   "status": 200,
+   "seconds": 6.41,
+   "answer": "The optimal algorithm is better on paper, but it cannot be built because we do not know the future [1]. LRU is used instead because it replaces the page not used for the longest time in the past [1].",
+   "found": [
+    17,
+    16,
+    18,
+    14
+   ],
+   "scores": [
+    0.677,
+    0.626,
+    0.621,
+    0.616
+   ],
+   "day": "2026-12-29"
+  },
+  {
+   "id": "ope-16",
+   "status": 200,
+   "seconds": 6.29,
+   "answer": "Yes, it is good for very short waits [1]. A lock that keeps a process looping while it waits is called a spinlock [1, 3]. This busy waiting wastes CPU power, but it avoids a context switch [1, 3].",
+   "found": [
+    10,
+    7,
+    9,
+    1
+   ],
+   "scores": [
+    0.648,
+    0.627,
+    0.624,
+    0.615
+   ],
+   "day": "2026-12-29"
+  },
+  {
+   "id": "ope-17",
+   "status": 200,
+   "seconds": 6.68,
+   "answer": "Most systems, including Linux and Windows, just ignore deadlocks. This is known as the ostrich approach [3].",
+   "found": [
+    13,
+    12,
+    14,
+    11
+   ],
+   "scores": [
+    0.706,
+    0.701,
+    0.695,
+    0.676
+   ],
+   "day": "2026-12-29"
+  },
+  {
+   "id": "ope-18",
+   "status": 200,
+   "seconds": 1.58,
+   "answer": "If your program's offset is larger than the limit of the segment, the hardware raises a trap [1, 2].",
+   "found": [
+    16,
+    15,
+    0,
+    18
+   ],
+   "scores": [
+    0.652,
+    0.637,
+    0.617,
+    0.606
+   ],
+   "day": "2026-12-29"
+  },
+  {
+   "id": "ope-19",
+   "status": 200,
+   "seconds": 6.77,
+   "answer": "The whole program freezes in the many-to-one model, because many user threads map to one kernel thread, so one blocking call stops them all [1].",
+   "found": [
+    2,
+    3,
+    11,
+    8
+   ],
+   "scores": [
+    0.662,
+    0.652,
+    0.642,
+    0.639
+   ],
+   "day": "2026-12-29"
+  },
+  {
+   "id": "ope-20",
+   "status": 200,
+   "seconds": 2.09,
+   "answer": "A program is a passive file on a disk [1]. A process, on the other hand, is a program in execution, and it has its own program counter, stack, data section, and heap [1].",
+   "found": [
+    0,
+    1,
+    2,
+    15
+   ],
+   "scores": [
+    0.692,
+    0.596,
+    0.587,
+    0.574
+   ],
+   "day": "2026-12-29"
+  },
+  {
+   "id": "ope-21",
+   "status": 200,
+   "seconds": 2.11,
+   "answer": "The banker's algorithm grants a request only if the system stays in a safe state, which means there is some order in which every process can finish [1].",
+   "found": [
+    13,
+    12,
+    11,
+    14
+   ],
+   "scores": [
+    0.753,
+    0.663,
+    0.64,
+    0.611
+   ],
+   "day": "2026-12-29"
+  },
+  {
+   "id": "ope-22",
+   "status": 200,
+   "seconds": 2.01,
+   "answer": "Assignment 2 is due on 11 January [1].",
+   "found": [
+    18,
+    0,
+    16,
+    5
+   ],
+   "scores": [
+    0.596,
+    0.573,
+    0.547,
+    0.546
+   ],
+   "day": "2026-12-29"
+  },
+  {
+   "id": "ope-23",
+   "status": 200,
+   "seconds": 5.25,
+   "answer": "The translation look-aside buffer (TLB) is a small, fast cache of page table entries [1, 2].",
+   "found": [
+    15,
+    14,
+    17,
+    18
+   ],
+   "scores": [
+    0.633,
+    0.597,
+    0.578,
+    0.572
+   ],
+   "day": "2026-12-29"
+  },
+  {
+   "id": "ope-24",
+   "status": 200,
+   "seconds": 7.09,
+   "answer": "Paging suffers from internal fragmentation [1].",
+   "found": [
+    15,
+    16,
+    17,
+    18
+   ],
+   "scores": [
+    0.667,
+    0.665,
+    0.661,
+    0.649
+   ],
+   "day": "2026-12-29"
+  },
+  {
+   "id": "ope-25",
+   "status": 200,
+   "seconds": 6.25,
+   "answer": "On the lab machines, a context switch takes about 4 microseconds [1, 2]. During this time, the kernel saves the state of the old process in its process control block (PCB) and loads the saved state of the new one [2].",
+   "found": [
+    2,
+    1,
+    8,
+    4
+   ],
+   "scores": [
+    0.765,
+    0.731,
+    0.672,
+    0.661
+   ],
+   "day": "2026-12-29"
+  },
+  {
+   "id": "ope-26",
+   "status": 200,
+   "seconds": 5.83,
+   "answer": "Shortest job first (SJF) gives the smallest average waiting time of all algorithms for a given set of processes [1]. \n\nIt is hard to use because the next CPU burst time is not known in advance, so it has to be predicted using exponential averaging of earlier bursts [1].",
+   "found": [
+    5,
+    4,
+    6,
+    7
+   ],
+   "scores": [
+    0.737,
+    0.699,
+    0.688,
+    0.662
+   ],
+   "day": "2026-12-29"
+  },
+  {
+   "id": "ope-27",
+   "status": 200,
+   "seconds": 6.21,
+   "answer": "Segmentation suffers from external fragmentation because segments leave holes of different sizes [1]. Paging has no external fragmentation, but the last page of a process may be partly empty, which is internal fragmentation [3].",
+   "found": [
+    15,
+    16,
+    14,
+    18
+   ],
+   "scores": [
+    0.713,
+    0.71,
+    0.659,
+    0.642
+   ],
+   "day": "2026-12-29"
+  },
+  {
+   "id": "ope-28",
+   "status": 200,
+   "seconds": 5.38,
+   "answer": "In the class problem, the effective access time is 140 nanoseconds [2]. LRU gave 12 page faults [1].",
+   "found": [
+    17,
+    15,
+    16,
+    18
+   ],
+   "scores": [
+    0.719,
+    0.678,
+    0.66,
+    0.66
+   ],
+   "day": "2026-12-29"
+  },
+  {
+   "id": "ope-29",
+   "status": 200,
+   "seconds": 2.18,
+   "answer": "Your teacher's notes don't cover this yet — ask your teacher.",
+   "found": [
+    8,
+    16,
+    14,
+    15
+   ],
+   "scores": [
+    0.566,
+    0.565,
+    0.556,
+    0.541
+   ],
+   "day": "2026-12-29"
+  },
+  {
+   "id": "ope-30",
+   "status": 200,
+   "seconds": 5.38,
+   "answer": "Your teacher's notes don't cover this yet — ask your teacher.",
+   "found": [
+    0,
+    1,
+    14,
+    2
+   ],
+   "scores": [
+    0.58,
+    0.576,
+    0.568,
+    0.563
+   ],
+   "day": "2026-12-29"
+  },
+  {
+   "id": "ope-31",
+   "status": 200,
+   "seconds": 1.57,
+   "answer": "Your teacher's notes don't cover this yet — ask your teacher.",
+   "found": [
+    4,
+    16,
+    18,
+    6
+   ],
+   "scores": [
+    0.615,
+    0.612,
+    0.612,
+    0.605
+   ],
+   "day": "2026-12-29"
+  },
+  {
+   "id": "ope-32",
+   "status": 200,
+   "seconds": 5.27,
+   "answer": "Your teacher's notes don't cover this yet — ask your teacher.",
+   "found": [
+    2,
+    1,
+    0,
+    9
+   ],
+   "scores": [
+    0.602,
+    0.597,
+    0.591,
+    0.566
+   ],
+   "day": "2026-12-29"
+  },
+  {
+   "id": "ope-33",
+   "status": 200,
+   "seconds": 1.67,
+   "answer": "Your teacher's notes don't cover this yet — ask your teacher.",
+   "found": [
+    2,
+    3,
+    1,
+    14
+   ],
+   "scores": [
+    0.623,
+    0.612,
+    0.594,
+    0.593
+   ],
+   "day": "2026-12-29"
+  },
+  {
+   "id": "ope-34",
+   "status": 200,
+   "seconds": 6.26,
+   "answer": "Your teacher's notes don't cover this yet — ask your teacher.",
+   "found": [
+    17,
+    18,
+    16,
+    14
+   ],
+   "scores": [
+    0.677,
+    0.665,
+    0.656,
+    0.643
+   ],
+   "day": "2026-12-29"
+  },
+  {
+   "id": "ope-35",
+   "status": 200,
+   "seconds": 1.59,
+   "answer": "Your teacher's notes don't cover this yet — ask your teacher.",
+   "found": [
+    0,
+    14,
+    12,
+    1
+   ],
+   "scores": [
+    0.617,
+    0.609,
+    0.609,
+    0.602
+   ],
+   "day": "2026-12-29"
+  },
+  {
+   "id": "ope-36",
+   "status": 200,
+   "seconds": 1.68,
+   "answer": "Your teacher's notes don't cover this yet — ask your teacher.",
+   "found": [
+    16,
+    17,
+    15,
+    18
+   ],
+   "scores": [
+    0.651,
+    0.645,
+    0.638,
+    0.635
+   ],
+   "day": "2026-12-29"
+  },
+  {
+   "id": "ope-37",
+   "status": 200,
+   "seconds": 6.31,
+   "answer": "Your teacher's notes don't cover this yet — ask your teacher.",
+   "found": [
+    8,
+    6,
+    7,
+    2
+   ],
+   "scores": [
+    0.629,
+    0.627,
+    0.621,
+    0.62
+   ],
+   "day": "2026-12-29"
+  },
+  {
+   "id": "ope-38",
+   "status": 200,
+   "seconds": 6.87,
+   "answer": "Your teacher's notes don't cover this yet — ask your teacher.",
+   "found": [
+    9,
+    10,
+    8,
+    11
+   ],
+   "scores": [
+    0.701,
+    0.672,
+    0.659,
+    0.655
+   ],
+   "day": "2026-12-29"
+  },
+  {
+   "id": "ope-39",
+   "status": 200,
+   "seconds": 9.86,
+   "answer": "Actually, a cycle does not always mean a deadlock when there are many instances [1]. \n\nIf every resource type has a single instance, a cycle means there is a deadlock [1]. However, if there are several instances, a cycle only means that a deadlock is possible, not guaranteed [1].",
+   "found": [
+    12,
+    13,
+    11,
+    14
+   ],
+   "scores": [
+    0.729,
+    0.675,
+    0.668,
+    0.633
+   ],
+   "day": "2026-12-29"
+  },
+  {
+   "id": "ope-40",
+   "status": 200,
+   "seconds": 5.99,
+   "answer": "Your teacher's notes don't cover this yet — ask your teacher.",
+   "found": [
+    9,
+    8,
+    10,
+    11
+   ],
+   "scores": [
+    0.745,
+    0.698,
+    0.695,
+    0.678
+   ],
+   "day": "2026-12-29"
+  },
+  {
+   "id": "ope-41",
+   "status": 200,
+   "seconds": 6.72,
+   "answer": "Your teacher's notes don't cover this yet — ask your teacher.",
+   "found": [
+    0,
+    14,
+    8,
+    16
+   ],
+   "scores": [
+    0.562,
+    0.547,
+    0.545,
+    0.54
+   ],
+   "day": "2026-12-29"
+  },
+  {
+   "id": "ope-42",
+   "status": 200,
+   "seconds": 1.61,
+   "answer": "Your teacher's notes don't cover this yet — ask your teacher.",
+   "found": [
+    8,
+    11,
+    16,
+    14
+   ],
+   "scores": [
+    0.553,
+    0.552,
+    0.549,
+    0.546
+   ],
+   "day": "2026-12-29"
+  },
+  {
+   "id": "his-01",
+   "status": 200,
+   "seconds": 6.62,
+   "answer": "The new Enfield rifle's cartridges, which were said to be greased with the fat of cows and pigs, sparked the revolt [1, 2].",
+   "found": [
+    1,
+    0,
+    2,
+    3
+   ],
+   "scores": [
+    0.726,
+    0.697,
+    0.628,
+    0.585
+   ],
+   "day": "2026-12-29"
+  },
+  {
+   "id": "ope-12",
+   "status": 200,
+   "seconds": 0.5,
+   "answer": "If the time quantum (or time slice) is very large, round robin behaves like FCFS (First-Come, First-Served) [1].",
+   "found": [
+    6,
+    5,
+    7,
+    8
+   ],
+   "scores": [
+    0.709,
+    0.676,
+    0.671,
+    0.667
+   ],
+   "day": "2026-12-29"
+  },
+  {
+   "id": "his-02",
+   "status": 200,
+   "seconds": 1.42,
+   "answer": "The first president of the Indian National Congress was W. C. Bonnerjee [1].",
+   "found": [
+    3,
+    8,
+    2,
+    4
+   ],
+   "scores": [
+    0.656,
+    0.611,
+    0.606,
+    0.597
+   ],
+   "day": "2026-12-29"
+  },
+  {
+   "id": "his-03",
+   "status": 200,
+   "seconds": 2.16,
+   "answer": "The partition of Bengal was cancelled in 1911 [1].",
+   "found": [
+    4,
+    5,
+    13,
+    7
+   ],
+   "scores": [
+    0.636,
+    0.619,
+    0.588,
+    0.581
+   ],
+   "day": "2026-12-31"
+  },
+  {
+   "id": "his-04",
+   "status": 200,
+   "seconds": 1.52,
+   "answer": "The Rowlatt Act of 1919 allowed the government to keep people in prison for two years without a trial [1].",
+   "found": [
+    6,
+    5,
+    8,
+    7
+   ],
+   "scores": [
+    0.63,
+    0.62,
+    0.609,
+    0.606
+   ],
+   "day": "2026-12-31"
+  },
+  {
+   "id": "his-05",
+   "status": 200,
+   "seconds": 1.58,
+   "answer": "Gandhi called off the Non-Cooperation movement because on 4 February 1922 at Chauri Chaura in Gorakhpur district, a crowd set fire to a police station, which caused the death of 22 policemen [1].",
+   "found": [
+    7,
+    6,
+    5,
+    9
+   ],
+   "scores": [
+    0.701,
+    0.681,
+    0.647,
+    0.644
+   ],
+   "day": "2026-12-31"
+  },
+  {
+   "id": "his-06",
+   "status": 200,
+   "seconds": 1.47,
+   "answer": "78 volunteers started the Salt March with Gandhi [1, 2].",
+   "found": [
+    9,
+    8,
+    6,
+    10
+   ],
+   "scores": [
+    0.732,
+    0.671,
+    0.621,
+    0.612
+   ],
+   "day": "2026-12-31"
+  },
+  {
+   "id": "his-07",
+   "status": 200,
+   "seconds": 1.33,
+   "answer": "The slogan against the Simon Commission was \"Simon go back\" [1]. This was because the commission came to India in 1928 to look at constitutional reform, but it had no Indian members [1].",
+   "found": [
+    8,
+    7,
+    11,
+    9
+   ],
+   "scores": [
+    0.677,
+    0.646,
+    0.621,
+    0.609
+   ],
+   "day": "2026-12-31"
+  },
+  {
+   "id": "his-08",
+   "status": 200,
+   "seconds": 1.81,
+   "answer": "Ambedkar was the chairman of the drafting committee [1].",
+   "found": [
+    14,
+    13,
+    3,
+    8
+   ],
+   "scores": [
+    0.656,
+    0.606,
+    0.584,
+    0.583
+   ],
+   "day": "2026-12-31"
+  },
+  {
+   "id": "his-09",
+   "status": 200,
+   "seconds": 1.63,
+   "answer": "The Muslim League was formed in Dacca in 1906 [1].",
+   "found": [
+    5,
+    4,
+    7,
+    3
+   ],
+   "scores": [
+    0.642,
+    0.627,
+    0.577,
+    0.575
+   ],
+   "day": "2026-12-31"
+  },
+  {
+   "id": "his-10",
+   "status": 200,
+   "seconds": 3.32,
+   "answer": "The boundary was drawn by Cyril Radcliffe, who had never been to India before and had about five weeks [1].",
+   "found": [
+    13,
+    12,
+    14,
+    0
+   ],
+   "scores": [
+    0.65,
+    0.597,
+    0.577,
+    0.573
+   ],
+   "day": "2026-12-31"
+  },
+  {
+   "id": "his-11",
+   "status": 200,
+   "seconds": 1.67,
+   "answer": "The Company used the Doctrine of Lapse, used by Lord Dalhousie. It let the Company take over a state whose ruler died without a natural heir [2].",
+   "found": [
+    2,
+    0,
+    1,
+    13
+   ],
+   "scores": [
+    0.603,
+    0.586,
+    0.569,
+    0.561
+   ],
+   "day": "2026-12-31"
+  },
+  {
+   "id": "his-12",
+   "status": 200,
+   "seconds": 2.48,
+   "answer": "Dadabhai Naoroji explained in his drain theory how wealth flowed from India to Britain [1].",
+   "found": [
+    3,
+    4,
+    7,
+    0
+   ],
+   "scores": [
+    0.636,
+    0.624,
+    0.608,
+    0.603
+   ],
+   "day": "2026-12-31"
+  },
+  {
+   "id": "his-13",
+   "status": 200,
+   "seconds": 2.97,
+   "answer": "Salt was chosen because both rich and poor people used it, and the tax on salt affected everyone [4].",
+   "found": [
+    1,
+    0,
+    11,
+    9
+   ],
+   "scores": [
+    0.591,
+    0.58,
+    0.574,
+    0.568
+   ],
+   "day": "2026-12-31"
+  },
+  {
+   "id": "his-14",
+   "status": 200,
+   "seconds": 2.5,
+   "answer": "Rabindranath Tagore gave up his knighthood to protest the Jallianwala Bagh massacre, where General Dyer's troops fired on a crowd without warning and killed hundreds [1].",
+   "found": [
+    6,
+    5,
+    7,
+    10
+   ],
+   "scores": [
+    0.607,
+    0.59,
+    0.586,
+    0.583
+   ],
+   "day": "2026-12-31"
+  },
+  {
+   "id": "his-15",
+   "status": 200,
+   "seconds": 17.67,
+   "answer": "The Constitution came into force on 26 January 1950 [1]. This date was chosen to remember the pledge of 1930 [1], when 26 January 1930 was kept as Independence Day after the Congress declared Purna Swaraj (complete independence) [2].",
+   "found": [
+    14,
+    8,
+    13,
+    12
+   ],
+   "scores": [
+    0.647,
+    0.602,
+    0.592,
+    0.565
+   ],
+   "day": "2026-12-31"
+  },
+  {
+   "id": "his-16",
+   "status": 200,
+   "seconds": 1.63,
+   "answer": "Your teacher's notes don't cover this yet — ask your teacher.",
+   "found": [
+    5,
+    6,
+    7,
+    1
+   ],
+   "scores": [
+    0.579,
+    0.577,
+    0.576,
+    0.566
+   ],
+   "day": "2026-12-31"
+  },
+  {
+   "id": "his-17",
+   "status": 200,
+   "seconds": 3.63,
+   "answer": "Usha Mehta ran a secret radio to broadcast against the British [1].",
+   "found": [
+    11,
+    12,
+    1,
+    0
+   ],
+   "scores": [
+    0.617,
+    0.566,
+    0.549,
+    0.545
+   ],
+   "day": "2026-12-31"
+  },
+  {
+   "id": "his-18",
+   "status": 200,
+   "seconds": 3.72,
+   "answer": "Your teacher's notes don't cover this yet — ask your teacher.",
+   "found": [
+    2,
+    3,
+    1,
+    4
+   ],
+   "scores": [
+    0.586,
+    0.583,
+    0.578,
+    0.577
+   ],
+   "day": "2026-12-31"
+  },
+  {
+   "id": "his-19",
+   "status": 200,
+   "seconds": 3.63,
+   "answer": "After the uprising, the last Mughal emperor, Bahadur Shah Zafar, was sent away to Rangoon [1, 2]. He passed away there in the year 1862 [1, 2].",
+   "found": [
+    2,
+    1,
+    0,
+    5
+   ],
+   "scores": [
+    0.716,
+    0.696,
+    0.638,
+    0.617
+   ],
+   "day": "2026-12-31"
+  },
+  {
+   "id": "his-20",
+   "status": 200,
+   "seconds": 2.02,
+   "answer": "Begum Hazrat Mahal led the revolt in Lucknow [1].",
+   "found": [
+    1,
+    2,
+    0,
+    3
+   ],
+   "scores": [
+    0.693,
+    0.631,
+    0.615,
+    0.574
+   ],
+   "day": "2026-12-31"
+  },
+  {
+   "id": "his-21",
+   "status": 200,
+   "seconds": 3.48,
+   "answer": "Mahatma Gandhi came back from South Africa in January 1915 [1].",
+   "found": [
+    5,
+    9,
+    10,
+    6
+   ],
+   "scores": [
+    0.655,
+    0.616,
+    0.611,
+    0.605
+   ],
+   "day": "2026-12-31"
+  },
+  {
+   "id": "his-22",
+   "status": 200,
+   "seconds": 3.76,
+   "answer": "The \"Do or die\" call was given on 8 August 1942 when the Congress passed the Quit India resolution in Bombay [1].",
+   "found": [
+    11,
+    12,
+    8,
+    10
+   ],
+   "scores": [
+    0.665,
+    0.628,
+    0.608,
+    0.601
+   ],
+   "day": "2026-12-31"
+  },
+  {
+   "id": "his-23",
+   "status": 200,
+   "seconds": 1.86,
+   "answer": "The poster project is due on 23 January and it carries 10 marks [1].",
+   "found": [
+    15,
+    14,
+    0,
+    8
+   ],
+   "scores": [
+    0.769,
+    0.66,
+    0.549,
+    0.544
+   ],
+   "day": "2026-12-31"
+  },
+  {
+   "id": "his-24",
+   "status": 200,
+   "seconds": 2.57,
+   "answer": "Hyderabad joined India after police action in September 1948 [1].",
+   "found": [
+    14,
+    13,
+    0,
+    12
+   ],
+   "scores": [
+    0.624,
+    0.611,
+    0.563,
+    0.561
+   ],
+   "day": "2026-12-31"
+  },
+  {
+   "id": "his-25",
+   "status": 200,
+   "seconds": 1.48,
+   "answer": "Lord Canning was the first Viceroy [1], and Lord Mountbatten was the last Viceroy [2].",
+   "found": [
+    2,
+    13,
+    1,
+    0
+   ],
+   "scores": [
+    0.649,
+    0.622,
+    0.61,
+    0.603
+   ],
+   "day": "2026-12-31"
+  },
+  {
+   "id": "his-26",
+   "status": 200,
+   "seconds": 1.51,
+   "answer": "The Constituent Assembly first met on 9 December 1946 [1]. The Constitution was adopted on 26 November 1949 and came into force on 26 January 1950 [1].",
+   "found": [
+    14,
+    13,
+    8,
+    10
+   ],
+   "scores": [
+    0.657,
+    0.594,
+    0.559,
+    0.558
+   ],
+   "day": "2026-12-31"
+  },
+  {
+   "id": "his-27",
+   "status": 200,
+   "seconds": 3.72,
+   "answer": "The Communal Award gave separate electorates for Dalits [1]. This was replaced by the Poona Pact of September 1932, which gave the Depressed Classes reserved seats in the provincial and central councils, with voting by the general electorate [1].",
+   "found": [
+    10,
+    7,
+    2,
+    12
+   ],
+   "scores": [
+    0.601,
+    0.575,
+    0.566,
+    0.561
+   ],
+   "day": "2026-12-31"
+  },
+  {
+   "id": "his-28",
+   "status": 200,
+   "seconds": 3.2,
+   "answer": "Your teacher's notes don't cover this yet — ask your teacher.",
+   "found": [
+    11,
+    10,
+    8,
+    12
+   ],
+   "scores": [
+    0.642,
+    0.635,
+    0.634,
+    0.622
+   ],
+   "day": "2026-12-31"
+  },
+  {
+   "id": "his-29",
+   "status": 200,
+   "seconds": 2.62,
+   "answer": "Your teacher's notes don't cover this yet — ask your teacher.",
+   "found": [
+    0,
+    1,
+    3,
+    2
+   ],
+   "scores": [
+    0.58,
+    0.55,
+    0.538,
+    0.533
+   ],
+   "day": "2026-12-31"
+  },
+  {
+   "id": "his-30",
+   "day": "2026-12-31",
+   "status": 200,
+   "seconds": 2.77,
+   "answer": "Your teacher's notes don't cover this yet — ask your teacher.",
+   "found": [
+    0,
+    3,
+    14,
+    8
+   ],
+   "scores": [
+    0.52,
+    0.5,
+    0.495,
+    0.492
+   ]
+  },
+  {
+   "id": "his-31",
+   "day": "2026-12-31",
+   "status": 200,
+   "seconds": 2.47,
+   "answer": "Your teacher's notes don't cover this yet — ask your teacher.",
+   "found": [
+    9,
+    10,
+    7,
+    5
+   ],
+   "scores": [
+    0.635,
+    0.632,
+    0.627,
+    0.616
+   ]
+  },
+  {
+   "id": "his-32",
+   "day": "2026-12-31",
+   "status": 200,
+   "seconds": 1.28,
+   "answer": "Your teacher's notes don't cover this yet — ask your teacher.",
+   "found": [
+    14,
+    4,
+    8,
+    10
+   ],
+   "scores": [
+    0.605,
+    0.588,
+    0.586,
+    0.582
+   ]
+  },
+  {
+   "id": "his-33",
+   "day": "2026-12-31",
+   "status": 200,
+   "seconds": 1.71,
+   "answer": "Your teacher's notes don't cover this yet — ask your teacher.",
+   "found": [
+    3,
+    11,
+    8,
+    13
+   ],
+   "scores": [
+    0.604,
+    0.574,
+    0.572,
+    0.564
+   ]
+  },
+  {
+   "id": "his-34",
+   "day": "2026-12-31",
+   "status": 200,
+   "seconds": 1.32,
+   "answer": "Your teacher's notes don't cover this yet — ask your teacher.",
+   "found": [
+    2,
+    10,
+    13,
+    7
+   ],
+   "scores": [
+    0.626,
+    0.624,
+    0.623,
+    0.62
+   ]
+  },
+  {
+   "id": "his-35",
+   "day": "2026-12-31",
+   "status": 200,
+   "seconds": 1.54,
+   "answer": "Your teacher's notes don't cover this yet — ask your teacher.",
+   "found": [
+    14,
+    13,
+    3,
+    8
+   ],
+   "scores": [
+    0.54,
+    0.539,
+    0.526,
+    0.506
+   ]
+  },
+  {
+   "id": "his-36",
+   "day": "2026-12-31",
+   "status": 200,
+   "seconds": 1.53,
+   "answer": "Your teacher's notes don't cover this yet — ask your teacher.",
+   "found": [
+    1,
+    0,
+    12,
+    11
+   ],
+   "scores": [
+    0.591,
+    0.589,
+    0.57,
+    0.563
+   ]
+  },
+  {
+   "id": "his-37",
+   "day": "2026-12-31",
+   "status": 200,
+   "seconds": 1.53,
+   "answer": "Your teacher's notes don't cover this yet — ask your teacher.",
+   "found": [
+    8,
+    10,
+    6,
+    7
+   ],
+   "scores": [
+    0.63,
+    0.627,
+    0.626,
+    0.624
+   ]
+  },
+  {
+   "id": "his-38",
+   "day": "2026-12-31",
+   "status": 200,
+   "seconds": 1.72,
+   "answer": "Your teacher's notes don't cover this yet — ask your teacher.",
+   "found": [
+    0,
+    13,
+    14,
+    3
+   ],
+   "scores": [
+    0.561,
+    0.559,
+    0.553,
+    0.55
+   ]
+  },
+  {
+   "id": "his-39",
+   "day": "2026-12-31",
+   "status": 200,
+   "seconds": 2.16,
+   "answer": "Actually, General Dyer did not warn the crowd. Your notes state that he blocked the exit and ordered his troops to open fire without warning [1].",
+   "found": [
+    6,
+    1,
+    0,
+    15
+   ],
+   "scores": [
+    0.59,
+    0.572,
+    0.563,
+    0.561
+   ]
+  },
+  {
+   "id": "his-40",
+   "day": "2026-12-31",
+   "status": 200,
+   "seconds": 2.49,
+   "answer": "Your teacher's notes don't cover this yet — ask your teacher.",
+   "found": [
+    9,
+    8,
+    10,
+    0
+   ],
+   "scores": [
+    0.695,
+    0.665,
+    0.628,
+    0.609
+   ]
+  },
+  {
+   "id": "his-41",
+   "day": "2026-12-31",
+   "status": 200,
+   "seconds": 2.04,
+   "answer": "Your teacher's notes don't cover this yet — ask your teacher.",
+   "found": [
+    15,
+    0,
+    3,
+    4
+   ],
+   "scores": [
+    0.57,
+    0.569,
+    0.566,
+    0.565
+   ]
+  },
+  {
+   "id": "his-42",
+   "day": "2026-12-31",
+   "status": 200,
+   "seconds": 3.1,
+   "answer": "The Swadeshi movement was a response where people boycotted foreign cloth, burned it in public, and bought Indian goods [1]. During this time, national schools and Indian factories were also started [1].",
+   "found": [
+    4,
+    15,
+    8,
+    7
+   ],
+   "scores": [
+    0.61,
+    0.602,
+    0.6,
+    0.597
+   ]
+  }
+ ],
+ "failed_tries": [
+  {
+   "id": "ope-12",
+   "status": 502,
+   "seconds": 4.1,
+   "error": "502 page from the host, while a new version was going live",
+   "day": "2026-12-29"
+  },
+  {
+   "id": "his-02",
+   "status": 502,
+   "seconds": 2.87,
+   "error": "{\"detail\":\"The AI is busy (free-tier rate limit). Wait a minute and try again.\"}",
+   "day": "2026-12-29"
+  },
+  {
+   "id": "his-30",
+   "status": 502,
+   "seconds": 25.19,
+   "error": "{\"detail\":\"The AI is busy (free-tier rate limit). Wait a minute and try again.\"}",
+   "day": "2026-12-31"
+  }
+ ]
+}

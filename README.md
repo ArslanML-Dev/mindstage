@@ -70,6 +70,18 @@ flowchart LR
 
 [System design](docs/SYSTEM_DESIGN.md) covers what breaks first when a whole school shows up.
 
+I tested it with 126 questions on three sets of class notes, and a simulated class on a private copy:
+
+| What I measured | Result |
+|:--|:--|
+| The right passage is among the four it finds (Recall@4) | 97%, against 82% for keyword search |
+| How near the top it is (MRR) | 0.90, against 0.74 |
+| Right answers | 80 of 84; the other 4 wrongly said the notes don't cover it |
+| Made-up answers when the notes have none | 0 of 42 |
+| 50 students in one class | Lesson and quiz: no failures. More than half were refused when all 50 asked a doubt within 5 seconds |
+
+[How it was measured, every failure, and 100 students](docs/EVALUATION.md)
+
 <h3 align="center">
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset="docs/assets/headings/did-not-work-dark.svg">
@@ -125,7 +137,7 @@ FastAPI, WebSockets, PostgreSQL with pgvector, Gemini, Next.js 16 and Docker. Ev
   </picture>
 </h3>
 
-I haven't yet measured how often an answer finds the right passage in the notes, so there is no accuracy number here. The schema checks a lesson's shape, not its facts, so a teacher should read it first. Asking by voice works in Chrome and Edge; other browsers can type.
+The free server holds a class of 50 comfortably. With 100 students, quiz answers take about 5 seconds, and a class can ask at most 40 doubts a minute. My accuracy test is small, on typed notes, and an AI reviewer marked the answers, not a teacher. The schema checks a lesson's shape, not its facts, so a teacher should read it first. Asking by voice works in Chrome and Edge; other browsers can type.
 
 ---
 

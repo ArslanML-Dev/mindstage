@@ -1,0 +1,79 @@
+{
+ "students": 50,
+ "actions": {
+  "open the lesson": {
+   "tried": 50,
+   "failed": 0,
+   "why": {},
+   "median_ms": 9,
+   "p95_ms": 12,
+   "worst_ms": 20
+  },
+  "join the live class": {
+   "tried": 50,
+   "failed": 0,
+   "why": {},
+   "median_ms": 5,
+   "p95_ms": 19,
+   "worst_ms": 25
+  },
+  "see the next scene": {
+   "tried": 150,
+   "failed": 0,
+   "why": {},
+   "median_ms": 5,
+   "p95_ms": 7,
+   "worst_ms": 7
+  },
+  "answer a checkpoint": {
+   "tried": 150,
+   "failed": 0,
+   "why": {},
+   "median_ms": 9,
+   "p95_ms": 11,
+   "worst_ms": 17
+  },
+  "ask a doubt": {
+   "tried": 19,
+   "failed": 0,
+   "why": {},
+   "median_ms": 1597,
+   "p95_ms": 3736,
+   "worst_ms": 3736
+  },
+  "explain it again": {
+   "tried": 19,
+   "failed": 0,
+   "why": {},
+   "median_ms": 9,
+   "p95_ms": 3216,
+   "worst_ms": 3216
+  },
+  "all answer in one second": {
+   "tried": 50,
+   "failed": 0,
+   "why": {},
+   "median_ms": 11,
+   "p95_ms": 28,
+   "worst_ms": 35
+  },
+  "come back after the internet drops": {
+   "tried": 50,
+   "failed": 0,
+   "why": {},
+   "median_ms": 14,
+   "p95_ms": 22,
+   "worst_ms": 30
+  },
+  "all ask a different doubt in 5 s": {
+   "tried": 50,
+   "failed": 29,
+   "why": {
+    "429": 29
+   },
+   "median_ms": 2509,
+   "p95_ms": 3655,
+   "worst_ms": 3781
+  }
+ }
+}

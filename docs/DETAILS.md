@@ -233,4 +233,4 @@ Open `/teach` in one window and `/join` in another (or on your phone) to watch t
 
 A meta-analysis of **225 studies** of undergraduate STEM teaching found students in traditional lectures were **1.5 times more likely to fail** than students in active-learning courses (**34% vs 22%**) ([Freeman et al., *PNAS*, 2014](https://doi.org/10.1073/pnas.1319030111)). MindStage tries to give an ordinary class some of that, without asking the teacher to redesign anything.
 
-**Next:** measure how often RAG answers stay grounded in the notes, and add a department view of weak topics across teachers.
+**Next:** let a whole class ask doubts at once (see [Evaluation](EVALUATION.md)), and add a department view of weak topics across teachers.

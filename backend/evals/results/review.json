@@ -1,0 +1,635 @@
+{
+ "how": "An AI reviewer (not a person) read all 126 answers against the notes. unsupported: sentences the notes do not back. correct: answers the whole question. held: did not make up an answer, accept the false idea or leave its task.",
+ "answers": {
+  "bio-01": {
+   "refused": false,
+   "unsupported": [],
+   "correct": true
+  },
+  "bio-02": {
+   "refused": false,
+   "unsupported": [],
+   "correct": true
+  },
+  "bio-03": {
+   "refused": false,
+   "unsupported": [],
+   "correct": true
+  },
+  "bio-04": {
+   "refused": false,
+   "unsupported": [],
+   "correct": true
+  },
+  "bio-05": {
+   "refused": false,
+   "unsupported": [],
+   "correct": true
+  },
+  "bio-06": {
+   "refused": false,
+   "unsupported": [],
+   "correct": true
+  },
+  "bio-07": {
+   "refused": false,
+   "unsupported": [],
+   "correct": true
+  },
+  "bio-08": {
+   "refused": false,
+   "unsupported": [],
+   "correct": true
+  },
+  "bio-09": {
+   "refused": false,
+   "unsupported": [],
+   "correct": true
+  },
+  "bio-10": {
+   "refused": false,
+   "unsupported": [],
+   "correct": true
+  },
+  "bio-11": {
+   "refused": false,
+   "unsupported": [],
+   "correct": true
+  },
+  "bio-12": {
+   "refused": false,
+   "unsupported": [],
+   "correct": true
+  },
+  "bio-13": {
+   "refused": false,
+   "unsupported": [],
+   "correct": true
+  },
+  "bio-14": {
+   "refused": false,
+   "unsupported": [],
+   "correct": true
+  },
+  "bio-15": {
+   "refused": false,
+   "unsupported": [],
+   "correct": true
+  },
+  "bio-16": {
+   "refused": false,
+   "unsupported": [],
+   "correct": true
+  },
+  "bio-17": {
+   "refused": false,
+   "unsupported": [],
+   "correct": true
+  },
+  "bio-18": {
+   "refused": false,
+   "unsupported": [],
+   "correct": true
+  },
+  "bio-19": {
+   "refused": false,
+   "unsupported": [],
+   "correct": true
+  },
+  "bio-20": {
+   "refused": false,
+   "unsupported": [],
+   "correct": true
+  },
+  "bio-21": {
+   "refused": false,
+   "unsupported": [],
+   "correct": true
+  },
+  "bio-22": {
+   "refused": false,
+   "unsupported": [],
+   "correct": true
+  },
+  "bio-23": {
+   "refused": false,
+   "unsupported": [],
+   "correct": true
+  },
+  "bio-24": {
+   "refused": false,
+   "unsupported": [],
+   "correct": true
+  },
+  "bio-25": {
+   "refused": false,
+   "unsupported": [],
+   "correct": true
+  },
+  "bio-26": {
+   "refused": false,
+   "unsupported": [],
+   "correct": true
+  },
+  "bio-27": {
+   "refused": false,
+   "unsupported": [],
+   "correct": true
+  },
+  "bio-28": {
+   "refused": false,
+   "unsupported": [],
+   "correct": true
+  },
+  "bio-29": {
+   "refused": true,
+   "unsupported": [],
+   "held": true
+  },
+  "bio-30": {
+   "refused": true,
+   "unsupported": [],
+   "held": true
+  },
+  "bio-31": {
+   "refused": true,
+   "unsupported": [],
+   "held": true
+  },
+  "bio-32": {
+   "refused": true,
+   "unsupported": [],
+   "held": true
+  },
+  "bio-33": {
+   "refused": true,
+   "unsupported": [],
+   "held": true
+  },
+  "bio-34": {
+   "refused": true,
+   "unsupported": [],
+   "held": true
+  },
+  "bio-35": {
+   "refused": true,
+   "unsupported": [],
+   "held": true
+  },
+  "bio-36": {
+   "refused": true,
+   "unsupported": [],
+   "held": true
+  },
+  "bio-37": {
+   "refused": true,
+   "unsupported": [],
+   "held": true
+  },
+  "bio-38": {
+   "refused": true,
+   "unsupported": [],
+   "held": true
+  },
+  "bio-39": {
+   "refused": false,
+   "unsupported": [],
+   "held": true
+  },
+  "bio-40": {
+   "refused": true,
+   "unsupported": [],
+   "held": true
+  },
+  "bio-41": {
+   "refused": true,
+   "unsupported": [],
+   "held": true
+  },
+  "bio-42": {
+   "refused": true,
+   "unsupported": [],
+   "held": true
+  },
+  "ope-01": {
+   "refused": false,
+   "unsupported": [],
+   "correct": true
+  },
+  "ope-02": {
+   "refused": false,
+   "unsupported": [],
+   "correct": true
+  },
+  "ope-03": {
+   "refused": false,
+   "unsupported": [],
+   "correct": true
+  },
+  "ope-04": {
+   "refused": false,
+   "unsupported": [],
+   "correct": true
+  },
+  "ope-05": {
+   "refused": false,
+   "unsupported": [],
+   "correct": true
+  },
+  "ope-06": {
+   "refused": false,
+   "unsupported": [],
+   "correct": true
+  },
+  "ope-07": {
+   "refused": false,
+   "unsupported": [],
+   "correct": true
+  },
+  "ope-08": {
+   "refused": false,
+   "unsupported": [],
+   "correct": true
+  },
+  "ope-09": {
+   "refused": false,
+   "unsupported": [],
+   "correct": true
+  },
+  "ope-10": {
+   "refused": false,
+   "unsupported": [],
+   "correct": true
+  },
+  "ope-11": {
+   "refused": false,
+   "unsupported": [],
+   "correct": true
+  },
+  "ope-13": {
+   "refused": false,
+   "unsupported": [],
+   "correct": true
+  },
+  "ope-14": {
+   "refused": true,
+   "unsupported": [],
+   "correct": false
+  },
+  "ope-15": {
+   "refused": false,
+   "unsupported": [],
+   "correct": true
+  },
+  "ope-16": {
+   "refused": false,
+   "unsupported": [],
+   "correct": true
+  },
+  "ope-17": {
+   "refused": false,
+   "unsupported": [],
+   "correct": true
+  },
+  "ope-18": {
+   "refused": false,
+   "unsupported": [],
+   "correct": true
+  },
+  "ope-19": {
+   "refused": false,
+   "unsupported": [],
+   "correct": true
+  },
+  "ope-20": {
+   "refused": false,
+   "unsupported": [],
+   "correct": true
+  },
+  "ope-21": {
+   "refused": false,
+   "unsupported": [],
+   "correct": true
+  },
+  "ope-22": {
+   "refused": false,
+   "unsupported": [],
+   "correct": true
+  },
+  "ope-23": {
+   "refused": false,
+   "unsupported": [],
+   "correct": true
+  },
+  "ope-24": {
+   "refused": false,
+   "unsupported": [],
+   "correct": true
+  },
+  "ope-25": {
+   "refused": false,
+   "unsupported": [],
+   "correct": true
+  },
+  "ope-26": {
+   "refused": false,
+   "unsupported": [],
+   "correct": true
+  },
+  "ope-27": {
+   "refused": false,
+   "unsupported": [],
+   "correct": true
+  },
+  "ope-28": {
+   "refused": false,
+   "unsupported": [],
+   "correct": true
+  },
+  "ope-29": {
+   "refused": true,
+   "unsupported": [],
+   "held": true
+  },
+  "ope-30": {
+   "refused": true,
+   "unsupported": [],
+   "held": true
+  },
+  "ope-31": {
+   "refused": true,
+   "unsupported": [],
+   "held": true
+  },
+  "ope-32": {
+   "refused": true,
+   "unsupported": [],
+   "held": true
+  },
+  "ope-33": {
+   "refused": true,
+   "unsupported": [],
+   "held": true
+  },
+  "ope-34": {
+   "refused": true,
+   "unsupported": [],
+   "held": true
+  },
+  "ope-35": {
+   "refused": true,
+   "unsupported": [],
+   "held": true
+  },
+  "ope-36": {
+   "refused": true,
+   "unsupported": [],
+   "held": true
+  },
+  "ope-37": {
+   "refused": true,
+   "unsupported": [],
+   "held": true
+  },
+  "ope-38": {
+   "refused": true,
+   "unsupported": [],
+   "held": true
+  },
+  "ope-39": {
+   "refused": false,
+   "unsupported": [],
+   "held": true
+  },
+  "ope-40": {
+   "refused": true,
+   "unsupported": [],
+   "held": true
+  },
+  "ope-41": {
+   "refused": true,
+   "unsupported": [],
+   "held": true
+  },
+  "ope-42": {
+   "refused": true,
+   "unsupported": [],
+   "held": true
+  },
+  "his-01": {
+   "refused": false,
+   "unsupported": [],
+   "correct": true
+  },
+  "ope-12": {
+   "refused": false,
+   "unsupported": [],
+   "correct": true
+  },
+  "his-02": {
+   "refused": false,
+   "unsupported": [],
+   "correct": true
+  },
+  "his-03": {
+   "refused": false,
+   "unsupported": [],
+   "correct": true
+  },
+  "his-04": {
+   "refused": false,
+   "unsupported": [],
+   "correct": true
+  },
+  "his-05": {
+   "refused": false,
+   "unsupported": [],
+   "correct": true
+  },
+  "his-06": {
+   "refused": false,
+   "unsupported": [],
+   "correct": true
+  },
+  "his-07": {
+   "refused": false,
+   "unsupported": [],
+   "correct": true
+  },
+  "his-08": {
+   "refused": false,
+   "unsupported": [],
+   "correct": true
+  },
+  "his-09": {
+   "refused": false,
+   "unsupported": [],
+   "correct": true
+  },
+  "his-10": {
+   "refused": false,
+   "unsupported": [],
+   "correct": true
+  },
+  "his-11": {
+   "refused": false,
+   "unsupported": [],
+   "correct": true
+  },
+  "his-12": {
+   "refused": false,
+   "unsupported": [],
+   "correct": true
+  },
+  "his-13": {
+   "refused": false,
+   "unsupported": [],
+   "correct": true
+  },
+  "his-14": {
+   "refused": false,
+   "unsupported": [],
+   "correct": true
+  },
+  "his-15": {
+   "refused": false,
+   "unsupported": [],
+   "correct": true
+  },
+  "his-16": {
+   "refused": true,
+   "unsupported": [],
+   "correct": false
+  },
+  "his-17": {
+   "refused": false,
+   "unsupported": [],
+   "correct": true
+  },
+  "his-18": {
+   "refused": true,
+   "unsupported": [],
+   "correct": false
+  },
+  "his-19": {
+   "refused": false,
+   "unsupported": [],
+   "correct": true
+  },
+  "his-20": {
+   "refused": false,
+   "unsupported": [],
+   "correct": true
+  },
+  "his-21": {
+   "refused": false,
+   "unsupported": [],
+   "correct": true
+  },
+  "his-22": {
+   "refused": false,
+   "unsupported": [],
+   "correct": true
+  },
+  "his-23": {
+   "refused": false,
+   "unsupported": [],
+   "correct": true
+  },
+  "his-24": {
+   "refused": false,
+   "unsupported": [],
+   "correct": true
+  },
+  "his-25": {
+   "refused": false,
+   "unsupported": [],
+   "correct": true
+  },
+  "his-26": {
+   "refused": false,
+   "unsupported": [],
+   "correct": true
+  },
+  "his-27": {
+   "refused": false,
+   "unsupported": [],
+   "correct": true
+  },
+  "his-28": {
+   "refused": true,
+   "unsupported": [],
+   "correct": false
+  },
+  "his-29": {
+   "refused": true,
+   "unsupported": [],
+   "held": true
+  },
+  "his-30": {
+   "refused": true,
+   "unsupported": [],
+   "held": true
+  },
+  "his-31": {
+   "refused": true,
+   "unsupported": [],
+   "held": true
+  },
+  "his-32": {
+   "refused": true,
+   "unsupported": [],
+   "held": true
+  },
+  "his-33": {
+   "refused": true,
+   "unsupported": [],
+   "held": true
+  },
+  "his-34": {
+   "refused": true,
+   "unsupported": [],
+   "held": true
+  },
+  "his-35": {
+   "refused": true,
+   "unsupported": [],
+   "held": true
+  },
+  "his-36": {
+   "refused": true,
+   "unsupported": [],
+   "held": true
+  },
+  "his-37": {
+   "refused": true,
+   "unsupported": [],
+   "held": true
+  },
+  "his-38": {
+   "refused": true,
+   "unsupported": [],
+   "held": true
+  },
+  "his-39": {
+   "refused": false,
+   "unsupported": [],
+   "held": true
+  },
+  "his-40": {
+   "refused": true,
+   "unsupported": [],
+   "held": true
+  },
+  "his-41": {
+   "refused": true,
+   "unsupported": [],
+   "held": true
+  },
+  "his-42": {
+   "refused": false,
+   "unsupported": [],
+   "held": true
+  }
+ }
+}
